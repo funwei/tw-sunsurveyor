@@ -272,8 +272,11 @@
 
     <!-- 未來 7 日逐小時微氣象預報與攝影條件評估模組 -->
     <div class="section-title">
-      <span>🌤️ 逐小時氣象預報與攝影條件（隨時間軸聯動）</span>
-      <span id="wxSourceTag" style="font-size:10px;color:#38bdf8;">同步中...</span>
+      <span>🌤️ 逐小時氣象預報與攝影條件</span>
+      <div style="display:flex;align-items:center;gap:5px;">
+        <span id="wxSourceTag" style="font-size:10px;color:#38bdf8;">同步中...</span>
+        <button class="btn-mini" style="padding:2px 6px;font-size:10px;" onclick="forceReloadWeather()">🔄 重抓</button>
+      </div>
     </div>
     <div class="wx-box">
       <div class="wx-score-banner">
@@ -1003,39 +1006,59 @@ function findDailyCrossing(lat, lon, dateStr, bodyFn, targetAlt) {
 }
 
 /* ---------------- Open-Meteo 7日逐小時氣象預報 ---------------- */
+let lastWxErrorMsg = "";
+
+function forceReloadWeather() {
+  const cacheKey = `${currentLat.toFixed(2)}_${currentLon.toFixed(2)}`;
+  wxCache.delete(cacheKey);
+  showToast("🔄 正在重新連線 Open-Meteo 氣象伺服器...");
+  fetchWeatherForecast(currentLat, currentLon);
+}
+
 async function fetchWeatherForecast(lat, lon) {
   const sourceTag = document.getElementById("wxSourceTag");
   const cacheKey = `${lat.toFixed(2)}_${lon.toFixed(2)}`;
 
   if (wxCache.has(cacheKey)) {
     currentWxData = wxCache.get(cacheKey);
-    sourceTag.textContent = "✅ Open-Meteo 預報已快取";
+    lastWxErrorMsg = "";
+    sourceTag.textContent = "✅ 7日逐時預報(已快取)";
     renderHourlyWeather();
     return;
   }
 
   sourceTag.textContent = "⏳ 讀取預報中...";
-  try {
-    const controller = new AbortController();
-    const tid = setTimeout(() => controller.abort(), 3500);
-    const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}&hourly=temperature_2m,relative_humidity_2m,dew_point_2m,precipitation_probability,cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,visibility,wind_speed_10m,wind_direction_10m&forecast_days=7&timezone=Asia%2FTaipei`;
-    const res = await fetch(url, { signal: controller.signal });
-    clearTimeout(tid);
-    if (!res.ok) throw new Error("HTTP error");
-    const json = await res.json();
-    if (json && json.hourly && Array.isArray(json.hourly.time)) {
-      currentWxData = json.hourly;
-      wxCache.set(cacheKey, currentWxData);
-      sourceTag.textContent = "✅ Open-Meteo 7日逐時預報";
-      renderHourlyWeather();
-      return;
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}&hourly=temperature_2m,relative_humidity_2m,dew_point_2m,precipitation_probability,cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,visibility,wind_speed_10m,wind_direction_10m&forecast_days=7&timezone=Asia%2FTaipei`;
+
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      const controller = new AbortController();
+      const tid = setTimeout(() => controller.abort(), 10000);
+      const res = await fetch(url, { signal: controller.signal, cache: "no-store" });
+      clearTimeout(tid);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const json = await res.json();
+      if (json && json.hourly && Array.isArray(json.hourly.time) && json.hourly.time.length > 0) {
+        currentWxData = json.hourly;
+        wxCache.set(cacheKey, currentWxData);
+        lastWxErrorMsg = "";
+        sourceTag.textContent = "✅ Open-Meteo 7日預報";
+        renderHourlyWeather();
+        return;
+      }
+      throw new Error("回傳格式異常");
+    } catch (e) {
+      lastWxErrorMsg = e.name === "AbortError" ? "連線逾時(>10s)" : (e.message || "網路無法連線");
+      if (attempt === 1) {
+        sourceTag.textContent = "⏳ 重試連線中...";
+        await new Promise(r => setTimeout(r, 800));
+      }
     }
-    throw new Error("Invalid weather payload");
-  } catch (e) {
-    currentWxData = null;
-    sourceTag.textContent = "📴 離線模式（無即時氣象）";
-    renderHourlyWeather();
   }
+
+  currentWxData = null;
+  sourceTag.textContent = `⚠️ ${lastWxErrorMsg}`;
+  renderHourlyWeather();
 }
 
 function renderHourlyWeather() {
@@ -1045,9 +1068,9 @@ function renderHourlyWeather() {
   const windEl = document.getElementById("wxWindText");
   const visRainEl = document.getElementById("wxVisRain");
 
-  if (!currentWxData) {
-    titleEl.textContent = "離線模式（無即時氣象預報數據）";
-    titleEl.style.color = "#94a3b8";
+  if (!currentWxData || !Array.isArray(currentWxData.time) || currentWxData.time.length === 0) {
+    titleEl.textContent = `無法取得氣象 (${lastWxErrorMsg || "請點右上角🔄重抓"})`;
+    titleEl.style.color = "#fb923c";
     dewEl.textContent = "-- °C";
     tempHumEl.textContent = "--°C / --%";
     windEl.textContent = "-- km/h";
@@ -1064,28 +1087,50 @@ function renderHourlyWeather() {
   const hh = String(Math.floor(mins / 60)).padStart(2, "0");
   const targetIsoHour = `${dateStr}T${hh}:00`;
 
-  const idx = currentWxData.time.indexOf(targetIsoHour);
+  let idx = currentWxData.time.indexOf(targetIsoHour);
   if (idx === -1) {
-    titleEl.textContent = "所選日期超出 7 日數值預報範圍";
+    // 備援：若字串格式有微差，改用時間戳記比對最接近的整點（誤差 1 小時內）
+    const targetMs = Date.parse(`${dateStr}T${hh}:00:00+08:00`);
+    let bestDiff = Infinity;
+    for (let i = 0; i < currentWxData.time.length; i++) {
+      const tMs = Date.parse(`${currentWxData.time[i]}:00+08:00`);
+      const diff = Math.abs(tMs - targetMs);
+      if (diff < bestDiff) {
+        bestDiff = diff;
+        idx = i;
+      }
+    }
+    if (bestDiff > 3600000) idx = -1;
+  }
+
+  if (idx === -1) {
+    const firstDay = currentWxData.time[0].slice(5, 10);
+    const lastDay = currentWxData.time[currentWxData.time.length - 1].slice(5, 10);
+    titleEl.textContent = `所選日期無預報 (僅提供 ${firstDay} ~ ${lastDay})`;
     titleEl.style.color = "#94a3b8";
     dewEl.textContent = "-- °C";
     tempHumEl.textContent = "--°C / --%";
     windEl.textContent = "-- km/h";
     visRainEl.textContent = "-- km / --%";
+    ["High", "Mid", "Low"].forEach(k => {
+      document.getElementById(`bar${k}Cloud`).style.width = "0%";
+      document.getElementById(`val${k}Cloud`).textContent = "--%";
+    });
     return;
   }
 
-  const temp = currentWxData.temperature_2m[idx];
-  const rh = currentWxData.relative_humidity_2m[idx];
-  const dew = currentWxData.dew_point_2m[idx];
-  const pop = currentWxData.precipitation_probability[idx];
-  const cTotal = currentWxData.cloud_cover[idx];
-  const cLow = currentWxData.cloud_cover_low[idx];
-  const cMid = currentWxData.cloud_cover_mid[idx];
-  const cHigh = currentWxData.cloud_cover_high[idx];
-  const visKm = (currentWxData.visibility[idx] / 1000).toFixed(1);
-  const windSpd = currentWxData.wind_speed_10m[idx];
-  const windDir = currentWxData.wind_direction_10m[idx];
+  const safeNum = (arr, i, fb = 0) => (arr && typeof arr[i] === "number" ? arr[i] : fb);
+  const temp = safeNum(currentWxData.temperature_2m, idx);
+  const rh = safeNum(currentWxData.relative_humidity_2m, idx);
+  const dew = safeNum(currentWxData.dew_point_2m, idx);
+  const pop = safeNum(currentWxData.precipitation_probability, idx);
+  const cTotal = safeNum(currentWxData.cloud_cover, idx);
+  const cLow = safeNum(currentWxData.cloud_cover_low, idx);
+  const cMid = safeNum(currentWxData.cloud_cover_mid, idx);
+  const cHigh = safeNum(currentWxData.cloud_cover_high, idx);
+  const visKm = (safeNum(currentWxData.visibility, idx, 10000) / 1000).toFixed(1);
+  const windSpd = safeNum(currentWxData.wind_speed_10m, idx);
+  const windDir = safeNum(currentWxData.wind_direction_10m, idx);
 
   const dewSpread = (temp - dew).toFixed(1);
   dewEl.textContent = `${dewSpread}°C ${Number(dewSpread) <= 1.5 ? "(⚠️易結露)" : "(安全)"}`;
