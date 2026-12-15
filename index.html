@@ -1,0 +1,1300 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>TW-SunSurveyor Pro | 台灣攝影太陽測量師（天文 × 地形 × 7日氣象戰情版）</title>
+  <style>
+    :root {
+      --bg-body: #070b14;
+      --bg-panel: rgba(13, 19, 33, 0.96);
+      --bg-card: rgba(19, 28, 46, 0.92);
+      --border-color: #263554;
+      --text-main: #e2e8f0;
+      --text-muted: #94a3b8;
+      --accent: #38bdf8;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    body.red-night {
+      --bg-body: #090101;
+      --bg-panel: rgba(22, 3, 3, 0.97);
+      --bg-card: rgba(34, 5, 5, 0.94);
+      --border-color: #660000;
+      --text-main: #ff5555;
+      --text-muted: #cc3333;
+      --accent: #ff3333;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif; -webkit-tap-highlight-color: transparent; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: var(--bg-body); color: var(--text-main); }
+
+    .app-layout {
+      display: flex; width: 100%; height: 100%;
+      padding-top: var(--safe-top);
+      padding-bottom: calc(86px + var(--safe-bottom));
+    }
+    .control-panel {
+      width: 410px; max-width: 100%; height: 100%; overflow-y: auto;
+      background: var(--bg-panel); border-right: 1px solid var(--border-color);
+      padding: 12px 14px; z-index: 10; flex-shrink: 0;
+    }
+    .radar-stage {
+      flex: 1; height: 100%; position: relative; display: flex;
+      flex-direction: column; align-items: center; justify-content: center;
+      background: radial-gradient(circle at center, #0f172a 0%, #050811 100%);
+      overflow: hidden;
+    }
+    body.red-night .radar-stage {
+      background: radial-gradient(circle at center, #1a0303 0%, #060000 100%);
+    }
+    #radarCanvas {
+      width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair;
+    }
+    .radar-hud-top {
+      position: absolute; top: 10px; left: 12px; right: 12px;
+      display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; gap: 8px;
+    }
+    .hud-pill {
+      background: rgba(11, 15, 25, 0.88); border: 1px solid var(--border-color);
+      border-radius: 8px; padding: 6px 10px; font-size: 11px; pointer-events: auto;
+    }
+
+    .panel-header {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 10px; border-bottom: 1px solid var(--border-color); padding-bottom: 8px;
+    }
+    .panel-header h1 { font-size: 14.5px; font-weight: 700; color: var(--accent); }
+    .btn-mini {
+      background: #1e293b; color: var(--text-main); border: 1px solid var(--border-color);
+      border-radius: 6px; padding: 6px 10px; font-size: 11.5px; cursor: pointer; font-weight: 600;
+    }
+    .btn-mini:active { transform: scale(0.97); }
+
+    .section-title {
+      font-size: 11.5px; font-weight: 700; color: var(--accent); margin: 11px 0 6px;
+      letter-spacing: 0.4px; display: flex; justify-content: space-between; align-items: center;
+    }
+    select, input[type="date"], input[type="range"], input[type="text"], input[type="number"] {
+      width: 100%; background: #0f172a; color: var(--text-main); border: 1px solid var(--border-color);
+      border-radius: 6px; padding: 7px 8px; font-size: 12.5px; margin-bottom: 6px;
+    }
+    input:focus, select:focus { outline: none; border-color: var(--accent); }
+
+    .coord-input-grid {
+      display: grid; grid-template-columns: 1fr 1fr 0.8fr 0.7fr; gap: 5px; margin-bottom: 6px;
+    }
+    .coord-input-grid input { margin-bottom: 0; padding: 6px; font-size: 11.5px; }
+    .coord-input-grid button {
+      background: #0284c7; color: #fff; border: none; border-radius: 6px;
+      font-size: 11.5px; font-weight: 600; cursor: pointer;
+    }
+
+    .spot-mgr-bar {
+      display: grid; grid-template-columns: 1.5fr 0.8fr 0.85fr 0.85fr; gap: 5px; margin-bottom: 6px;
+    }
+    .spot-mgr-bar button {
+      background: #1e293b; color: var(--text-main); border: 1px solid var(--border-color);
+      border-radius: 6px; padding: 7px 4px; font-size: 11.5px; font-weight: 600; cursor: pointer;
+    }
+    .spot-mgr-bar button.save-btn { background: #b45309; border-color: #d97706; color: #fff; }
+    .spot-mgr-bar button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 5px; }
+    .stat-card {
+      background: var(--bg-card); border: 1px solid var(--border-color);
+      border-radius: 8px; padding: 7px 9px; font-size: 12px;
+    }
+    .stat-label { color: var(--text-muted); font-size: 10.5px; }
+    .stat-val { font-size: 13px; font-weight: 700; margin-top: 2px; }
+    .highlight-warn { color: #fb923c; }
+    .highlight-ok { color: #34d399; }
+    .highlight-info { color: #38bdf8; }
+
+    /* 7日逐小時氣象預報戰情卡 */
+    .wx-box {
+      background: rgba(12, 20, 36, 0.96); border: 1px solid var(--border-color);
+      border-radius: 8px; padding: 9px; margin-bottom: 6px;
+    }
+    .wx-score-banner {
+      display: flex; justify-content: space-between; align-items: center;
+      background: rgba(30, 41, 59, 0.7); border-radius: 6px; padding: 6px 8px; margin-bottom: 7px;
+    }
+    .cloud-bar-wrap { margin-top: 6px; }
+    .cloud-bar-row { display: flex; align-items: center; gap: 6px; font-size: 10.5px; margin-bottom: 4px; }
+    .cloud-bar-track { flex: 1; height: 6px; background: #0f172a; border-radius: 3px; overflow: hidden; }
+    .cloud-bar-fill { height: 100%; border-radius: 3px; transition: width 0.25s ease; }
+
+    .dem-box {
+      background: rgba(9, 13, 22, 0.95); border: 1px solid var(--border-color);
+      border-radius: 8px; padding: 8px; margin-bottom: 6px;
+    }
+    .dem-svg-wrap { width: 100%; height: 95px; margin-top: 4px; }
+    .dem-quick-btns { display: flex; gap: 4px; }
+    .dem-quick-btns button {
+      background: #1e293b; color: var(--text-main); border: 1px solid var(--border-color);
+      border-radius: 4px; padding: 4px 7px; font-size: 11px; cursor: pointer; font-weight: 600;
+    }
+
+    .action-links { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; margin-bottom: 10px; }
+    .action-links a {
+      text-align: center; text-decoration: none; background: #15803d; color: #fff;
+      padding: 8px 4px; border-radius: 6px; font-size: 12px; font-weight: 600;
+    }
+    .action-links a.secondary { background: #0f766e; }
+
+    /* 底部時間軸 */
+    .timeline-bar {
+      position: fixed; bottom: 0; left: 0; right: 0;
+      height: calc(86px + var(--safe-bottom));
+      padding: 8px 16px calc(8px + var(--safe-bottom));
+      z-index: 100; background: var(--bg-panel); border-top: 1px solid var(--border-color);
+      display: flex; flex-direction: column; justify-content: center;
+    }
+    .timeline-inner { max-width: 900px; width: 100%; margin: 0 auto; }
+    .timeline-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; font-size: 12.5px; }
+    .time-badge { font-weight: 700; color: #facc15; font-size: 14px; }
+
+    /* 自訂 Modal 與 Toast（禁用原生 prompt/alert） */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.75); z-index: 900;
+      display: none; align-items: center; justify-content: center; padding: 16px;
+    }
+    .modal-card {
+      width: 100%; max-width: 360px; background: #0f172a; border: 1px solid var(--border-color);
+      border-radius: 12px; padding: 16px; box-shadow: 0 12px 32px rgba(0,0,0,0.7);
+    }
+    .modal-title { font-size: 14px; font-weight: 700; color: var(--accent); margin-bottom: 8px; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+    .modal-actions button {
+      padding: 7px 14px; border-radius: 6px; border: 1px solid var(--border-color);
+      font-size: 12px; font-weight: 600; cursor: pointer; background: #1e293b; color: var(--text-main);
+    }
+    .modal-actions button.primary { background: #0284c7; border-color: #0284c7; color: #fff; }
+    .modal-actions button.danger { background: #dc2626; border-color: #dc2626; color: #fff; }
+
+    .toast-msg {
+      position: fixed; top: calc(14px + var(--safe-top)); left: 50%; transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.96); color: #38bdf8; border: 1px solid #38bdf8;
+      padding: 8px 16px; border-radius: 20px; font-size: 12px; font-weight: 600;
+      z-index: 950; opacity: 0; pointer-events: none; transition: opacity 0.25s ease;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.6); white-space: nowrap;
+    }
+    .toast-msg.show { opacity: 1; }
+
+    @media (max-width: 768px) {
+      .app-layout { flex-direction: column-reverse; }
+      .radar-stage { height: 42%; border-bottom: 1px solid var(--border-color); }
+      .control-panel { width: 100%; height: 58%; border-right: none; }
+    }
+  </style>
+</head>
+<body>
+
+<div id="toastBox" class="toast-msg"></div>
+
+<div class="app-layout">
+  <!-- 下半部（桌機為左側）控制與預報面板 -->
+  <div class="control-panel">
+    <div class="panel-header">
+      <h1>🔭 TW-SunSurveyor Pro</h1>
+      <div>
+        <button class="btn-mini" onclick="locateUserGPS()">📍 GPS</button>
+        <button class="btn-mini" onclick="toggleRedNight()">🔴 紅光</button>
+      </div>
+    </div>
+
+    <div class="section-title">
+      <span>🏔️ 台灣精選機位與自訂收藏庫</span>
+      <span id="customSpotCountTag" style="font-size:10.5px;color:#fbbf24;">已收藏 0 處</span>
+    </div>
+    <select id="spotSelect" onchange="selectSpotFromDropdown()"></select>
+
+    <div class="coord-input-grid" title="輸入 WGS84 緯度、經度、海拔(m)後按套用">
+      <input type="number" id="inputLat" step="0.0001" placeholder="緯度 Lat" />
+      <input type="number" id="inputLon" step="0.0001" placeholder="經度 Lon" />
+      <input type="number" id="inputElev" step="1" placeholder="海拔m" />
+      <button onclick="applyManualCoords()">套用</button>
+    </div>
+
+    <div class="spot-mgr-bar">
+      <button class="save-btn" onclick="openSaveSpotModal()">⭐ 收藏機位</button>
+      <button id="deleteSpotBtn" onclick="openDeleteSpotModal()" disabled>🗑️ 刪除</button>
+      <button onclick="exportCustomSpotsJson()">📤 匯出</button>
+      <button onclick="triggerImportSpotsJson()">📥 匯入</button>
+      <input type="file" id="importJsonInput" accept=".json,application/json" style="display:none;" onchange="handleImportSpotsJson(event)" />
+    </div>
+
+    <div class="stat-card" style="margin-bottom:6px;">
+      <div class="stat-label" id="spotTitleLabel">📍 當前鎖定機位</div>
+      <div class="stat-val" id="coordDisplay">25.0805°N, 121.7812°E | 海拔 757m</div>
+      <div class="stat-label" id="engineStatusText" style="margin-top:3px;color:#34d399;">⚡ 零依賴天文與預報引擎就緒</div>
+    </div>
+
+    <!-- 未來 7 日逐小時微氣象預報與攝影條件評估模組 -->
+    <div class="section-title">
+      <span>🌤️ 逐小時氣象預報與攝影條件（隨時間軸聯動）</span>
+      <span id="wxSourceTag" style="font-size:10px;color:#38bdf8;">同步中...</span>
+    </div>
+    <div class="wx-box">
+      <div class="wx-score-banner">
+        <div>
+          <div class="stat-label">該時段攝影條件判讀（基於實測預報數值）</div>
+          <div class="stat-val highlight-info" id="photoConditionTitle">讀取預報資料中...</div>
+        </div>
+        <div style="text-align:right;">
+          <div class="stat-label">露點溫差 (結露風險)</div>
+          <div class="stat-val" id="dewSpreadText">-- °C</div>
+        </div>
+      </div>
+
+      <div class="grid-3">
+        <div class="stat-card" style="padding:5px 7px;">
+          <div class="stat-label">氣溫 / 濕度</div>
+          <div class="stat-val" style="font-size:12px;" id="wxTempHum">--°C / --%</div>
+        </div>
+        <div class="stat-card" style="padding:5px 7px;">
+          <div class="stat-label">風速 / 風向</div>
+          <div class="stat-val" style="font-size:12px;" id="wxWindText">-- km/h</div>
+        </div>
+        <div class="stat-card" style="padding:5px 7px;">
+          <div class="stat-label">能見度 / 降雨</div>
+          <div class="stat-val" style="font-size:12px;" id="wxVisRain">-- km / --%</div>
+        </div>
+      </div>
+
+      <div class="cloud-bar-wrap">
+        <div class="cloud-bar-row">
+          <span style="width:74px;color:#f472b6;">高雲 (火燒雲)</span>
+          <div class="cloud-bar-track"><div id="barHighCloud" class="cloud-bar-fill" style="width:0%;background:#f472b6;"></div></div>
+          <span id="valHighCloud" style="width:32px;text-align:right;">--%</span>
+        </div>
+        <div class="cloud-bar-row">
+          <span style="width:74px;color:#38bdf8;">中雲 (雲層)</span>
+          <div class="cloud-bar-track"><div id="barMidCloud" class="cloud-bar-fill" style="width:0%;background:#38bdf8;"></div></div>
+          <span id="valMidCloud" style="width:32px;text-align:right;">--%</span>
+        </div>
+        <div class="cloud-bar-row" style="margin-bottom:0;">
+          <span style="width:74px;color:#fbbf24;">低雲 (雲海/霧)</span>
+          <div class="cloud-bar-track"><div id="barLowCloud" class="cloud-bar-fill" style="width:0%;background:#fbbf24;"></div></div>
+          <span id="valLowCloud" style="width:32px;text-align:right;">--%</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-title">
+      <span>📷 鏡頭視角與方位（可拖曳上方羅盤）</span>
+      <div class="dem-quick-btns">
+        <button onclick="snapAzimuthTo('sunrise')">🌅 日出</button>
+        <button onclick="snapAzimuthTo('sunset')">🌇 日落</button>
+        <button onclick="snapAzimuthTo('gc')">🌌 銀心</button>
+      </div>
+    </div>
+    <div class="grid-2">
+      <div>
+        <div class="stat-label">全片幅焦段 (水平視角)</div>
+        <select id="focalSelect" onchange="updateAll()">
+          <option value="14">14mm 超廣角 (104°)</option>
+          <option value="16">16mm 廣角 (97°)</option>
+          <option value="24" selected>24mm 經典風景 (74°)</option>
+          <option value="35">35mm 小廣角 (54°)</option>
+          <option value="50">50mm 標準 (40°)</option>
+          <option value="70">70mm 中望遠 (29°)</option>
+          <option value="105">105mm 望遠 (19°)</option>
+          <option value="200">200mm 長焦 (10°)</option>
+          <option value="400">400mm 懸日/滿月 (5°)</option>
+        </select>
+      </div>
+      <div>
+        <div class="stat-label">鏡頭朝向：<span id="camAzLabel">90°</span></div>
+        <input type="range" id="camAzSlider" min="0" max="359" value="90" oninput="onAzimuthInput()" onchange="onAzimuthCommit()" />
+      </div>
+    </div>
+
+    <div class="section-title">
+      <span>⛰️ DEM 山脊遮蔽角與剖面 (0–25km)</span>
+      <span id="demStatusTag" style="font-size:10px;color:#38bdf8;">就緒</span>
+    </div>
+    <div class="dem-box">
+      <div class="grid-2" style="margin-bottom:4px;">
+        <div>
+          <div class="stat-label">前方最高山脊遮蔽角</div>
+          <div class="stat-val highlight-warn" id="ridgeAngleText">0.00° (離線 0° 基準)</div>
+        </div>
+        <div>
+          <div class="stat-label">地形有效越脊時刻 (日出/日落)</div>
+          <div class="stat-val highlight-ok" id="effectiveSunText">--:-- / --:--</div>
+        </div>
+      </div>
+      <div class="stat-label" id="clearanceDeltaText">當前朝向淨仰角差：計算中...</div>
+      <div class="dem-svg-wrap">
+        <svg id="demProfileSvg" viewBox="0 0 340 95" width="100%" height="100%" preserveAspectRatio="none"></svg>
+      </div>
+    </div>
+
+    <div class="section-title">☀️🌙🌌 當日天體出沒與即時方位仰角</div>
+    <div class="grid-2">
+      <div class="stat-card">
+        <div class="stat-label">🌅 海平面日出 / 🌇 日落</div>
+        <div class="stat-val" id="sunRiseSet">--:-- / --:--</div>
+        <div class="stat-label" id="sunNowText">方位 --° / 仰角 --°</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">🌕 月出 / 🌑 月落</div>
+        <div class="stat-val" id="moonRiseSet">--:-- / --:--</div>
+        <div class="stat-label" id="moonNowText">照明 --% / 仰角 --°</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">🌌 銀河核心 (Sagittarius A*)</div>
+        <div class="stat-val" id="gcNowText">方位 --° / 仰角 --°</div>
+        <div class="stat-label" id="gcStatusText">計算中...</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">☄️ 活躍流星雨輻射點</div>
+        <div class="stat-val" id="meteorNameText">無主要極大期</div>
+        <div class="stat-label" id="meteorPosText">輻射點: --</div>
+      </div>
+    </div>
+
+    <div class="action-links">
+      <a id="gmapNavLink" href="#" target="_blank">🧭 開啟 Google 導航</a>
+      <a id="streetViewLink" href="#" target="_blank" class="secondary">🚶 開啟街景預覽</a>
+    </div>
+  </div>
+
+  <!-- 上半部（桌機為右側）原生 Canvas 360° 天文方位與仰角雷達盤 -->
+  <div class="radar-stage" id="radarStage">
+    <div class="radar-hud-top">
+      <div class="hud-pill">
+        <strong style="color:var(--accent);">🧭 360° 攝影天文方位羅盤</strong><br>
+        <span style="color:var(--text-muted);">外圈=地平線(0°) ｜ 圓心=天頂(90°) ｜ 手指拖曳旋轉</span>
+      </div>
+      <div class="hud-pill" style="text-align:right;">
+        朝向 <strong style="color:#22d3ee;font-size:13.5px;" id="hudAzVal">90° (正東)</strong>
+      </div>
+    </div>
+    <canvas id="radarCanvas"></canvas>
+  </div>
+</div>
+
+<!-- 底部時間軸控制列 -->
+<div class="timeline-bar">
+  <div class="timeline-inner">
+    <div class="timeline-top">
+      <div>
+        📅 <input type="date" id="datePicker" style="width:134px;display:inline-block;margin:0;padding:3px 6px;" onchange="updateAll()" />
+        <button class="btn-mini" onclick="setNowTime()">現在時刻</button>
+      </div>
+      <div class="time-badge" id="timeDisplay">00:00 (CST)</div>
+    </div>
+    <input type="range" id="minuteSlider" min="0" max="1439" value="330" style="margin:0;" oninput="updateAll()" />
+  </div>
+</div>
+
+<!-- 自訂儲存機位彈窗（取代 window.prompt） -->
+<div id="saveModal" class="modal-backdrop">
+  <div class="modal-card">
+    <div class="modal-title">⭐ 收藏目前機位參數</div>
+    <div class="stat-label" style="margin-bottom:6px;">將儲存當前座標、海拔、鏡頭朝向與焦段至本機收藏庫：</div>
+    <input type="text" id="saveSpotNameInput" placeholder="輸入機位名稱..." />
+    <div class="modal-actions">
+      <button onclick="closeModal('saveModal')">取消</button>
+      <button class="primary" onclick="confirmSaveCustomSpot()">確認儲存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 自訂刪除確認彈窗（取代 window.confirm） -->
+<div id="deleteModal" class="modal-backdrop">
+  <div class="modal-card">
+    <div class="modal-title" style="color:#f87171;">🗑️ 刪除自訂機位</div>
+    <div id="deleteModalDesc" style="font-size:12.5px;line-height:1.5;margin-bottom:8px;">確定要刪除此機位嗎？</div>
+    <div class="modal-actions">
+      <button onclick="closeModal('deleteModal')">取消</button>
+      <button class="danger" onclick="confirmDeleteCustomSpot()">確認刪除</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const STORAGE_KEY_CUSTOM_SPOTS = "tw_sunsurveyor_pro_spots_v1";
+
+const TAIWAN_SPOTS = [
+  { name: "[新北瑞芳] 五分山氣象雷達站 (雲海/銀河/琉璃光)", lat: 25.0805, lon: 121.7812, elev: 757, az: 285, focal: "24" },
+  { name: "[台北北投] 大屯山助航站觀景台 (雲海/夕陽/琉璃光)", lat: 25.1764, lon: 121.5222, elev: 1076, az: 245, focal: "24" },
+  { name: "[台北信義] 象山六巨石 (台北101夕陽/煙火)", lat: 25.0273, lon: 121.5762, elev: 183, az: 310, focal: "24" },
+  { name: "[新北大同] 大稻埕延平河濱公園 (夏日煙火/火燒雲)", lat: 25.0569, lon: 121.5078, elev: 6, az: 280, focal: "24" },
+  { name: "[新北淡水] 淡水漁人碼頭情人橋 (夕陽/煙火)", lat: 25.1831, lon: 121.4106, elev: 5, az: 275, focal: "24" },
+  { name: "[新北淡水] 淡江大橋沙崙端觀景點 (夕陽/橋塔光軌)", lat: 25.1755, lon: 121.4152, elev: 6, az: 250, focal: "24" },
+  { name: "[新北平溪] 嶺腳車站大彎道 (平溪線列車)", lat: 25.0298, lon: 121.7478, elev: 175, az: 58, focal: "70" },
+  { name: "[台北松山] 濱江街180巷飛機巷 (TSA 10跑道)", lat: 25.0682, lon: 121.5472, elev: 8, az: 100, focal: "24" },
+  { name: "[新北五股] 觀音山硬漢嶺 (春季猛禽/淡水河琉璃光)", lat: 25.1365, lon: 121.4268, elev: 616, az: 125, focal: "70" },
+  { name: "[桃園復興] 拉拉山巨木區 (高山銀河)", lat: 24.7125, lon: 121.4422, elev: 1650, az: 175, focal: "16" },
+  { name: "[新竹尖石] 司馬庫斯神木群步道 (無光害銀河)", lat: 24.5786, lon: 121.3347, elev: 1580, az: 180, focal: "16" },
+  { name: "[南投仁愛] 合歡山武嶺與主峰 (高山銀河/雲海)", lat: 24.1370, lon: 121.2758, elev: 3275, az: 115, focal: "16" },
+  { name: "[嘉義阿里山] 二延平步道隙頂 (茶園雲海/夕陽)", lat: 23.4182, lon: 120.6698, elev: 1450, az: 265, focal: "24" },
+  { name: "[台南七股] 黑面琵鷺保護區賞鳥亭 (濕地水鳥)", lat: 23.0785, lon: 120.0682, elev: 3, az: 220, focal: "200" },
+  { name: "[屏東恆春] 墾丁社頂公園凌霄亭 (秋季落鷹)", lat: 21.9585, lon: 120.8165, elev: 210, az: 45, focal: "200" },
+  { name: "[宜蘭頭城] 大里車站與海岸段 (龜山島日出/列車)", lat: 24.9665, lon: 121.9228, elev: 15, az: 115, focal: "70" },
+  { name: "[花蓮玉里] 玉里客城鐵橋 (花東線水田倒影)", lat: 23.3228, lon: 121.3155, elev: 138, az: 95, focal: "70" },
+  { name: "[台東東河] 都蘭海廢之手 (太平洋銀河中心)", lat: 22.8715, lon: 121.2278, elev: 8, az: 155, focal: "16" },
+  { name: "[台東太麻里] 太麻里平交道與華源海灣 (日出)", lat: 22.6175, lon: 121.0075, elev: 28, az: 90, focal: "70" }
+];
+
+const METEOR_SHOWERS = [
+  { name: "象限儀座流星雨", m: 1, d: 4, ra: 230.1, dec: 49.0, zhr: 110 },
+  { name: "天琴座流星雨", m: 4, d: 22, ra: 271.0, dec: 34.0, zhr: 18 },
+  { name: "寶瓶座η流星雨", m: 5, d: 6, ra: 338.0, dec: -1.0, zhr: 50 },
+  { name: "英仙座流星雨", m: 8, d: 13, ra: 48.0, dec: 58.0, zhr: 100 },
+  { name: "獵戶座流星雨", m: 10, d: 21, ra: 95.0, dec: 16.0, zhr: 20 },
+  { name: "獅子座流星雨", m: 11, d: 17, ra: 152.0, dec: 22.0, zhr: 15 },
+  { name: "雙子座流星雨", m: 12, d: 14, ra: 112.0, dec: 33.0, zhr: 150 }
+];
+
+let customSpots = [];
+try {
+  const raw = localStorage.getItem(STORAGE_KEY_CUSTOM_SPOTS);
+  if (raw) customSpots = JSON.parse(raw) || [];
+} catch (e) { customSpots = []; }
+
+function persistCustomSpots() {
+  try { localStorage.setItem(STORAGE_KEY_CUSTOM_SPOTS, JSON.stringify(customSpots)); } catch (e) {}
+}
+
+function showToast(msg) {
+  const el = document.getElementById("toastBox");
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(el._timer);
+  el._timer = setTimeout(() => el.classList.remove("show"), 2600);
+}
+
+function openModal(id) { document.getElementById(id).style.display = "flex"; }
+function closeModal(id) { document.getElementById(id).style.display = "none"; }
+
+let currentLat = TAIWAN_SPOTS[0].lat;
+let currentLon = TAIWAN_SPOTS[0].lon;
+let currentElev = TAIWAN_SPOTS[0].elev;
+let currentLabel = TAIWAN_SPOTS[0].name;
+
+let currentDemProfile = null;
+let demDebounceTimer = null;
+const demCache = new Map();
+
+let currentWxData = null;
+const wxCache = new Map();
+
+let lastSunRS = { rise: null, set: null };
+let lastGcPos = { az: 180, alt: 0 };
+
+const spotSelect = document.getElementById("spotSelect");
+
+function rebuildSpotSelect(selectedVal) {
+  spotSelect.innerHTML = "";
+  document.getElementById("customSpotCountTag").textContent = `已收藏 ${customSpots.length} 處`;
+
+  if (customSpots.length > 0) {
+    const cg = document.createElement("optgroup");
+    cg.label = `⭐ 我的自訂收藏機位 (${customSpots.length})`;
+    customSpots.forEach((sp, idx) => {
+      const opt = document.createElement("option");
+      opt.value = `custom:${idx}`;
+      opt.textContent = `⭐ ${sp.name} (${sp.az}° | ${sp.focal}mm)`;
+      cg.appendChild(opt);
+    });
+    spotSelect.appendChild(cg);
+  }
+
+  const bg = document.createElement("optgroup");
+  bg.label = `🏔️ 台灣精選內建機位 (${TAIWAN_SPOTS.length})`;
+  TAIWAN_SPOTS.forEach((sp, idx) => {
+    const opt = document.createElement("option");
+    opt.value = `builtin:${idx}`;
+    opt.textContent = sp.name;
+    bg.appendChild(opt);
+  });
+  spotSelect.appendChild(bg);
+
+  if (selectedVal) spotSelect.value = selectedVal;
+  else spotSelect.value = customSpots.length > 0 ? "custom:0" : "builtin:0";
+  document.getElementById("deleteSpotBtn").disabled = !spotSelect.value.startsWith("custom:");
+}
+
+function selectSpotFromDropdown() {
+  const val = spotSelect.value;
+  document.getElementById("deleteSpotBtn").disabled = !val.startsWith("custom:");
+  const [kind, idxStr] = val.split(":");
+  const idx = parseInt(idxStr, 10);
+  const sp = kind === "custom" ? customSpots[idx] : TAIWAN_SPOTS[idx];
+  if (!sp) return;
+  if (sp.focal) document.getElementById("focalSelect").value = String(sp.focal);
+  setLocation(sp.lat, sp.lon, sp.elev, sp.az, sp.name);
+}
+
+function applyManualCoords() {
+  const lat = parseFloat(document.getElementById("inputLat").value);
+  const lon = parseFloat(document.getElementById("inputLon").value);
+  const elev = parseFloat(document.getElementById("inputElev").value);
+  if (isNaN(lat) || isNaN(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) {
+    showToast("⚠️ 請輸入有效的經緯度數值");
+    return;
+  }
+  const finalElev = isNaN(elev) ? currentElev : Math.round(elev);
+  setLocation(lat, lon, finalElev, null, `自訂座標 (${lat.toFixed(4)}, ${lon.toFixed(4)})`);
+  showToast("✅ 已套用自訂座標與海拔");
+}
+
+function openSaveSpotModal() {
+  document.getElementById("saveSpotNameInput").value = currentLabel.replace(/^📍\s*/, "");
+  openModal("saveModal");
+}
+
+function confirmSaveCustomSpot() {
+  const rawName = document.getElementById("saveSpotNameInput").value.trim();
+  const finalName = rawName || currentLabel.replace(/^📍\s*/, "");
+  const camAz = parseInt(document.getElementById("camAzSlider").value, 10);
+  const focal = document.getElementById("focalSelect").value;
+
+  customSpots.unshift({
+    id: `spot_${Date.now()}`,
+    name: finalName,
+    lat: Number(currentLat.toFixed(6)),
+    lon: Number(currentLon.toFixed(6)),
+    elev: Math.round(currentElev),
+    az: camAz,
+    focal: String(focal)
+  });
+  persistCustomSpots();
+  currentLabel = finalName;
+  document.getElementById("spotTitleLabel").textContent = `📍 ${currentLabel}`;
+  rebuildSpotSelect("custom:0");
+  closeModal("saveModal");
+  showToast(`⭐ 已收藏機位：${finalName}`);
+}
+
+function openDeleteSpotModal() {
+  const val = spotSelect.value;
+  if (!val.startsWith("custom:")) return;
+  const idx = parseInt(val.split(":")[1], 10);
+  document.getElementById("deleteModalDesc").textContent = `確定要從收藏庫刪除「${customSpots[idx].name}」嗎？`;
+  openModal("deleteModal");
+}
+
+function confirmDeleteCustomSpot() {
+  const val = spotSelect.value;
+  if (!val.startsWith("custom:")) return;
+  const idx = parseInt(val.split(":")[1], 10);
+  const removedName = customSpots[idx].name;
+  customSpots.splice(idx, 1);
+  persistCustomSpots();
+  closeModal("deleteModal");
+  rebuildSpotSelect(customSpots.length > 0 ? "custom:0" : "builtin:0");
+  selectSpotFromDropdown();
+  showToast(`🗑️ 已刪除：${removedName}`);
+}
+
+function exportCustomSpotsJson() {
+  if (customSpots.length === 0) { showToast("⚠️ 尚無自訂收藏機位可匯出"); return; }
+  const blob = new Blob([JSON.stringify({ app: "TW-SunSurveyor-Pro", spots: customSpots }, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `TW-SunSurveyor_Spots_${new Date().toISOString().slice(0,10)}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast("📤 已匯出機位 JSON 備份檔");
+}
+
+function triggerImportSpotsJson() {
+  const inp = document.getElementById("importJsonInput");
+  inp.value = "";
+  inp.click();
+}
+
+function handleImportSpotsJson(e) {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    try {
+      const parsed = JSON.parse(ev.target.result);
+      const list = Array.isArray(parsed) ? parsed : (parsed.spots || []);
+      let added = 0;
+      list.forEach(item => {
+        if (typeof item.lat === "number" && typeof item.lon === "number" && item.name) {
+          customSpots.push({
+            id: item.id || `spot_${Date.now()}_${added}`,
+            name: String(item.name),
+            lat: Number(item.lat.toFixed(6)),
+            lon: Number(item.lon.toFixed(6)),
+            elev: Math.round(item.elev || 0),
+            az: Math.round(item.az || 90),
+            focal: String(item.focal || "24")
+          });
+          added++;
+        }
+      });
+      persistCustomSpots();
+      rebuildSpotSelect("custom:0");
+      if (added > 0) selectSpotFromDropdown();
+      showToast(`📥 成功匯入 ${added} 筆機位`);
+    } catch (err) { showToast("❌ JSON 格式錯誤，無法匯入"); }
+  };
+  reader.readAsText(file);
+}
+
+function locateUserGPS() {
+  if (!navigator.geolocation) { showToast("⚠️ 此瀏覽器不支援 GPS 定位"); return; }
+  showToast("📡 正在取得衛星 GPS 定位...");
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      const alt = pos.coords.altitude ? Math.round(pos.coords.altitude) : currentElev;
+      setLocation(pos.coords.latitude, pos.coords.longitude, alt, null, "GPS 衛星定位點");
+      showToast("✅ 已更新至目前 GPS 位置");
+    },
+    () => showToast("⚠️ 無法取得 GPS 定位，請檢查權限"),
+    { enableHighAccuracy: true, timeout: 8000 }
+  );
+}
+
+function toggleRedNight() {
+  document.body.classList.toggle("red-night");
+  updateAll();
+}
+
+const RAD = Math.PI / 180.0;
+const DEG = 180.0 / Math.PI;
+
+function toJulianDate(utcDate) { return utcDate.getTime() / 86400000.0 + 2440587.5; }
+
+function raDecToAltAz(raDeg, decDeg, latDeg, lonDeg, jd) {
+  const d = jd - 2451545.0;
+  const gmst = (280.46061837 + 360.98564736629 * d) % 360.0;
+  const lst = (gmst + lonDeg + 360.0) % 360.0;
+  const ha = ((lst - raDeg + 540.0) % 360.0 - 180.0) * RAD;
+  const dec = decDeg * RAD;
+  const lat = latDeg * RAD;
+
+  const sinAlt = Math.sin(dec) * Math.sin(lat) + Math.cos(dec) * Math.cos(lat) * Math.cos(ha);
+  const alt = Math.asin(Math.max(-1, Math.min(1, sinAlt))) * DEG;
+  const cosAz = (Math.sin(dec) - Math.sin(alt * RAD) * Math.sin(lat)) / (Math.cos(alt * RAD) * Math.cos(lat) + 1e-12);
+  let az = Math.acos(Math.max(-1, Math.min(1, cosAz))) * DEG;
+  if (Math.sin(ha) > 0) az = 360.0 - az;
+  return { alt, az };
+}
+
+function getSunPosition(lat, lon, utcDate) {
+  const jd = toJulianDate(utcDate);
+  const d = jd - 2451545.0;
+  const g = ((357.529 + 0.98560028 * d) % 360) * RAD;
+  const q = (280.459 + 0.98564736 * d) % 360;
+  const L = ((q + 1.915 * Math.sin(g) + 0.020 * Math.sin(2 * g)) % 360) * RAD;
+  const e = (23.439 - 0.00000036 * d) * RAD;
+  const ra = (Math.atan2(Math.cos(e) * Math.sin(L), Math.cos(L)) * DEG + 360) % 360;
+  const dec = Math.asin(Math.sin(e) * Math.sin(L)) * DEG;
+  return { ...raDecToAltAz(ra, dec, lat, lon, jd), ra, dec };
+}
+
+function getMoonPosition(lat, lon, utcDate) {
+  const jd = toJulianDate(utcDate);
+  const d = jd - 2451545.0;
+  const L = (218.316 + 13.176396 * d) % 360;
+  const M = ((134.963 + 13.064993 * d) % 360) * RAD;
+  const F = ((93.272 + 13.229350 * d) % 360) * RAD;
+  const lonEcl = (L + 6.289 * Math.sin(M)) * RAD;
+  const latEcl = (5.128 * Math.sin(F)) * RAD;
+  const e = (23.439 - 0.00000036 * d) * RAD;
+
+  const ra = (Math.atan2(Math.sin(lonEcl) * Math.cos(e) - Math.tan(latEcl) * Math.sin(e), Math.cos(lonEcl)) * DEG + 360) % 360;
+  const dec = Math.asin(Math.sin(latEcl) * Math.cos(e) + Math.cos(latEcl) * Math.sin(e) * Math.sin(lonEcl)) * DEG;
+  const pos = raDecToAltAz(ra, dec, lat, lon, jd);
+
+  const sun = getSunPosition(lat, lon, utcDate);
+  const cosPsi = Math.sin(sun.dec * RAD) * Math.sin(dec * RAD) + Math.cos(sun.dec * RAD) * Math.cos(dec * RAD) * Math.cos((sun.ra - ra) * RAD);
+  const illum = ((1.0 - Math.cos(Math.acos(Math.max(-1, Math.min(1, cosPsi))))) / 2.0) * 100.0;
+  return { ...pos, illum };
+}
+
+function getGalacticCenterPosition(lat, lon, utcDate) {
+  return raDecToAltAz(266.4168, -29.0078, lat, lon, toJulianDate(utcDate));
+}
+
+function findDailyCrossing(lat, lon, dateStr, bodyFn, targetAlt) {
+  let rise = null, set = null, prevAlt = null;
+  for (let m = 0; m <= 1440; m += 2) {
+    const utcMs = Date.parse(`${dateStr}T00:00:00+08:00`) + m * 60000;
+    const pos = bodyFn(lat, lon, new Date(utcMs));
+    if (prevAlt !== null) {
+      const hh = String(Math.floor(m / 60)).padStart(2, "0");
+      const mm = String(m % 60).padStart(2, "0");
+      if (prevAlt < targetAlt && pos.alt >= targetAlt && !rise) rise = { time: `${hh}:${mm}`, az: pos.az, alt: pos.alt };
+      if (prevAlt >= targetAlt && pos.alt < targetAlt && !set) set = { time: `${hh}:${mm}`, az: pos.az, alt: pos.alt };
+    }
+    prevAlt = pos.alt;
+  }
+  return { rise, set };
+}
+
+async function fetchWeatherForecast(lat, lon) {
+  const sourceTag = document.getElementById("wxSourceTag");
+  const cacheKey = `${lat.toFixed(2)}_${lon.toFixed(2)}`;
+
+  if (wxCache.has(cacheKey)) {
+    currentWxData = wxCache.get(cacheKey);
+    sourceTag.textContent = "✅ Open-Meteo 預報已快取";
+    renderHourlyWeather();
+    return;
+  }
+
+  sourceTag.textContent = "⏳ 讀取預報中...";
+  try {
+    const controller = new AbortController();
+    const tid = setTimeout(() => controller.abort(), 3500);
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}&hourly=temperature_2m,relative_humidity_2m,dew_point_2m,precipitation_probability,cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,visibility,wind_speed_10m,wind_direction_10m&forecast_days=7&timezone=Asia%2FTaipei`;
+    const res = await fetch(url, { signal: controller.signal });
+    clearTimeout(tid);
+    if (!res.ok) throw new Error("HTTP error");
+    const json = await res.json();
+    if (json && json.hourly && Array.isArray(json.hourly.time)) {
+      currentWxData = json.hourly;
+      wxCache.set(cacheKey, currentWxData);
+      sourceTag.textContent = "✅ Open-Meteo 7日逐時預報";
+      renderHourlyWeather();
+      return;
+    }
+    throw new Error("Invalid weather payload");
+  } catch (e) {
+    currentWxData = null;
+    sourceTag.textContent = "📴 離線模式（無即時氣象）";
+    renderHourlyWeather();
+  }
+}
+
+function renderHourlyWeather() {
+  const titleEl = document.getElementById("photoConditionTitle");
+  const dewEl = document.getElementById("dewSpreadText");
+  const tempHumEl = document.getElementById("wxTempHum");
+  const windEl = document.getElementById("wxWindText");
+  const visRainEl = document.getElementById("wxVisRain");
+
+  if (!currentWxData) {
+    titleEl.textContent = "離線模式（無即時氣象預報數據）";
+    titleEl.style.color = "#94a3b8";
+    dewEl.textContent = "-- °C";
+    tempHumEl.textContent = "--°C / --%";
+    windEl.textContent = "-- km/h";
+    visRainEl.textContent = "-- km / --%";
+    ["High", "Mid", "Low"].forEach(k => {
+      document.getElementById(`bar${k}Cloud`).style.width = "0%";
+      document.getElementById(`val${k}Cloud`).textContent = "--%";
+    });
+    return;
+  }
+
+  const dateStr = document.getElementById("datePicker").value;
+  const mins = parseInt(document.getElementById("minuteSlider").value, 10);
+  const hh = String(Math.floor(mins / 60)).padStart(2, "0");
+  const targetIsoHour = `${dateStr}T${hh}:00`;
+
+  const idx = currentWxData.time.indexOf(targetIsoHour);
+  if (idx === -1) {
+    titleEl.textContent = "所選日期超出 7 日數值預報範圍";
+    titleEl.style.color = "#94a3b8";
+    dewEl.textContent = "-- °C";
+    tempHumEl.textContent = "--°C / --%";
+    windEl.textContent = "-- km/h";
+    visRainEl.textContent = "-- km / --%";
+    return;
+  }
+
+  const temp = currentWxData.temperature_2m[idx];
+  const rh = currentWxData.relative_humidity_2m[idx];
+  const dew = currentWxData.dew_point_2m[idx];
+  const pop = currentWxData.precipitation_probability[idx];
+  const cTotal = currentWxData.cloud_cover[idx];
+  const cLow = currentWxData.cloud_cover_low[idx];
+  const cMid = currentWxData.cloud_cover_mid[idx];
+  const cHigh = currentWxData.cloud_cover_high[idx];
+  const visKm = (currentWxData.visibility[idx] / 1000).toFixed(1);
+  const windSpd = currentWxData.wind_speed_10m[idx];
+  const windDir = currentWxData.wind_direction_10m[idx];
+
+  const dewSpread = (temp - dew).toFixed(1);
+  dewEl.textContent = `${dewSpread}°C ${Number(dewSpread) <= 1.5 ? "(⚠️易結露)" : "(安全)"}`;
+  dewEl.style.color = Number(dewSpread) <= 1.5 ? "#fb923c" : "#34d399";
+
+  tempHumEl.textContent = `${temp}°C / ${rh}%`;
+  windEl.textContent = `${windSpd} km/h (${windDir}°)`;
+  visRainEl.textContent = `${visKm} km / ${pop}%`;
+
+  document.getElementById("barHighCloud").style.width = `${cHigh}%`;
+  document.getElementById("valHighCloud").textContent = `${cHigh}%`;
+  document.getElementById("barMidCloud").style.width = `${cMid}%`;
+  document.getElementById("valMidCloud").textContent = `${cMid}%`;
+  document.getElementById("barLowCloud").style.width = `${cLow}%`;
+  document.getElementById("valLowCloud").textContent = `${cLow}%`;
+
+  const isNight = mins < 330 || mins > 1110;
+  if (pop >= 60) {
+    titleEl.textContent = `🌧️ 降雨機率偏高 (${pop}%)，不建議架設器材`;
+    titleEl.style.color = "#f87171";
+  } else if (isNight) {
+    if (cTotal <= 20 && cLow <= 10) {
+      titleEl.textContent = `🌌 極佳通透星空條件 (總雲量 ${cTotal}%)`;
+      titleEl.style.color = "#c084fc";
+    } else if (cLow >= 50 && currentElev >= 800) {
+      titleEl.textContent = `☁️ 高山低雲海潛力 (低雲 ${cLow}% / 高雲 ${cHigh}%)`;
+      titleEl.style.color = "#38bdf8";
+    } else {
+      titleEl.textContent = `☁️ 雲層偏多 (總雲 ${cTotal}% / 低雲 ${cLow}%)`;
+      titleEl.style.color = "#fbbf24";
+    }
+  } else {
+    if (cHigh >= 35 && cLow <= 20) {
+      titleEl.textContent = `🔥 高空卷雲火燒雲潛力 (高雲 ${cHigh}% / 低雲 ${cLow}%)`;
+      titleEl.style.color = "#f472b6";
+    } else if (cLow >= 55 && currentElev >= 700) {
+      titleEl.textContent = `🌊 山區低空雲海/雲瀑潛力 (低雲 ${cLow}%)`;
+      titleEl.style.color = "#38bdf8";
+    } else if (cTotal <= 25) {
+      titleEl.textContent = `☀️ 晴朗通透光線 (總雲量 ${cTotal}%)`;
+      titleEl.style.color = "#34d399";
+    } else {
+      titleEl.textContent = `⛅ 多雲時晴 (總雲 ${cTotal}% / 低雲 ${cLow}%)`;
+      titleEl.style.color = "#e2e8f0";
+    }
+  }
+}
+
+function projectDestination(lat, lon, azDeg, distKm) {
+  const R = 6371.0;
+  const lat1 = lat * RAD, lon1 = lon * RAD, brng = (azDeg % 360) * RAD, dr = distKm / R;
+  const lat2 = Math.asin(Math.sin(lat1) * Math.cos(dr) + Math.cos(lat1) * Math.sin(dr) * Math.cos(brng));
+  const lon2 = lon1 + Math.atan2(Math.sin(brng) * Math.sin(dr) * Math.cos(lat1), Math.cos(dr) - Math.sin(lat1) * Math.sin(lat2));
+  return [lat2 * DEG, lon2 * DEG];
+}
+
+async function computeTerrainHorizon(lat, lon, observerElev, azDeg) {
+  const statusTag = document.getElementById("demStatusTag");
+  const cacheKey = `${lat.toFixed(3)}_${lon.toFixed(3)}_${Math.round(azDeg)}`;
+  const sampleCount = 50, stepKm = 0.5;
+  const sampleCoords = [];
+  for (let i = 1; i <= sampleCount; i++) sampleCoords.push(projectDestination(lat, lon, azDeg, i * stepKm));
+
+  let elevations = new Array(sampleCount).fill(observerElev);
+  let isOnlineDem = false;
+
+  if (demCache.has(cacheKey)) {
+    elevations = demCache.get(cacheKey);
+    isOnlineDem = true;
+    statusTag.textContent = "⚡ DEM 快取";
+  } else {
+    statusTag.textContent = "⏳ 嘗試 DEM...";
+    try {
+      const controller = new AbortController();
+      const tid = setTimeout(() => controller.abort(), 3500);
+      const latsParam = sampleCoords.map(c => c[0].toFixed(4)).join(",");
+      const lonsParam = sampleCoords.map(c => c[1].toFixed(4)).join(",");
+      const res = await fetch(`https://api.open-meteo.com/v1/elevation?latitude=${latsParam}&longitude=${lonsParam}`, { signal: controller.signal });
+      clearTimeout(tid);
+      if (res.ok) {
+        const json = await res.json();
+        if (json.elevation && json.elevation.length === sampleCount) {
+          elevations = json.elevation;
+          demCache.set(cacheKey, elevations);
+          isOnlineDem = true;
+          statusTag.textContent = "✅ 25km 實測地形";
+        }
+      }
+    } catch (e) {
+      statusTag.textContent = "📴 離線 0° 基準";
+    }
+  }
+
+  const R_EFF_M = 6371000.0 * (4.0 / 3.0);
+  const profilePoints = [{ distKm: 0, elev: observerElev, angleDeg: -90 }];
+  let maxAngleDeg = -90.0, maxRidgePoint = null;
+
+  for (let i = 0; i < sampleCount; i++) {
+    const distKm = (i + 1) * stepKm;
+    const distM = distKm * 1000.0;
+    const targetElev = elevations[i];
+    const curvatureDropM = (distM * distM) / (2.0 * R_EFF_M);
+    const angleDeg = Math.atan2((targetElev - observerElev) - curvatureDropM, distM) * DEG;
+    const pt = { distKm, elev: Math.round(targetElev), angleDeg };
+    profilePoints.push(pt);
+    if (angleDeg > maxAngleDeg) { maxAngleDeg = angleDeg; maxRidgePoint = pt; }
+  }
+
+  currentDemProfile = {
+    azDeg,
+    observerElev,
+    points: profilePoints,
+    maxAngleDeg: Math.max(0.0, maxAngleDeg),
+    rawMaxAngleDeg: maxAngleDeg,
+    ridgePoint: maxRidgePoint,
+    isOnlineDem
+  };
+  renderDemAnalytics();
+}
+
+function renderDemAnalytics() {
+  if (!currentDemProfile) return;
+  const dateStr = document.getElementById("datePicker").value;
+  const mins = parseInt(document.getElementById("minuteSlider").value, 10);
+  const hh = String(Math.floor(mins / 60)).padStart(2, "0");
+  const mm = String(mins % 60).padStart(2, "0");
+  const utcDate = new Date(Date.parse(`${dateStr}T${hh}:${mm}:00+08:00`));
+
+  const sun = getSunPosition(currentLat, currentLon, utcDate);
+  const gc = getGalacticCenterPosition(currentLat, currentLon, utcDate);
+
+  const ridgeAngle = currentDemProfile.maxAngleDeg;
+  const ridgePt = currentDemProfile.ridgePoint;
+
+  if (ridgePt && currentDemProfile.rawMaxAngleDeg > 0.05) {
+    document.getElementById("ridgeAngleText").textContent = `+${ridgeAngle.toFixed(2)}° (@ ${ridgePt.distKm.toFixed(1)}km / ${ridgePt.elev}m)`;
+  } else {
+    document.getElementById("ridgeAngleText").textContent = `0.00° (${currentDemProfile.isOnlineDem ? "前方無遮蔽" : "離線 0° 平地基準"})`;
+  }
+
+  const effSun = findDailyCrossing(currentLat, currentLon, dateStr, getSunPosition, ridgeAngle > 0.05 ? ridgeAngle : -0.833);
+  document.getElementById("effectiveSunText").textContent = `${effSun.rise ? effSun.rise.time : "--:--"} / ${effSun.set ? effSun.set.time : "--:--"}`;
+
+  const sunClearance = sun.alt - ridgeAngle;
+  const gcClearance = gc.alt - ridgeAngle;
+  document.getElementById("clearanceDeltaText").innerHTML =
+    `當前淨仰角差：<span style="color:${sunClearance >= 0 ? "#34d399" : "#fb923c"};">太陽 ${sunClearance >= 0 ? "+" : ""}${sunClearance.toFixed(1)}°</span> ｜ <span style="color:${gcClearance >= 0 ? "#c084fc" : "#94a3b8"};">銀心 ${gcClearance >= 0 ? "+" : ""}${gcClearance.toFixed(1)}°</span>`;
+
+  const svg = document.getElementById("demProfileSvg");
+  const pts = currentDemProfile.points;
+  const W = 340, H = 95, padL = 6, padR = 6, padT = 10, padB = 14;
+  const plotW = W - padL - padR, plotH = H - padT - padB;
+
+  let minE = currentDemProfile.observerElev, maxE = currentDemProfile.observerElev + 120;
+  pts.forEach(p => { if (p.elev < minE) minE = p.elev; if (p.elev > maxE) maxE = p.elev; });
+  minE = Math.max(0, minE - (maxE - minE) * 0.1);
+  maxE = maxE + (maxE - minE) * 0.15;
+
+  const toX = (d) => padL + (d / 25.0) * plotW;
+  const toY = (e) => padT + plotH - ((e - minE) / (maxE - minE)) * plotH;
+
+  let poly = `${toX(0).toFixed(1)},${(H - padB).toFixed(1)} `;
+  pts.forEach(p => { poly += `${toX(p.distKm).toFixed(1)},${toY(p.elev).toFixed(1)} `; });
+  poly += `${toX(25).toFixed(1)},${(H - padB).toFixed(1)}`;
+
+  const x0 = toX(0), y0 = toY(currentDemProfile.observerElev);
+  const endElev = currentDemProfile.observerElev + Math.tan(ridgeAngle * RAD) * 25000.0;
+  const yEnd = Math.max(padT, Math.min(H - padB, toY(endElev)));
+
+  svg.innerHTML = `
+    <rect x="0" y="0" width="${W}" height="${H}" fill="#060911" rx="4" />
+    <polygon points="${poly}" fill="rgba(56, 189, 248, 0.22)" stroke="#38bdf8" stroke-width="1.5" />
+    <line x1="${x0.toFixed(1)}" y1="${y0.toFixed(1)}" x2="${(W - padR).toFixed(1)}" y2="${yEnd.toFixed(1)}" stroke="#ef4444" stroke-width="1.3" stroke-dasharray="4,3" />
+    <circle cx="${x0.toFixed(1)}" cy="${y0.toFixed(1)}" r="3.5" fill="#34d399" />
+    <text x="${padL}" y="${H - 3}" fill="#64748b" font-size="8.5">0km (${currentDemProfile.observerElev}m)</text>
+    <text x="${toX(12.5)}" y="${H - 3}" fill="#64748b" font-size="8.5" text-anchor="middle">12.5km</text>
+    <text x="${W - padR}" y="${H - 3}" fill="#64748b" font-size="8.5" text-anchor="end">25km</text>
+  `;
+}
+
+const canvas = document.getElementById("radarCanvas");
+const ctx = canvas.getContext("2d");
+
+function getCompassDirName(az) {
+  const dirs = ["正北 N", "東北 NE", "正東 E", "東南 SE", "正南 S", "西南 SW", "正西 W", "西北 NW"];
+  return dirs[Math.round(((az % 360) / 45)) % 8];
+}
+
+function drawRadarCanvas(sun, moon, gc, sunRS, moonRS, sunTrack, gcTrack) {
+  const stage = document.getElementById("radarStage");
+  const dpr = window.devicePixelRatio || 1;
+  const rect = stage.getBoundingClientRect();
+  if (rect.width === 0 || rect.height === 0) return;
+
+  canvas.width = rect.width * dpr;
+  canvas.height = rect.height * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  const W = rect.width, H = rect.height;
+  const cx = W / 2, cy = H / 2 + 12;
+  const R = Math.max(75, Math.min(W, H) * 0.40);
+  const isRed = document.body.classList.contains("red-night");
+
+  ctx.clearRect(0, 0, W, H);
+
+  const altRings = [
+    { alt: 0, label: "0° 地平線", stroke: isRed ? "#7f1d1d" : "#334155", width: 2 },
+    { alt: 30, label: "30°", stroke: isRed ? "#450a0a" : "#1e293b", width: 1 },
+    { alt: 60, label: "60°", stroke: isRed ? "#450a0a" : "#1e293b", width: 1 }
+  ];
+  altRings.forEach(ring => {
+    const r = R * (1 - ring.alt / 90);
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.strokeStyle = ring.stroke;
+    ctx.lineWidth = ring.width;
+    ctx.stroke();
+    ctx.fillStyle = isRed ? "#991b1b" : "#64748b";
+    ctx.font = "10px sans-serif";
+    ctx.fillText(ring.label, cx + 4, cy - r + 11);
+  });
+
+  for (let deg = 0; deg < 360; deg += 15) {
+    const rad = (deg - 90) * RAD;
+    const isMajor = deg % 90 === 0;
+    const innerR = isMajor ? R * 0.88 : R * 0.94;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(rad) * innerR, cy + Math.sin(rad) * innerR);
+    ctx.lineTo(cx + Math.cos(rad) * R, cy + Math.sin(rad) * R);
+    ctx.strokeStyle = isMajor ? (isRed ? "#ef4444" : "#475569") : (isRed ? "#450a0a" : "#1e293b");
+    ctx.lineWidth = isMajor ? 1.5 : 1;
+    ctx.stroke();
+
+    if (deg % 30 === 0) {
+      const tx = cx + Math.cos(rad) * (R + 14);
+      const ty = cy + Math.sin(rad) * (R + 14);
+      ctx.fillStyle = deg === 0 ? "#ef4444" : (isRed ? "#f87171" : "#94a3b8");
+      ctx.font = isMajor ? "bold 12px sans-serif" : "10px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      const lbl = deg === 0 ? "N" : deg === 90 ? "E" : deg === 180 ? "S" : deg === 270 ? "W" : `${deg}°`;
+      ctx.fillText(lbl, tx, ty);
+    }
+  }
+
+  const camAz = parseInt(document.getElementById("camAzSlider").value, 10);
+  const focalMm = parseFloat(document.getElementById("focalSelect").value);
+  const hfovDeg = 2.0 * Math.atan(36.0 / (2.0 * focalMm)) * DEG;
+  const startRad = (camAz - hfovDeg / 2 - 90) * RAD;
+  const endRad = (camAz + hfovDeg / 2 - 90) * RAD;
+
+  ctx.beginPath();
+  ctx.moveTo(cx, cy);
+  ctx.arc(cx, cy, R, startRad, endRad);
+  ctx.closePath();
+  ctx.fillStyle = isRed ? "rgba(239, 68, 68, 0.16)" : "rgba(34, 211, 238, 0.16)";
+  ctx.fill();
+  ctx.strokeStyle = isRed ? "#ef4444" : "#22d3ee";
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  const camRad = (camAz - 90) * RAD;
+  ctx.beginPath();
+  ctx.moveTo(cx, cy);
+  ctx.lineTo(cx + Math.cos(camRad) * R, cy + Math.sin(camRad) * R);
+  ctx.strokeStyle = isRed ? "#f87171" : "#22d3ee";
+  ctx.lineWidth = 2;
+  ctx.setLineDash([4, 3]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  const polarToXY = (az, alt) => {
+    const clampedAlt = Math.max(-10, Math.min(90, alt));
+    const r = R * (1 - clampedAlt / 90);
+    const rad = (az - 90) * RAD;
+    return [cx + Math.cos(rad) * r, cy + Math.sin(rad) * r];
+  };
+
+  const drawTrack = (pts, color, dash) => {
+    ctx.beginPath();
+    let started = false;
+    pts.forEach(p => {
+      if (p.alt < -2) { started = false; return; }
+      const [x, y] = polarToXY(p.az, p.alt);
+      if (!started) { ctx.moveTo(x, y); started = true; }
+      else ctx.lineTo(x, y);
+    });
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.8;
+    if (dash) ctx.setLineDash(dash);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  };
+  drawTrack(sunTrack, "rgba(250, 204, 21, 0.45)", null);
+  drawTrack(gcTrack, "rgba(192, 132, 252, 0.45)", [4, 4]);
+
+  if (sunRS.rise) {
+    const [rx, ry] = polarToXY(sunRS.rise.az, 0);
+    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(rx, ry);
+    ctx.strokeStyle = "#facc15"; ctx.lineWidth = 1.8; ctx.stroke();
+    ctx.fillStyle = "#facc15"; ctx.font = "bold 10.5px sans-serif";
+    ctx.fillText(`🌅日出 ${sunRS.rise.time}`, rx, ry);
+  }
+  if (sunRS.set) {
+    const [sx, sy] = polarToXY(sunRS.set.az, 0);
+    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(sx, sy);
+    ctx.strokeStyle = "#fb7185"; ctx.lineWidth = 1.8; ctx.stroke();
+    ctx.fillStyle = "#fb7185"; ctx.font = "bold 10.5px sans-serif";
+    ctx.fillText(`🌇日落 ${sunRS.set.time}`, sx, sy);
+  }
+
+  const drawBody = (az, alt, color, radius, label) => {
+    const [bx, by] = polarToXY(az, alt);
+    ctx.beginPath();
+    ctx.arc(bx, by, radius, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.strokeStyle = "#fff";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.fillStyle = color;
+    ctx.font = "bold 10.5px sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillText(`${label} (${az.toFixed(0)}°/${alt.toFixed(0)}°)`, bx + radius + 4, by + 3);
+  };
+
+  drawBody(gc.az, gc.alt, "#c084fc", 6, "🌌銀心");
+  drawBody(moon.az, moon.alt, "#93c5fd", 6.5, `🌙月${moon.illum.toFixed(0)}%`);
+  drawBody(sun.az, sun.alt, "#f97316", 8, "☀️太陽");
+}
+
+let isDraggingRadar = false;
+function updateAzFromPointer(clientX, clientY) {
+  const rect = canvas.getBoundingClientRect();
+  const cx = rect.left + rect.width / 2;
+  const cy = rect.top + rect.height / 2 + 12;
+  let deg = Math.atan2(clientY - cy, clientX - cx) * DEG + 90;
+  deg = (Math.round(deg) + 360) % 360;
+  document.getElementById("camAzSlider").value = deg;
+  onAzimuthInput();
+}
+
+canvas.addEventListener("pointerdown", (e) => {
+  isDraggingRadar = true;
+  updateAzFromPointer(e.clientX, e.clientY);
+});
+window.addEventListener("pointermove", (e) => {
+  if (isDraggingRadar) updateAzFromPointer(e.clientX, e.clientY);
+});
+window.addEventListener("pointerup", () => {
+  if (isDraggingRadar) {
+    isDraggingRadar = false;
+    onAzimuthCommit();
+  }
+});
+window.addEventListener("resize", () => updateAll());
+
+function onAzimuthInput() {
+  updateAll();
+  clearTimeout(demDebounceTimer);
+  demDebounceTimer = setTimeout(() => {
+    const az = parseInt(document.getElementById("camAzSlider").value, 10);
+    computeTerrainHorizon(currentLat, currentLon, currentElev, az);
+  }, 300);
+}
+
+function onAzimuthCommit() {
+  clearTimeout(demDebounceTimer);
+  const az = parseInt(document.getElementById("camAzSlider").value, 10);
+  computeTerrainHorizon(currentLat, currentLon, currentElev, az);
+}
+
+function snapAzimuthTo(target) {
+  let az = 90;
+  if (target === "sunrise" && lastSunRS.rise) az = Math.round(lastSunRS.rise.az);
+  else if (target === "sunset" && lastSunRS.set) az = Math.round(lastSunRS.set.az);
+  else if (target === "gc") az = Math.round(lastGcPos.az);
+  document.getElementById("camAzSlider").value = (az + 360) % 360;
+  updateAll();
+  computeTerrainHorizon(currentLat, currentLon, currentElev, (az + 360) % 360);
+}
+
+function setLocation(lat, lon, elev, az, labelName) {
+  currentLat = lat;
+  currentLon = lon;
+  if (elev !== null && elev !== undefined) currentElev = elev;
+  if (az !== null && az !== undefined) document.getElementById("camAzSlider").value = Math.round(az);
+  if (labelName) currentLabel = labelName;
+
+  document.getElementById("inputLat").value = currentLat.toFixed(4);
+  document.getElementById("inputLon").value = currentLon.toFixed(4);
+  document.getElementById("inputElev").value = Math.round(currentElev);
+
+  document.getElementById("spotTitleLabel").textContent = `📍 ${currentLabel}`;
+  document.getElementById("coordDisplay").textContent = `${currentLat.toFixed(4)}°N, ${currentLon.toFixed(4)}°E | 海拔 ${currentElev}m`;
+  document.getElementById("gmapNavLink").href = `https://www.google.com/maps/dir/?api=1&destination=${currentLat.toFixed(6)},${currentLon.toFixed(6)}`;
+  document.getElementById("streetViewLink").href = `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${currentLat.toFixed(5)},${currentLon.toFixed(5)}`;
+
+  updateAll();
+  const camAz = parseInt(document.getElementById("camAzSlider").value, 10);
+  computeTerrainHorizon(currentLat, currentLon, currentElev, camAz);
+  fetchWeatherForecast(currentLat, currentLon);
+}
+
+function setNowTime() {
+  const now = new Date();
+  const twDate = new Date(now.getTime() + now.getTimezoneOffset() * 60000 + 8 * 3600000);
+  const yyyy = twDate.getFullYear();
+  const mm = String(twDate.getMonth() + 1).padStart(2, "0");
+  const dd = String(twDate.getDate()).padStart(2, "0");
+  document.getElementById("datePicker").value = `${yyyy}-${mm}-${dd}`;
+  document.getElementById("minuteSlider").value = twDate.getHours() * 60 + twDate.getMinutes();
+  updateAll();
+}
+
+function updateAll() {
+  const dateStr = document.getElementById("datePicker").value;
+  const mins = parseInt(document.getElementById("minuteSlider").value, 10);
+  const hh = String(Math.floor(mins / 60)).padStart(2, "0");
+  const mm = String(mins % 60).padStart(2, "0");
+  document.getElementById("timeDisplay").textContent = `${hh}:${mm} (CST)`;
+
+  const camAz = parseInt(document.getElementById("camAzSlider").value, 10);
+  document.getElementById("camAzLabel").textContent = `${camAz}°`;
+  document.getElementById("hudAzVal").textContent = `${camAz}° (${getCompassDirName(camAz)})`;
+
+  const utcDate = new Date(Date.parse(`${dateStr}T${hh}:${mm}:00+08:00`));
+  const sun = getSunPosition(currentLat, currentLon, utcDate);
+  const moon = getMoonPosition(currentLat, currentLon, utcDate);
+  const gc = getGalacticCenterPosition(currentLat, currentLon, utcDate);
+  lastGcPos = gc;
+
+  const sunRS = findDailyCrossing(currentLat, currentLon, dateStr, getSunPosition, -0.833);
+  const moonRS = findDailyCrossing(currentLat, currentLon, dateStr, getMoonPosition, 0.125);
+  lastSunRS = sunRS;
+
+  document.getElementById("sunRiseSet").textContent = `${sunRS.rise ? sunRS.rise.time : "--:--"} / ${sunRS.set ? sunRS.set.time : "--:--"}`;
+  document.getElementById("sunNowText").textContent = `方位 ${sun.az.toFixed(1)}° / 仰角 ${sun.alt.toFixed(1)}°`;
+
+  document.getElementById("moonRiseSet").textContent = `${moonRS.rise ? moonRS.rise.time : "--:--"} / ${moonRS.set ? moonRS.set.time : "--:--"}`;
+  document.getElementById("moonNowText").textContent = `照明 ${moon.illum.toFixed(0)}% / 仰角 ${moon.alt.toFixed(1)}°`;
+
+  document.getElementById("gcNowText").textContent = `方位 ${gc.az.toFixed(1)}° / 仰角 ${gc.alt.toFixed(1)}°`;
+  document.getElementById("gcStatusText").textContent = gc.alt > 0 ? "✨ 銀心已升出地平線" : "🌑 銀心位於地平線下";
+
+  const curDateObj = new Date(`${dateStr}T00:00:00+08:00`);
+  let activeShower = null;
+  for (const sh of METEOR_SHOWERS) {
+    const peak = new Date(curDateObj.getFullYear(), sh.m - 1, sh.d);
+    if (Math.abs((curDateObj - peak) / 86400000) <= 6) { activeShower = sh; break; }
+  }
+  if (activeShower) {
+    const radPos = raDecToAltAz(activeShower.ra, activeShower.dec, currentLat, currentLon, toJulianDate(utcDate));
+    document.getElementById("meteorNameText").textContent = `${activeShower.name} (ZHR ${activeShower.zhr})`;
+    document.getElementById("meteorPosText").textContent = `方位 ${radPos.az.toFixed(1)}° / 仰角 ${radPos.alt.toFixed(1)}°`;
+  } else {
+    document.getElementById("meteorNameText").textContent = "無主要極大期";
+    document.getElementById("meteorPosText").textContent = "輻射點: --";
+  }
+
+  const sunTrack = [], gcTrack = [];
+  const baseMs = Date.parse(`${dateStr}T00:00:00+08:00`);
+  for (let m = 0; m <= 1440; m += 20) {
+    const dt = new Date(baseMs + m * 60000);
+    sunTrack.push(getSunPosition(currentLat, currentLon, dt));
+    gcTrack.push(getGalacticCenterPosition(currentLat, currentLon, dt));
+  }
+
+  drawRadarCanvas(sun, moon, gc, sunRS, moonRS, sunTrack, gcTrack);
+  renderHourlyWeather();
+  if (currentDemProfile) renderDemAnalytics();
+}
+
+rebuildSpotSelect(customSpots.length > 0 ? "custom:0" : "builtin:0");
+setNowTime();
+selectSpotFromDropdown();
+</script>
+</body>
+</html>
