@@ -61,7 +61,7 @@
       pointer-events: none; gap: 8px; z-index: 500;
     }
     .hud-pill {
-      background: rgba(11, 15, 25, 0.90); border: 1px solid var(--border-color);
+      background: rgba(11, 15, 25, 0.92); border: 1px solid var(--border-color);
       border-radius: 8px; padding: 6px 10px; font-size: 11px; pointer-events: auto;
       backdrop-filter: blur(4px);
     }
@@ -76,6 +76,28 @@
     .mode-btn.active {
       background: #0284c7; color: #fff;
     }
+    .map-legend-box {
+      position: absolute; bottom: 18px; left: 10px; z-index: 500;
+      background: rgba(11, 15, 25, 0.90); border: 1px solid var(--border-color);
+      border-radius: 8px; padding: 5px 8px; font-size: 10.5px;
+      display: flex; flex-wrap: wrap; gap: 8px; pointer-events: none;
+      backdrop-filter: blur(4px);
+    }
+    .legend-item { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; }
+    .legend-swatch { width: 12px; height: 3px; border-radius: 2px; display: inline-block; }
+
+    .ray-tag {
+      background: rgba(9, 13, 22, 0.92);
+      border: 1.5px solid currentColor;
+      border-radius: 6px;
+      padding: 2px 6px;
+      font-size: 11px;
+      font-weight: 800;
+      white-space: nowrap;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.85);
+      transform: translate(-50%, -50%);
+    }
+
     .leaflet-top.leaflet-left { top: 58px; }
     .leaflet-top.leaflet-right { top: 58px; }
 
@@ -201,8 +223,8 @@
 
     @media (max-width: 768px) {
       .app-layout { flex-direction: column-reverse; }
-      .visual-stage { height: 44%; border-bottom: 1px solid var(--border-color); }
-      .control-panel { width: 100%; height: 56%; border-right: none; }
+      .visual-stage { height: 46%; border-bottom: 1px solid var(--border-color); }
+      .control-panel { width: 100%; height: 54%; border-right: none; }
     }
   </style>
 </head>
@@ -390,6 +412,14 @@
         朝向 <strong style="color:#22d3ee;font-size:13px;" id="hudAzVal">90° (正東)</strong>
       </div>
     </div>
+    <div id="mapLegendBox" class="map-legend-box">
+      <span class="legend-item" style="color:#06b6d4;"><i class="legend-swatch" style="background:#06b6d4;"></i>鏡頭FOV</span>
+      <span class="legend-item" style="color:#eab308;"><i class="legend-swatch" style="background:#eab308;"></i>日出</span>
+      <span class="legend-item" style="color:#e11d48;"><i class="legend-swatch" style="background:#e11d48;"></i>日落</span>
+      <span class="legend-item" style="color:#f97316;"><i class="legend-swatch" style="background:#f97316;"></i>太陽</span>
+      <span class="legend-item" style="color:#3b82f6;"><i class="legend-swatch" style="background:#3b82f6;"></i>月亮</span>
+      <span class="legend-item" style="color:#a855f7;"><i class="legend-swatch" style="background:#a855f7;"></i>銀心</span>
+    </div>
     <div id="mapContainer"></div>
     <canvas id="radarCanvas"></canvas>
   </div>
@@ -531,7 +561,7 @@ function initLeafletMap() {
 
   map = L.map("mapContainer", {
     center: [currentLat, currentLon],
-    zoom: 14,
+    zoom: 13,
     layers: [osmLayer]
   });
 
@@ -545,7 +575,7 @@ function initLeafletMap() {
 
   const camIcon = L.divIcon({
     className: "custom-cam-pin",
-    html: '<div style="width:16px;height:16px;background:#ef4444;border:2.5px solid #fff;border-radius:50%;box-shadow:0 0 10px rgba(0,0,0,0.8);"></div>',
+    html: '<div style="width:16px;height:16px;background:#ef4444;border:2.5px solid #fff;border-radius:50%;box-shadow:0 0 10px rgba(0,0,0,0.9);"></div>',
     iconSize: [16, 16],
     iconAnchor: [8, 8]
   });
@@ -558,6 +588,11 @@ function initLeafletMap() {
 
   map.on("click", async (e) => {
     await pickPointFromMap(e.latlng.lat, e.latlng.lng);
+  });
+
+  // 縮放或平移地圖時，自動重新計算射線長度與邊緣標籤位置
+  map.on("zoomend moveend", () => {
+    updateAll();
   });
 }
 
@@ -580,86 +615,141 @@ async function pickPointFromMap(lat, lon) {
   showToast(`📍 已鎖定新機位（海拔約 ${fetchedElev}m）`);
 }
 
+function getDynamicMapRadiusKm() {
+  if (!map) return 60.0;
+  const bounds = map.getBounds();
+  const center = map.getCenter();
+  const cornerDistKm = center.distanceTo(bounds.getNorthEast()) / 1000.0;
+  const obsDistKm = center.distanceTo(L.latLng(currentLat, currentLon)) / 1000.0;
+  // 確保射線永遠超過目前整個地圖視窗對角線的 2.5 倍，無論縮放多遠都直接貫穿螢幕
+  return Math.max(2.0, (cornerDistKm + obsDistKm) * 2.5);
+}
+
+function getLabelAnchorPoint(azDeg) {
+  if (!map) return null;
+  const size = map.getSize();
+  const obsPt = map.latLngToContainerPoint([currentLat, currentLon]);
+  const rad = (azDeg - 90) * RAD;
+  const dx = Math.cos(rad);
+  const dy = Math.sin(rad);
+
+  const padX = 36, padY = 44;
+  const minX = padX, maxX = size.x - padX;
+  const minY = 58, maxY = size.y - padY;
+
+  let tMax = 1e9;
+  if (Math.abs(dx) > 1e-6) {
+    const tx = dx > 0 ? (maxX - obsPt.x) / dx : (minX - obsPt.x) / dx;
+    if (tx > 0) tMax = Math.min(tMax, tx);
+  }
+  if (Math.abs(dy) > 1e-6) {
+    const ty = dy > 0 ? (maxY - obsPt.y) / dy : (minY - obsPt.y) / dy;
+    if (ty > 0) tMax = Math.min(tMax, ty);
+  }
+  if (tMax < 28 || tMax > 2000) return null;
+  const targetPt = L.point(obsPt.x + dx * tMax, obsPt.y + dy * tMax);
+  return map.containerPointToLatLng(targetPt);
+}
+
+function drawStyledRay(azDeg, distKm, mainColor, weight, dashArray, opacity, badgeText) {
+  const endPt = projectDestination(currentLat, currentLon, azDeg, distKm);
+  // 深色高對比外框描邊（在任何地圖底圖上都清晰銳利）
+  L.polyline([[currentLat, currentLon], endPt], {
+    color: "#090d16",
+    weight: weight + 2.5,
+    opacity: opacity * 0.85,
+    interactive: false
+  }).addTo(overlayGroup);
+
+  // 主色射線
+  L.polyline([[currentLat, currentLon], endPt], {
+    color: mainColor,
+    weight: weight,
+    dashArray: dashArray || null,
+    opacity: opacity,
+    interactive: false
+  }).addTo(overlayGroup);
+
+  // 在視窗邊緣自動掛上名稱標籤
+  if (badgeText && opacity >= 0.4) {
+    const labelLatLng = getLabelAnchorPoint(azDeg);
+    if (labelLatLng) {
+      const icon = L.divIcon({
+        className: "",
+        html: `<div class="ray-tag" style="color:${mainColor};">${badgeText}</div>`,
+        iconSize: [0, 0]
+      });
+      L.marker(labelLatLng, { icon, interactive: false }).addTo(overlayGroup);
+    }
+  }
+}
+
 function updateMapOverlays(sun, moon, gc, sunRS) {
   if (!map || !overlayGroup) return;
   overlayGroup.clearLayers();
   if (observerMarker) observerMarker.setLatLng([currentLat, currentLon]);
 
-  const rayDistKm = 18.0;
+  const rayDistKm = getDynamicMapRadiusKm();
   const camAz = parseInt(document.getElementById("camAzSlider").value, 10);
   const focalMm = parseFloat(document.getElementById("focalSelect").value);
   const hfovDeg = 2.0 * Math.atan(36.0 / (2.0 * focalMm)) * DEG;
 
-  // 1. 鏡頭水平視角扇形 (FOV)
+  // 1. 鏡頭水平視角扇形 (FOV) 動態延伸至整個螢幕邊緣
   const sectorPts = [[currentLat, currentLon]];
   const startAz = camAz - hfovDeg / 2;
   const endAz = camAz + hfovDeg / 2;
-  for (let a = startAz; a <= endAz; a += Math.max(1, hfovDeg / 18)) {
+  for (let a = startAz; a <= endAz; a += Math.max(1, hfovDeg / 20)) {
     sectorPts.push(projectDestination(currentLat, currentLon, (a + 360) % 360, rayDistKm));
   }
   sectorPts.push(projectDestination(currentLat, currentLon, (endAz + 360) % 360, rayDistKm));
   L.polygon(sectorPts, {
-    color: "#22d3ee",
-    weight: 1.5,
-    fillColor: "#22d3ee",
-    fillOpacity: 0.20
+    color: "#06b6d4",
+    weight: 2,
+    fillColor: "#06b6d4",
+    fillOpacity: 0.18,
+    interactive: false
   }).addTo(overlayGroup);
 
-  // 鏡頭中心線
-  const camEnd = projectDestination(currentLat, currentLon, camAz, rayDistKm);
-  L.polyline([[currentLat, currentLon], camEnd], {
-    color: "#22d3ee",
-    weight: 2,
-    dashArray: "6, 4"
-  }).addTo(overlayGroup);
+  // 鏡頭中心朝向線
+  drawStyledRay(camAz, rayDistKm, "#06b6d4", 2.5, "6, 5", 0.95, `📷 ${camAz}°`);
 
   // 2. 日出與日落方位射線
   if (sunRS.rise) {
-    const riseEnd = projectDestination(currentLat, currentLon, sunRS.rise.az, rayDistKm);
-    L.polyline([[currentLat, currentLon], riseEnd], { color: "#facc15", weight: 2.5 }).addTo(overlayGroup);
+    drawStyledRay(sunRS.rise.az, rayDistKm, "#eab308", 3.2, null, 0.95, `🌅 日出 ${sunRS.rise.time}`);
   }
   if (sunRS.set) {
-    const setEnd = projectDestination(currentLat, currentLon, sunRS.set.az, rayDistKm);
-    L.polyline([[currentLat, currentLon], setEnd], { color: "#fb7185", weight: 2.5 }).addTo(overlayGroup);
+    drawStyledRay(sunRS.set.az, rayDistKm, "#e11d48", 3.2, null, 0.95, `🌇 日落 ${sunRS.set.time}`);
   }
 
   // 3. 當前太陽 / 月亮 / 銀心即時方位線
-  const sunEnd = projectDestination(currentLat, currentLon, sun.az, rayDistKm * 0.85);
-  L.polyline([[currentLat, currentLon], sunEnd], {
-    color: "#f97316",
-    weight: 3,
-    opacity: sun.alt >= -6 ? 0.95 : 0.35
-  }).addTo(overlayGroup);
-
-  const gcEnd = projectDestination(currentLat, currentLon, gc.az, rayDistKm * 0.85);
-  L.polyline([[currentLat, currentLon], gcEnd], {
-    color: "#c084fc",
-    weight: 2.5,
-    dashArray: "4, 6",
-    opacity: gc.alt >= -5 ? 0.95 : 0.45
-  }).addTo(overlayGroup);
+  drawStyledRay(sun.az, rayDistKm, "#f97316", 3.8, null, sun.alt >= -6 ? 1.0 : 0.45, `☀️ ${sun.alt.toFixed(0)}°`);
+  drawStyledRay(moon.az, rayDistKm, "#3b82f6", 3.0, "5, 5", moon.alt >= -5 ? 0.95 : 0.40, `🌙 ${moon.alt.toFixed(0)}°`);
+  drawStyledRay(gc.az, rayDistKm, "#a855f7", 3.2, "4, 6", gc.alt >= -5 ? 0.95 : 0.45, `🌌 ${gc.alt.toFixed(0)}°`);
 }
 
 function switchVisualMode(mode) {
   visualMode = mode;
   const mapEl = document.getElementById("mapContainer");
+  const legendEl = document.getElementById("mapLegendBox");
   const radarEl = document.getElementById("radarCanvas");
   const btnMap = document.getElementById("btnModeMap");
   const btnRadar = document.getElementById("btnModeRadar");
 
   if (mode === "map" && map) {
     mapEl.style.display = "block";
+    legendEl.style.display = "flex";
     radarEl.style.display = "none";
     btnMap.classList.add("active");
     btnRadar.classList.remove("active");
-    setTimeout(() => { map.invalidateSize(); }, 50);
+    setTimeout(() => { map.invalidateSize(); updateAll(); }, 50);
   } else {
     mapEl.style.display = "none";
+    legendEl.style.display = "none";
     radarEl.style.display = "block";
     btnMap.classList.remove("active");
     btnRadar.classList.add("active");
+    updateAll();
   }
-  updateAll();
 }
 
 /* ---------------- 機位下拉與收藏庫 ---------------- */
@@ -1402,7 +1492,7 @@ function setLocation(lat, lon, elev, az, labelName, panMap) {
   document.getElementById("streetViewLink").href = `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${currentLat.toFixed(5)},${currentLon.toFixed(5)}`;
 
   if (map && panMap) {
-    map.setView([currentLat, currentLon], Math.max(map.getZoom(), 14));
+    map.setView([currentLat, currentLon], Math.max(map.getZoom(), 13));
   }
 
   updateAll();
