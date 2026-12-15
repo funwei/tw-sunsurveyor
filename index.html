@@ -3,7 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>TW-SunSurveyor Pro | 台灣攝影太陽測量師（天文 × 地形 × 7日氣象戰情版）</title>
+  <title>TW-SunSurveyor Pro | 台灣攝影太陽測量師（地圖 × 天文 × 地形 × 氣象）</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   <style>
     :root {
       --bg-body: #070b14;
@@ -25,6 +27,9 @@
       --text-muted: #cc3333;
       --accent: #ff3333;
     }
+    body.red-night #mapContainer {
+      filter: sepia(100%) hue-rotate(-50deg) saturate(450%) brightness(0.65);
+    }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif; -webkit-tap-highlight-color: transparent; }
     html, body { width: 100%; height: 100%; overflow: hidden; background: var(--bg-body); color: var(--text-main); }
 
@@ -38,26 +43,41 @@
       background: var(--bg-panel); border-right: 1px solid var(--border-color);
       padding: 12px 14px; z-index: 10; flex-shrink: 0;
     }
-    .radar-stage {
+    .visual-stage {
       flex: 1; height: 100%; position: relative; display: flex;
       flex-direction: column; align-items: center; justify-content: center;
       background: radial-gradient(circle at center, #0f172a 0%, #050811 100%);
       overflow: hidden;
     }
-    body.red-night .radar-stage {
-      background: radial-gradient(circle at center, #1a0303 0%, #060000 100%);
+    #mapContainer {
+      width: 100%; height: 100%; z-index: 1; background: #0b1120;
     }
     #radarCanvas {
-      width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair;
+      width: 100%; height: 100%; display: none; touch-action: none; cursor: crosshair; z-index: 2;
     }
-    .radar-hud-top {
+    .stage-hud-top {
       position: absolute; top: 10px; left: 12px; right: 12px;
-      display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; gap: 8px;
+      display: flex; justify-content: space-between; align-items: flex-start;
+      pointer-events: none; gap: 8px; z-index: 500;
     }
     .hud-pill {
-      background: rgba(11, 15, 25, 0.88); border: 1px solid var(--border-color);
+      background: rgba(11, 15, 25, 0.90); border: 1px solid var(--border-color);
       border-radius: 8px; padding: 6px 10px; font-size: 11px; pointer-events: auto;
+      backdrop-filter: blur(4px);
     }
+    .mode-switch-group {
+      display: inline-flex; background: #0f172a; border: 1px solid var(--border-color);
+      border-radius: 8px; overflow: hidden; pointer-events: auto;
+    }
+    .mode-btn {
+      background: transparent; color: var(--text-muted); border: none;
+      padding: 6px 10px; font-size: 11.5px; font-weight: 700; cursor: pointer;
+    }
+    .mode-btn.active {
+      background: #0284c7; color: #fff;
+    }
+    .leaflet-top.leaflet-left { top: 58px; }
+    .leaflet-top.leaflet-right { top: 58px; }
 
     .panel-header {
       display: flex; justify-content: space-between; align-items: center;
@@ -111,7 +131,6 @@
     .highlight-ok { color: #34d399; }
     .highlight-info { color: #38bdf8; }
 
-    /* 7日逐小時氣象預報戰情卡 */
     .wx-box {
       background: rgba(12, 20, 36, 0.96); border: 1px solid var(--border-color);
       border-radius: 8px; padding: 9px; margin-bottom: 6px;
@@ -143,19 +162,17 @@
     }
     .action-links a.secondary { background: #0f766e; }
 
-    /* 底部時間軸 */
     .timeline-bar {
       position: fixed; bottom: 0; left: 0; right: 0;
       height: calc(86px + var(--safe-bottom));
       padding: 8px 16px calc(8px + var(--safe-bottom));
-      z-index: 100; background: var(--bg-panel); border-top: 1px solid var(--border-color);
+      z-index: 600; background: var(--bg-panel); border-top: 1px solid var(--border-color);
       display: flex; flex-direction: column; justify-content: center;
     }
     .timeline-inner { max-width: 900px; width: 100%; margin: 0 auto; }
     .timeline-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; font-size: 12.5px; }
     .time-badge { font-weight: 700; color: #facc15; font-size: 14px; }
 
-    /* 自訂 Modal 與 Toast（禁用原生 prompt/alert） */
     .modal-backdrop {
       position: fixed; inset: 0; background: rgba(0,0,0,0.75); z-index: 900;
       display: none; align-items: center; justify-content: center; padding: 16px;
@@ -184,8 +201,8 @@
 
     @media (max-width: 768px) {
       .app-layout { flex-direction: column-reverse; }
-      .radar-stage { height: 42%; border-bottom: 1px solid var(--border-color); }
-      .control-panel { width: 100%; height: 58%; border-right: none; }
+      .visual-stage { height: 44%; border-bottom: 1px solid var(--border-color); }
+      .control-panel { width: 100%; height: 56%; border-right: none; }
     }
   </style>
 </head>
@@ -228,7 +245,7 @@
     <div class="stat-card" style="margin-bottom:6px;">
       <div class="stat-label" id="spotTitleLabel">📍 當前鎖定機位</div>
       <div class="stat-val" id="coordDisplay">25.0805°N, 121.7812°E | 海拔 757m</div>
-      <div class="stat-label" id="engineStatusText" style="margin-top:3px;color:#34d399;">⚡ 零依賴天文與預報引擎就緒</div>
+      <div class="stat-label" id="engineStatusText" style="margin-top:3px;color:#34d399;">🗺️ 點擊地圖任意位置可直接選點並自動查詢海拔</div>
     </div>
 
     <!-- 未來 7 日逐小時微氣象預報與攝影條件評估模組 -->
@@ -283,7 +300,7 @@
     </div>
 
     <div class="section-title">
-      <span>📷 鏡頭視角與方位（可拖曳上方羅盤）</span>
+      <span>📷 鏡頭視角與方位</span>
       <div class="dem-quick-btns">
         <button onclick="snapAzimuthTo('sunrise')">🌅 日出</button>
         <button onclick="snapAzimuthTo('sunset')">🌇 日落</button>
@@ -319,7 +336,7 @@
       <div class="grid-2" style="margin-bottom:4px;">
         <div>
           <div class="stat-label">前方最高山脊遮蔽角</div>
-          <div class="stat-val highlight-warn" id="ridgeAngleText">0.00° (離線 0° 基準)</div>
+          <div class="stat-val highlight-warn" id="ridgeAngleText">0.00° (計算中)</div>
         </div>
         <div>
           <div class="stat-label">地形有效越脊時刻 (日出/日落)</div>
@@ -362,17 +379,18 @@
     </div>
   </div>
 
-  <!-- 上半部（桌機為右側）原生 Canvas 360° 天文方位與仰角雷達盤 -->
-  <div class="radar-stage" id="radarStage">
-    <div class="radar-hud-top">
-      <div class="hud-pill">
-        <strong style="color:var(--accent);">🧭 360° 攝影天文方位羅盤</strong><br>
-        <span style="color:var(--text-muted);">外圈=地平線(0°) ｜ 圓心=天頂(90°) ｜ 手指拖曳旋轉</span>
+  <!-- 上半部（桌機為右側）互動地圖 & 天文羅盤雙模式舞台 -->
+  <div class="visual-stage" id="visualStage">
+    <div class="stage-hud-top">
+      <div class="mode-switch-group">
+        <button id="btnModeMap" class="mode-btn active" onclick="switchVisualMode('map')">🗺️ 互動地圖</button>
+        <button id="btnModeRadar" class="mode-btn" onclick="switchVisualMode('radar')">🧭 天文羅盤</button>
       </div>
       <div class="hud-pill" style="text-align:right;">
-        朝向 <strong style="color:#22d3ee;font-size:13.5px;" id="hudAzVal">90° (正東)</strong>
+        朝向 <strong style="color:#22d3ee;font-size:13px;" id="hudAzVal">90° (正東)</strong>
       </div>
     </div>
+    <div id="mapContainer"></div>
     <canvas id="radarCanvas"></canvas>
   </div>
 </div>
@@ -391,7 +409,7 @@
   </div>
 </div>
 
-<!-- 自訂儲存機位彈窗（取代 window.prompt） -->
+<!-- 自訂儲存機位彈窗 -->
 <div id="saveModal" class="modal-backdrop">
   <div class="modal-card">
     <div class="modal-title">⭐ 收藏目前機位參數</div>
@@ -404,7 +422,7 @@
   </div>
 </div>
 
-<!-- 自訂刪除確認彈窗（取代 window.confirm） -->
+<!-- 自訂刪除確認彈窗 -->
 <div id="deleteModal" class="modal-backdrop">
   <div class="modal-card">
     <div class="modal-title" style="color:#f87171;">🗑️ 刪除自訂機位</div>
@@ -476,6 +494,7 @@ let currentLat = TAIWAN_SPOTS[0].lat;
 let currentLon = TAIWAN_SPOTS[0].lon;
 let currentElev = TAIWAN_SPOTS[0].elev;
 let currentLabel = TAIWAN_SPOTS[0].name;
+let visualMode = "map";
 
 let currentDemProfile = null;
 let demDebounceTimer = null;
@@ -487,6 +506,163 @@ const wxCache = new Map();
 let lastSunRS = { rise: null, set: null };
 let lastGcPos = { az: 180, alt: 0 };
 
+/* ---------------- Leaflet 互動地圖初始化 ---------------- */
+let map = null;
+let observerMarker = null;
+let overlayGroup = null;
+
+function initLeafletMap() {
+  if (typeof L === "undefined") {
+    switchVisualMode("radar");
+    return;
+  }
+  const osmLayer = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom: 19,
+    attribution: "© OpenStreetMap"
+  });
+  const satLayer = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
+    maxZoom: 18,
+    attribution: "© Esri"
+  });
+  const topoLayer = L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", {
+    maxZoom: 17,
+    attribution: "© OpenTopoMap"
+  });
+
+  map = L.map("mapContainer", {
+    center: [currentLat, currentLon],
+    zoom: 14,
+    layers: [osmLayer]
+  });
+
+  L.control.layers({
+    "🗺️ 標準地圖": osmLayer,
+    "🛰️ 衛星影像": satLayer,
+    "⛰️ 等高線地形": topoLayer
+  }, null, { position: "topright" }).addTo(map);
+
+  overlayGroup = L.layerGroup().addTo(map);
+
+  const camIcon = L.divIcon({
+    className: "custom-cam-pin",
+    html: '<div style="width:16px;height:16px;background:#ef4444;border:2.5px solid #fff;border-radius:50%;box-shadow:0 0 10px rgba(0,0,0,0.8);"></div>',
+    iconSize: [16, 16],
+    iconAnchor: [8, 8]
+  });
+  observerMarker = L.marker([currentLat, currentLon], { icon: camIcon, draggable: true }).addTo(map);
+
+  observerMarker.on("dragend", async (e) => {
+    const pos = e.target.getLatLng();
+    await pickPointFromMap(pos.lat, pos.lng);
+  });
+
+  map.on("click", async (e) => {
+    await pickPointFromMap(e.latlng.lat, e.latlng.lng);
+  });
+}
+
+async function pickPointFromMap(lat, lon) {
+  showToast("📡 正在查詢該點 DEM 海拔高度...");
+  let fetchedElev = currentElev;
+  try {
+    const controller = new AbortController();
+    const tid = setTimeout(() => controller.abort(), 3000);
+    const res = await fetch(`https://api.open-meteo.com/v1/elevation?latitude=${lat.toFixed(5)}&longitude=${lon.toFixed(5)}`, { signal: controller.signal });
+    clearTimeout(tid);
+    if (res.ok) {
+      const json = await res.json();
+      if (json.elevation && typeof json.elevation[0] === "number") {
+        fetchedElev = Math.round(json.elevation[0]);
+      }
+    }
+  } catch (err) {}
+  setLocation(lat, lon, fetchedElev, null, `地圖自選點 (${lat.toFixed(4)}, ${lon.toFixed(4)})`, false);
+  showToast(`📍 已鎖定新機位（海拔約 ${fetchedElev}m）`);
+}
+
+function updateMapOverlays(sun, moon, gc, sunRS) {
+  if (!map || !overlayGroup) return;
+  overlayGroup.clearLayers();
+  if (observerMarker) observerMarker.setLatLng([currentLat, currentLon]);
+
+  const rayDistKm = 18.0;
+  const camAz = parseInt(document.getElementById("camAzSlider").value, 10);
+  const focalMm = parseFloat(document.getElementById("focalSelect").value);
+  const hfovDeg = 2.0 * Math.atan(36.0 / (2.0 * focalMm)) * DEG;
+
+  // 1. 鏡頭水平視角扇形 (FOV)
+  const sectorPts = [[currentLat, currentLon]];
+  const startAz = camAz - hfovDeg / 2;
+  const endAz = camAz + hfovDeg / 2;
+  for (let a = startAz; a <= endAz; a += Math.max(1, hfovDeg / 18)) {
+    sectorPts.push(projectDestination(currentLat, currentLon, (a + 360) % 360, rayDistKm));
+  }
+  sectorPts.push(projectDestination(currentLat, currentLon, (endAz + 360) % 360, rayDistKm));
+  L.polygon(sectorPts, {
+    color: "#22d3ee",
+    weight: 1.5,
+    fillColor: "#22d3ee",
+    fillOpacity: 0.20
+  }).addTo(overlayGroup);
+
+  // 鏡頭中心線
+  const camEnd = projectDestination(currentLat, currentLon, camAz, rayDistKm);
+  L.polyline([[currentLat, currentLon], camEnd], {
+    color: "#22d3ee",
+    weight: 2,
+    dashArray: "6, 4"
+  }).addTo(overlayGroup);
+
+  // 2. 日出與日落方位射線
+  if (sunRS.rise) {
+    const riseEnd = projectDestination(currentLat, currentLon, sunRS.rise.az, rayDistKm);
+    L.polyline([[currentLat, currentLon], riseEnd], { color: "#facc15", weight: 2.5 }).addTo(overlayGroup);
+  }
+  if (sunRS.set) {
+    const setEnd = projectDestination(currentLat, currentLon, sunRS.set.az, rayDistKm);
+    L.polyline([[currentLat, currentLon], setEnd], { color: "#fb7185", weight: 2.5 }).addTo(overlayGroup);
+  }
+
+  // 3. 當前太陽 / 月亮 / 銀心即時方位線
+  const sunEnd = projectDestination(currentLat, currentLon, sun.az, rayDistKm * 0.85);
+  L.polyline([[currentLat, currentLon], sunEnd], {
+    color: "#f97316",
+    weight: 3,
+    opacity: sun.alt >= -6 ? 0.95 : 0.35
+  }).addTo(overlayGroup);
+
+  const gcEnd = projectDestination(currentLat, currentLon, gc.az, rayDistKm * 0.85);
+  L.polyline([[currentLat, currentLon], gcEnd], {
+    color: "#c084fc",
+    weight: 2.5,
+    dashArray: "4, 6",
+    opacity: gc.alt >= -5 ? 0.95 : 0.45
+  }).addTo(overlayGroup);
+}
+
+function switchVisualMode(mode) {
+  visualMode = mode;
+  const mapEl = document.getElementById("mapContainer");
+  const radarEl = document.getElementById("radarCanvas");
+  const btnMap = document.getElementById("btnModeMap");
+  const btnRadar = document.getElementById("btnModeRadar");
+
+  if (mode === "map" && map) {
+    mapEl.style.display = "block";
+    radarEl.style.display = "none";
+    btnMap.classList.add("active");
+    btnRadar.classList.remove("active");
+    setTimeout(() => { map.invalidateSize(); }, 50);
+  } else {
+    mapEl.style.display = "none";
+    radarEl.style.display = "block";
+    btnMap.classList.remove("active");
+    btnRadar.classList.add("active");
+  }
+  updateAll();
+}
+
+/* ---------------- 機位下拉與收藏庫 ---------------- */
 const spotSelect = document.getElementById("spotSelect");
 
 function rebuildSpotSelect(selectedVal) {
@@ -528,7 +704,7 @@ function selectSpotFromDropdown() {
   const sp = kind === "custom" ? customSpots[idx] : TAIWAN_SPOTS[idx];
   if (!sp) return;
   if (sp.focal) document.getElementById("focalSelect").value = String(sp.focal);
-  setLocation(sp.lat, sp.lon, sp.elev, sp.az, sp.name);
+  setLocation(sp.lat, sp.lon, sp.elev, sp.az, sp.name, true);
 }
 
 function applyManualCoords() {
@@ -540,7 +716,7 @@ function applyManualCoords() {
     return;
   }
   const finalElev = isNaN(elev) ? currentElev : Math.round(elev);
-  setLocation(lat, lon, finalElev, null, `自訂座標 (${lat.toFixed(4)}, ${lon.toFixed(4)})`);
+  setLocation(lat, lon, finalElev, null, `自訂座標 (${lat.toFixed(4)}, ${lon.toFixed(4)})`, true);
   showToast("✅ 已套用自訂座標與海拔");
 }
 
@@ -649,7 +825,7 @@ function locateUserGPS() {
   navigator.geolocation.getCurrentPosition(
     (pos) => {
       const alt = pos.coords.altitude ? Math.round(pos.coords.altitude) : currentElev;
-      setLocation(pos.coords.latitude, pos.coords.longitude, alt, null, "GPS 衛星定位點");
+      setLocation(pos.coords.latitude, pos.coords.longitude, alt, null, "GPS 衛星定位點", true);
       showToast("✅ 已更新至目前 GPS 位置");
     },
     () => showToast("⚠️ 無法取得 GPS 定位，請檢查權限"),
@@ -662,6 +838,7 @@ function toggleRedNight() {
   updateAll();
 }
 
+/* ---------------- 天文演算法 ---------------- */
 const RAD = Math.PI / 180.0;
 const DEG = 180.0 / Math.PI;
 
@@ -735,6 +912,7 @@ function findDailyCrossing(lat, lon, dateStr, bodyFn, targetAlt) {
   return { rise, set };
 }
 
+/* ---------------- Open-Meteo 7日逐小時氣象預報 ---------------- */
 async function fetchWeatherForecast(lat, lon) {
   const sourceTag = document.getElementById("wxSourceTag");
   const cacheKey = `${lat.toFixed(2)}_${lon.toFixed(2)}`;
@@ -866,6 +1044,7 @@ function renderHourlyWeather() {
   }
 }
 
+/* ---------------- DEM 25km 地形剖面 ---------------- */
 function projectDestination(lat, lon, azDeg, distKm) {
   const R = 6371.0;
   const lat1 = lat * RAD, lon1 = lon * RAD, brng = (azDeg % 360) * RAD, dr = distKm / R;
@@ -889,7 +1068,7 @@ async function computeTerrainHorizon(lat, lon, observerElev, azDeg) {
     isOnlineDem = true;
     statusTag.textContent = "⚡ DEM 快取";
   } else {
-    statusTag.textContent = "⏳ 嘗試 DEM...";
+    statusTag.textContent = "⏳ 計算 DEM...";
     try {
       const controller = new AbortController();
       const tid = setTimeout(() => controller.abort(), 3500);
@@ -998,6 +1177,7 @@ function renderDemAnalytics() {
   `;
 }
 
+/* ---------------- 原生 Canvas 360° 天文羅盤 ---------------- */
 const canvas = document.getElementById("radarCanvas");
 const ctx = canvas.getContext("2d");
 
@@ -1007,7 +1187,8 @@ function getCompassDirName(az) {
 }
 
 function drawRadarCanvas(sun, moon, gc, sunRS, moonRS, sunTrack, gcTrack) {
-  const stage = document.getElementById("radarStage");
+  if (visualMode !== "radar") return;
+  const stage = document.getElementById("visualStage");
   const dpr = window.devicePixelRatio || 1;
   const rect = stage.getBoundingClientRect();
   if (rect.width === 0 || rect.height === 0) return;
@@ -1174,7 +1355,10 @@ window.addEventListener("pointerup", () => {
     onAzimuthCommit();
   }
 });
-window.addEventListener("resize", () => updateAll());
+window.addEventListener("resize", () => {
+  if (map && visualMode === "map") map.invalidateSize();
+  updateAll();
+});
 
 function onAzimuthInput() {
   updateAll();
@@ -1201,7 +1385,7 @@ function snapAzimuthTo(target) {
   computeTerrainHorizon(currentLat, currentLon, currentElev, (az + 360) % 360);
 }
 
-function setLocation(lat, lon, elev, az, labelName) {
+function setLocation(lat, lon, elev, az, labelName, panMap) {
   currentLat = lat;
   currentLon = lon;
   if (elev !== null && elev !== undefined) currentElev = elev;
@@ -1216,6 +1400,10 @@ function setLocation(lat, lon, elev, az, labelName) {
   document.getElementById("coordDisplay").textContent = `${currentLat.toFixed(4)}°N, ${currentLon.toFixed(4)}°E | 海拔 ${currentElev}m`;
   document.getElementById("gmapNavLink").href = `https://www.google.com/maps/dir/?api=1&destination=${currentLat.toFixed(6)},${currentLon.toFixed(6)}`;
   document.getElementById("streetViewLink").href = `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${currentLat.toFixed(5)},${currentLon.toFixed(5)}`;
+
+  if (map && panMap) {
+    map.setView([currentLat, currentLon], Math.max(map.getZoom(), 14));
+  }
 
   updateAll();
   const camAz = parseInt(document.getElementById("camAzSlider").value, 10);
@@ -1287,11 +1475,13 @@ function updateAll() {
     gcTrack.push(getGalacticCenterPosition(currentLat, currentLon, dt));
   }
 
+  updateMapOverlays(sun, moon, gc, sunRS);
   drawRadarCanvas(sun, moon, gc, sunRS, moonRS, sunTrack, gcTrack);
   renderHourlyWeather();
   if (currentDemProfile) renderDemAnalytics();
 }
 
+initLeafletMap();
 rebuildSpotSelect(customSpots.length > 0 ? "custom:0" : "builtin:0");
 setNowTime();
 selectSpotFromDropdown();
