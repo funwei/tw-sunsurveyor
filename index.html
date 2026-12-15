@@ -80,7 +80,7 @@
       position: absolute; top: 48px; left: 12px; z-index: 500;
       background: rgba(11, 15, 25, 0.92); border: 1px solid var(--border-color);
       border-radius: 8px; padding: 5px 9px; font-size: 11px;
-      display: flex; align-items: center; gap: 6px; backdrop-filter: blur(4px);
+      display: flex; align-items: center; gap: 6px; backdrop-filter: blur(4px); flex-wrap: wrap;
     }
     .radar-overlay-ctrl input[type="range"] {
       width: 65px; margin: 0; padding: 0; height: 4px;
@@ -134,6 +134,15 @@
     }
     input:focus, select:focus { outline: none; border-color: var(--accent); }
 
+    .search-place-row {
+      display: flex; gap: 5px; margin-bottom: 6px;
+    }
+    .search-place-row input { margin-bottom: 0; flex: 1; font-size: 12px; padding: 6px 8px; }
+    .search-place-row button {
+      background: #0369a1; color: #fff; border: none; border-radius: 6px;
+      padding: 0 10px; font-size: 11.5px; font-weight: 700; cursor: pointer; white-space: nowrap;
+    }
+
     .coord-input-grid {
       display: grid; grid-template-columns: 1fr 1fr 0.8fr 0.7fr; gap: 5px; margin-bottom: 6px;
     }
@@ -144,13 +153,14 @@
     }
 
     .spot-mgr-bar {
-      display: grid; grid-template-columns: 1.5fr 0.8fr 0.85fr 0.85fr; gap: 5px; margin-bottom: 6px;
+      display: grid; grid-template-columns: 1.25fr 0.95fr 0.75fr 0.8fr 0.8fr; gap: 4px; margin-bottom: 6px;
     }
     .spot-mgr-bar button {
       background: #1e293b; color: var(--text-main); border: 1px solid var(--border-color);
-      border-radius: 6px; padding: 7px 4px; font-size: 11.5px; font-weight: 600; cursor: pointer;
+      border-radius: 6px; padding: 6px 3px; font-size: 11px; font-weight: 600; cursor: pointer;
     }
     .spot-mgr-bar button.save-btn { background: #b45309; border-color: #d97706; color: #fff; }
+    .spot-mgr-bar button.upd-btn { background: #0f766e; border-color: #14b8a6; color: #fff; }
     .spot-mgr-bar button:disabled { opacity: 0.4; cursor: not-allowed; }
 
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
@@ -180,7 +190,7 @@
       border-radius: 8px; padding: 8px 9px; margin-bottom: 6px;
     }
     .target-header {
-      display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;
+      display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; gap: 4px; flex-wrap: wrap;
     }
     .btn-lock-target {
       background: #059669; color: #fff; border: none; border-radius: 5px;
@@ -199,7 +209,7 @@
     .remote-probe-bar {
       background: rgba(15, 23, 42, 0.9); border: 1px dashed #334155;
       border-radius: 6px; padding: 5px 8px; margin-bottom: 6px; font-size: 11px;
-      display: flex; justify-content: space-between; align-items: center;
+      display: flex; justify-content: space-between; align-items: center; gap: 6px;
     }
     .cloud-bar-wrap { margin-top: 6px; }
     .cloud-bar-row { display: flex; align-items: center; gap: 6px; font-size: 10.5px; margin-bottom: 4px; }
@@ -217,13 +227,30 @@
       border-radius: 4px; padding: 4px 7px; font-size: 11px; cursor: pointer; font-weight: 600;
     }
 
-    .action-links { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 5px; margin-top: 8px; margin-bottom: 10px; }
-    .action-links a {
+    .action-links { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-top: 8px; margin-bottom: 10px; }
+    .action-links a, .action-links button.cam-trigger-btn {
       text-align: center; text-decoration: none; background: #15803d; color: #fff;
-      padding: 8px 3px; border-radius: 6px; font-size: 11.5px; font-weight: 600;
+      padding: 8px 3px; border-radius: 6px; font-size: 11px; font-weight: 600; border: none; cursor: pointer;
     }
+    .action-links button.cam-trigger-btn { background: #1d4ed8; }
     .action-links a.secondary { background: #0f766e; }
     .action-links a.windy { background: #0369a1; }
+
+    /* 內嵌監視器 / Windy 彈窗 */
+    .cam-modal {
+      position: fixed; inset: 0; z-index: 920; background: rgba(0,0,0,0.82);
+      display: none; align-items: center; justify-content: center; padding: 14px;
+    }
+    .cam-modal-inner {
+      width: 960px; max-width: 100%; height: 82vh; background: #0f172a;
+      border: 1px solid var(--border-color); border-radius: 12px; display: flex; flex-direction: column; overflow: hidden;
+      box-shadow: 0 16px 48px rgba(0,0,0,0.85);
+    }
+    .cam-modal-head {
+      padding: 10px 14px; display: flex; justify-content: space-between; align-items: center;
+      border-bottom: 1px solid var(--border-color); gap: 8px; flex-wrap: wrap; background: #0b1120;
+    }
+    .cam-modal iframe { flex: 1; width: 100%; border: none; background: #000; }
 
     /* 底部時間軸與大拇指微調鈕 */
     .timeline-bar {
@@ -283,6 +310,7 @@
       .app-layout { flex-direction: column-reverse; }
       .visual-stage { height: 43%; border-bottom: 1px solid var(--border-color); }
       .control-panel { width: 100%; height: 57%; border-right: none; }
+      .action-links { grid-template-columns: 1fr 1fr; }
     }
   </style>
 </head>
@@ -318,6 +346,12 @@
       <span>🏔️ 台灣精選機位與自訂收藏庫</span>
       <span id="customSpotCountTag" style="font-size:10.5px;color:#fbbf24;">已收藏 0 處</span>
     </div>
+
+    <div class="search-place-row">
+      <input type="text" id="placeSearchInput" placeholder="搜尋地名/山頭或經緯度 (如: 大尖山、合歡山、25.08,121.78)" onkeydown="if(event.key==='Enter') searchPlaceOrCoords()" />
+      <button onclick="searchPlaceOrCoords()">🔍 搜尋</button>
+    </div>
+
     <select id="spotSelect" onchange="selectSpotFromDropdown()"></select>
 
     <div class="coord-input-grid" title="輸入 WGS84 緯度、經度、海拔(m)後按套用">
@@ -328,7 +362,8 @@
     </div>
 
     <div class="spot-mgr-bar">
-      <button class="save-btn" onclick="openSaveSpotModal()">⭐ 收藏機位</button>
+      <button class="save-btn" onclick="openSaveSpotModal()">⭐ 收藏新機位</button>
+      <button class="upd-btn" id="updateSpotBtn" onclick="updateSelectedCustomSpot()" disabled title="將目前朝向、焦段、海拔覆寫回已選自訂機位">💾 更新目前</button>
       <button id="deleteSpotBtn" onclick="openDeleteSpotModal()" disabled>🗑️ 刪除</button>
       <button onclick="exportCustomSpotsJson()">📤 匯出</button>
       <button onclick="triggerImportSpotsJson()">📥 匯入</button>
@@ -338,13 +373,20 @@
     <div class="stat-card" style="margin-bottom:6px;">
       <div class="stat-label" id="spotTitleLabel">📍 當前鎖定機位</div>
       <div class="stat-val" id="coordDisplay">25.0805°N, 121.7812°E | 海拔 757m</div>
+      <div class="stat-label" id="dataModeBanner" style="margin-top:2px;color:#38bdf8;">🌐 資料模式：線上即時預報與 DEM 查詢</div>
       <div class="stat-label" style="margin-top:3px;color:#34d399;">📏 綠虛線為「目標對齊基準線」，沿線退後閃避前景不偏角</div>
     </div>
 
     <!-- 雙點目標鎖定 (Target Pin) 與懸日/懸月幾何對位計算 -->
     <div class="section-title">
       <span>🎯 雙點目標鎖定與懸日/懸月對位</span>
-      <button class="btn-lock-target" onclick="lockCameraToTarget()">🔒 鏡頭鎖定目標</button>
+      <div style="display:flex;gap:4px;align-items:center;">
+        <label style="font-size:10px;color:#94a3b8;display:inline-flex;align-items:center;gap:2px;cursor:pointer;">
+          <input type="checkbox" id="chkRefraction" checked onchange="updateAll()" style="width:auto;margin:0;" />
+          大氣折射
+        </label>
+        <button class="btn-lock-target" onclick="lockCameraToTarget()">🔒 鏡頭鎖定目標</button>
+      </div>
     </div>
     <div class="target-box">
       <div class="target-header">
@@ -356,7 +398,7 @@
           <div class="stat-val" style="font-size:12px;color:#34d399;" id="targetAzDist">--° / -- km</div>
         </div>
         <div class="stat-card" style="padding:5px 7px;">
-          <div class="stat-label">高程差 / 幾何仰角</div>
+          <div class="stat-label">高程差 / 仰角(含折射)</div>
           <div class="stat-val" style="font-size:12px;color:#fbbf24;" id="targetElevAngle">--m / --°</div>
         </div>
         <div class="stat-card" style="padding:5px 7px;">
@@ -513,6 +555,7 @@
     </div>
 
     <div class="action-links">
+      <button class="cam-trigger-btn" onclick="openCamModal('webcams')">📹 內嵌視窗</button>
       <a id="gmapNavLink" href="#" target="_blank">🧭 Google 導航</a>
       <a id="streetViewLink" href="#" target="_blank" class="secondary">🚶 街景預覽</a>
       <a id="windyLink" href="#" target="_blank" class="windy">🌀 Windy 雲圖</a>
@@ -542,6 +585,7 @@
         🌧️ CWA雷達回波
       </label>
       <input type="range" id="radarOpacitySlider" min="0.1" max="0.9" step="0.1" value="0.55" oninput="updateCwaRadarOpacity()" title="雷達回波透明度" />
+      <span id="radarStatusNote" style="font-size:10px;color:#94a3b8;"></span>
     </div>
 
     <div id="mapLegendBox" class="map-legend-box">
@@ -587,6 +631,22 @@
       </div>
     </div>
     <input type="range" id="minuteSlider" min="0" max="1439" value="330" style="margin:0;" oninput="updateAll()" />
+  </div>
+</div>
+
+<!-- 內嵌監視器 / Windy 攝影機與雲圖彈窗 -->
+<div id="camModal" class="cam-modal">
+  <div class="cam-modal-inner">
+    <div class="cam-modal-head">
+      <div id="camModalTitle" style="font-size:13px;font-weight:700;">📹 即時監視器與 Windy 圖層</div>
+      <div style="display:flex;gap:6px;flex-shrink:0;flex-wrap:wrap;">
+        <button class="btn-mini" onclick="switchCamOverlay('live')">📺 鄰近直播</button>
+        <button class="btn-mini" onclick="switchCamOverlay('webcams')">📹 Windy 攝影機</button>
+        <button class="btn-mini" onclick="switchCamOverlay('clouds')">☁️ Windy 雲圖</button>
+        <button class="btn-mini" onclick="closeCamModal()">✕ 關閉</button>
+      </div>
+    </div>
+    <iframe id="camIframe" src="about:blank" allow="autoplay; encrypted-media" allowfullscreen></iframe>
   </div>
 </div>
 
@@ -636,25 +696,44 @@ const STORAGE_KEY_CUSTOM_SPOTS = "tw_sunsurveyor_pro_spots_v1";
 const STORAGE_KEY_CWA_API = "tw_sunsurveyor_cwa_apikey_v1";
 
 const TAIWAN_SPOTS = [
-  { name: "[新北瑞芳] 五分山氣象雷達站 (雲海/銀河/琉璃光)", lat: 25.0805, lon: 121.7812, elev: 757, az: 285, focal: "24" },
-  { name: "[台北北投] 大屯山助航站觀景台 (雲海/夕陽/琉璃光)", lat: 25.1764, lon: 121.5222, elev: 1076, az: 245, focal: "24" },
-  { name: "[台北信義] 象山六巨石 (台北101夕陽/煙火)", lat: 25.0273, lon: 121.5762, elev: 183, az: 310, focal: "24" },
-  { name: "[新北大同] 大稻埕延平河濱公園 (夏日煙火/火燒雲)", lat: 25.0569, lon: 121.5078, elev: 6, az: 280, focal: "24" },
-  { name: "[新北淡水] 淡水漁人碼頭情人橋 (夕陽/煙火)", lat: 25.1831, lon: 121.4106, elev: 5, az: 275, focal: "24" },
-  { name: "[新北淡水] 淡江大橋沙崙端觀景點 (夕陽/橋塔光軌)", lat: 25.1755, lon: 121.4152, elev: 6, az: 250, focal: "24" },
-  { name: "[新北平溪] 嶺腳車站大彎道 (平溪線列車)", lat: 25.0298, lon: 121.7478, elev: 175, az: 58, focal: "70" },
-  { name: "[台北松山] 濱江街180巷飛機巷 (TSA 10跑道)", lat: 25.0682, lon: 121.5472, elev: 8, az: 100, focal: "24" },
-  { name: "[新北五股] 觀音山硬漢嶺 (春季猛禽/淡水河琉璃光)", lat: 25.1365, lon: 121.4268, elev: 616, az: 125, focal: "70" },
-  { name: "[桃園復興] 拉拉山巨木區 (高山銀河)", lat: 24.7125, lon: 121.4422, elev: 1650, az: 175, focal: "16" },
-  { name: "[新竹尖石] 司馬庫斯神木群步道 (無光害銀河)", lat: 24.5786, lon: 121.3347, elev: 1580, az: 180, focal: "16" },
-  { name: "[南投仁愛] 合歡山武嶺與主峰 (高山銀河/雲海)", lat: 24.1370, lon: 121.2758, elev: 3275, az: 115, focal: "16" },
-  { name: "[嘉義阿里山] 二延平步道隙頂 (茶園雲海/夕陽)", lat: 23.4182, lon: 120.6698, elev: 1450, az: 265, focal: "24" },
-  { name: "[台南七股] 黑面琵鷺保護區賞鳥亭 (濕地水鳥)", lat: 23.0785, lon: 120.0682, elev: 3, az: 220, focal: "200" },
-  { name: "[屏東恆春] 墾丁社頂公園凌霄亭 (秋季落鷹)", lat: 21.9585, lon: 120.8165, elev: 210, az: 45, focal: "200" },
-  { name: "[宜蘭頭城] 大里車站與海岸段 (龜山島日出/列車)", lat: 24.9665, lon: 121.9228, elev: 15, az: 115, focal: "70" },
-  { name: "[花蓮玉里] 玉里客城鐵橋 (花東線水田倒影)", lat: 23.3228, lon: 121.3155, elev: 138, az: 95, focal: "70" },
-  { name: "[台東東河] 都蘭海廢之手 (太平洋銀河中心)", lat: 22.8715, lon: 121.2278, elev: 8, az: 155, focal: "16" },
-  { name: "[台東太麻里] 太麻里平交道與華源海灣 (日出)", lat: 22.6175, lon: 121.0075, elev: 28, az: 90, focal: "70" }
+  { name: "[新北瑞芳] 五分山氣象雷達站 (雲海/銀河/琉璃光)", lat: 25.0805, lon: 121.7812, elev: 757, az: 285, focal: "24",
+    camTitle: "東北角/瑞芳周邊即時影像", camUrl: "" },
+  { name: "[台北北投] 大屯山助航站觀景台 (雲海/夕陽/琉璃光)", lat: 25.1764, lon: 121.5222, elev: 1076, az: 245, focal: "24",
+    camTitle: "陽明山/大屯山系周邊即時影像", camUrl: "" },
+  { name: "[台北信義] 象山六巨石 (台北101夕陽/煙火)", lat: 25.0273, lon: 121.5762, elev: 183, az: 310, focal: "24",
+    camTitle: "象山看台北 4K 即時影像 (北市觀傳局)", camUrl: "https://www.youtube.com/embed/z_fY1pj1VBw" },
+  { name: "[新北大同] 大稻埕延平河濱公園 (夏日煙火/火燒雲)", lat: 25.0569, lon: 121.5078, elev: 6, az: 280, focal: "24",
+    camTitle: "大稻埕碼頭 4K 即時影像 (北市觀傳局)", camUrl: "https://www.youtube.com/embed/Ndo_8RuefH4" },
+  { name: "[新北淡水] 淡水漁人碼頭情人橋 (夕陽/煙火)", lat: 25.1831, lon: 121.4106, elev: 5, az: 275, focal: "24",
+    camTitle: "淡水漁人碼頭即時影像 (新北觀旅局)", camUrl: "https://www.youtube.com/embed/93Y295e0_R8" },
+  { name: "[新北淡水] 淡江大橋沙崙端觀景點 (夕陽/橋塔光軌)", lat: 25.1755, lon: 121.4152, elev: 6, az: 250, focal: "24",
+    camTitle: "淡水/沙崙海岸周邊即時影像", camUrl: "" },
+  { name: "[新北平溪] 嶺腳車站大彎道 (平溪線列車)", lat: 25.0298, lon: 121.7478, elev: 175, az: 58, focal: "70",
+    camTitle: "平溪/十分周邊即時影像", camUrl: "" },
+  { name: "[台北松山] 濱江街180巷飛機巷 (TSA 10跑道)", lat: 25.0682, lon: 121.5472, elev: 8, az: 100, focal: "24",
+    camTitle: "劍潭山微風平台看松山機場 4K 即時影像", camUrl: "https://www.youtube.com/embed/03-4sW1n_9I" },
+  { name: "[新北五股] 觀音山硬漢嶺 (春季猛禽/淡水河琉璃光)", lat: 25.1365, lon: 121.4268, elev: 616, az: 125, focal: "70",
+    camTitle: "觀音山遊客中心即時影像 (北觀處)", camUrl: "https://www.youtube.com/embed/4jA04cW5n8s" },
+  { name: "[桃園復興] 拉拉山巨木區 (高山銀河)", lat: 24.7125, lon: 121.4422, elev: 1650, az: 175, focal: "16",
+    camTitle: "拉拉山遊客中心即時影像 (桃園觀旅局)", camUrl: "https://www.youtube.com/embed/10T6H5G_9wE" },
+  { name: "[新竹尖石] 司馬庫斯神木群步道 (無光害銀河)", lat: 24.5786, lon: 121.3347, elev: 1580, az: 180, focal: "16",
+    camTitle: "尖石山區周邊即時影像", camUrl: "" },
+  { name: "[南投仁愛] 合歡山武嶺與主峰 (高山銀河/雲海)", lat: 24.1370, lon: 121.2758, elev: 3275, az: 115, focal: "16",
+    camTitle: "合歡山武嶺亭即時影像 (公路局/太管處)", camUrl: "https://www.youtube.com/embed/603p1z1b118" },
+  { name: "[嘉義阿里山] 二延平步道隙頂 (茶園雲海/夕陽)", lat: 23.4182, lon: 120.6698, elev: 1450, az: 265, focal: "24",
+    camTitle: "阿里山隙頂二延平步道即時影像 (阿管處)", camUrl: "https://www.youtube.com/embed/4r5_2hR9k10" },
+  { name: "[台南七股] 黑面琵鷺保護區賞鳥亭 (濕地水鳥)", lat: 23.0785, lon: 120.0682, elev: 3, az: 220, focal: "200",
+    camTitle: "七股/北門潟湖即時影像 (雲嘉南風管處)", camUrl: "https://www.youtube.com/embed/1-wD_p2hP8Y" },
+  { name: "[屏東恆春] 墾丁社頂公園凌霄亭 (秋季落鷹)", lat: 21.9585, lon: 120.8165, elev: 210, az: 45, focal: "200",
+    camTitle: "墾丁南灣/船帆石即時影像 (墾管處)", camUrl: "https://www.youtube.com/embed/d89z_9t1W_8" },
+  { name: "[宜蘭頭城] 大里車站與海岸段 (龜山島日出/列車)", lat: 24.9665, lon: 121.9228, elev: 15, az: 115, focal: "70",
+    camTitle: "外澳/大里看龜山島即時影像 (東北角風管處)", camUrl: "https://www.youtube.com/embed/2-vP8n4B1fQ" },
+  { name: "[花蓮玉里] 玉里客城鐵橋 (花東線水田倒影)", lat: 23.3228, lon: 121.3155, elev: 138, az: 95, focal: "70",
+    camTitle: "花東縱谷玉里/六十石山即時影像 (縱管處)", camUrl: "https://www.youtube.com/embed/8p9B0tW4hX0" },
+  { name: "[台東東河] 都蘭海廢之手 (太平洋銀河中心)", lat: 22.8715, lon: 121.2278, elev: 8, az: 155, focal: "16",
+    camTitle: "都蘭/金樽海岸即時影像 (東管處)", camUrl: "https://www.youtube.com/embed/R_4t1nL8vY4" },
+  { name: "[台東太麻里] 太麻里平交道與華源海灣 (日出)", lat: 22.6175, lon: 121.0075, elev: 28, az: 90, focal: "70",
+    camTitle: "太麻里華源曙光觀景台即時影像 (東管處)", camUrl: "https://www.youtube.com/embed/vF9sW8d1Y2M" }
 ];
 
 const METEOR_SHOWERS = [
@@ -701,7 +780,7 @@ let currentLabel = TAIWAN_SPOTS[0].name;
 let targetLat = 25.0339;
 let targetLon = 121.5645;
 let targetElev = 509;
-let targetGeoMetrics = { az: 258.5, distKm: 22.4, elevDiff: -248, angleDeg: -0.72 };
+let targetGeoMetrics = { az: 258.5, distKm: 22.4, elevDiff: -248, angleDeg: -0.72, refractedDeg: -0.66 };
 
 let visualMode = "map";
 let mapClickMode = "camera";
@@ -712,7 +791,8 @@ const demCache = new Map();
 
 let currentWxData = null;
 let remoteWxData = null;
-let remoteProbeAz = 90;
+let remoteProbeAz = null;
+let remoteProbeKey = "";
 let lastWxErrorMsg = "";
 const wxCache = new Map();
 
@@ -722,9 +802,42 @@ let cwaLastFetchTime = 0;
 let lastSunRS = { rise: null, set: null };
 let lastGcPos = { az: 180, alt: 0 };
 let cachedTimelineDate = "";
+let cachedTrackKey = "";
+let cachedSunTrack = [];
+let cachedGcTrack = [];
 
 const RAD = Math.PI / 180.0;
 const DEG = 180.0 / Math.PI;
+
+/* ---------------- 數值清洗與大氣折射輔助 ---------------- */
+function isValidNum(v, minVal = -90, maxVal = 999999) {
+  return typeof v === "number" && !isNaN(v) && isFinite(v) && v !== -99 && v !== -999 && v >= minVal && v <= maxVal;
+}
+
+// 惠更斯/Sæmundsson 近似低仰角大氣折射修正（度），仰角越高折射越小
+function calcAtmosphericRefractionDeg(altDeg) {
+  if (altDeg < -2.0 || altDeg > 75.0) return 0.0;
+  const h = Math.max(-1.0, altDeg);
+  const rArcmin = 1.02 / Math.tan((h + 10.3 / (h + 5.11)) * RAD);
+  return rArcmin / 60.0;
+}
+
+function updateDataModeBanner() {
+  const banner = document.getElementById("dataModeBanner");
+  if (!banner) return;
+  const hasWx = !!currentWxData;
+  const hasDem = !!(currentDemProfile && currentDemProfile.isOnlineDem);
+  if (hasWx && hasDem) {
+    banner.textContent = "🌐 資料模式：線上即時預報與 100km DEM 實測地形";
+    banner.style.color = "#34d399";
+  } else if (hasWx || hasDem) {
+    banner.textContent = `⚡ 部分快取/降級模式（氣象:${hasWx ? "線上" : "離線/失敗"} ｜ DEM:${hasDem ? "實測/快取" : "0°基準"}）`;
+    banner.style.color = "#fbbf24";
+  } else {
+    banner.textContent = "📴 離線/降級模式：純天文方位計算＋0° 地形基準";
+    banner.style.color = "#fb923c";
+  }
+}
 
 /* ---------------- CWA 授權碼設定與鄰近實體測站 10 分鐘觀測 ---------------- */
 function openCwaKeyModal() {
@@ -784,7 +897,6 @@ async function refreshCwaObservations(force = false) {
 
   statusEl.textContent = "⏳ 正在連線中央氣象署抓取全台自動/局屬測站實測...";
   try {
-    // 同時抓取 O-A0001-001 (自動氣象站) 與 O-A0003-001 (局屬氣象站，含五分山/鞍部/玉山/合歡山等)
     const [autoStations, bureauStations] = await Promise.all([
       fetchCwaDataset("O-A0001-001").catch(() => []),
       fetchCwaDataset("O-A0003-001").catch(() => [])
@@ -816,11 +928,11 @@ function renderCwaNearestStations() {
     const wgs = coords.find(c => c.CoordinateName === "WGS84") || coords[coords.length - 1];
     const sLat = parseFloat(wgs.StationLatitude);
     const sLon = parseFloat(wgs.StationLongitude);
-    const sElev = parseFloat(st.GeoInfo.StationAltitude || 0);
-    if (isNaN(sLat) || isNaN(sLon)) continue;
+    const sElevRaw = parseFloat(st.GeoInfo.StationAltitude);
+    const sElev = isValidNum(sElevRaw, -100, 5000) ? sElevRaw : 0;
+    if (!isValidNum(sLat, -90, 90) || !isValidNum(sLon, -180, 180)) continue;
 
     const geo = computeGeodesicMetrics(currentLat, currentLon, currentElev, sLat, sLon, sElev);
-    // 綜合評分：平面距離 + 海拔落差權重（每差 250m 相當於 1km 距離，優先找同海拔山區測站）
     const score = geo.distKm + Math.abs(sElev - currentElev) / 250.0;
     scored.push({ st, distKm: geo.distKm, elev: Math.round(sElev), score });
   }
@@ -833,13 +945,21 @@ function renderCwaNearestStations() {
     const st = item.st;
     const obsTime = (st.ObsTime && st.ObsTime.DateTime) ? st.ObsTime.DateTime.slice(11, 16) : "--:--";
     const wx = st.WeatherElement || {};
-    const temp = (wx.AirTemperature !== undefined && wx.AirTemperature > -50) ? `${wx.AirTemperature}°C` : "--";
-    const rh = (wx.RelativeHumidity !== undefined && wx.RelativeHumidity >= 0) ? `${wx.RelativeHumidity}%` : "--";
-    const windSpd = (wx.WindSpeed !== undefined && wx.WindSpeed >= 0) ? `${(wx.WindSpeed * 3.6).toFixed(1)} km/h` : "--";
-    const windDir = (wx.WindDirection !== undefined && wx.WindDirection >= 0) ? `${wx.WindDirection}°` : "";
-    const rain = (wx.Now && wx.Now.Precipitation !== undefined && wx.Now.Precipitation >= 0) ? `${wx.Now.Precipitation}mm` : "0mm";
-    const weatherDesc = wx.Weather && wx.Weather !== "-99" ? wx.Weather : "";
-    const fogWarn = (wx.RelativeHumidity >= 96) ? `<span style="color:#fb923c;font-weight:700;"> (⚠️高濕恐起霧)</span>` : "";
+    const tempVal = parseFloat(wx.AirTemperature);
+    const rhVal = parseFloat(wx.RelativeHumidity);
+    const windSpdVal = parseFloat(wx.WindSpeed);
+    const windDirVal = parseFloat(wx.WindDirection);
+    const rainRaw = wx.Now && wx.Now.Precipitation !== undefined ? wx.Now.Precipitation : wx.Precipitation;
+    const rainVal = parseFloat(rainRaw);
+
+    const temp = isValidNum(tempVal, -50, 60) ? `${tempVal}°C` : "--";
+    const rh = isValidNum(rhVal, 0, 100) ? `${rhVal}%` : "--";
+    const windSpd = isValidNum(windSpdVal, 0, 200) ? `${(windSpdVal * 3.6).toFixed(1)} km/h` : "--";
+    const windDir = isValidNum(windDirVal, 0, 360) ? `${windDirVal}°` : "";
+    const rain = isValidNum(rainVal, 0, 2000) ? `${rainVal}mm` : "--";
+    const rawW = wx.Weather;
+    const weatherDesc = (typeof rawW === "string" && rawW.trim() && rawW !== "-99" && rawW !== "-999" && rawW !== "X") ? rawW.trim() : "";
+    const fogWarn = (isValidNum(rhVal, 0, 100) && rhVal >= 96) ? `<span style="color:#fb923c;font-weight:700;"> (⚠️高濕恐起霧)</span>` : "";
 
     return `
       <div class="cwa-station-row">
@@ -876,8 +996,9 @@ function computeGeodesicMetrics(lat1, lon1, elev1, lat2, lon2, elev2) {
   const curvatureDropM = (distM * distM) / (2.0 * R_EFF_M);
   const elevDiff = elev2 - elev1;
   const angleDeg = Math.atan2(elevDiff - curvatureDropM, distM) * DEG;
+  const refractedDeg = angleDeg + calcAtmosphericRefractionDeg(angleDeg);
 
-  return { az, distKm, elevDiff, angleDeg };
+  return { az, distKm, elevDiff, angleDeg, refractedDeg };
 }
 
 function projectDestination(lat, lon, azDeg, distKm) {
@@ -925,11 +1046,19 @@ function initLeafletMap() {
     "⛰️ 等高線地形": topoLayer
   }, null, { position: "topright" }).addTo(map);
 
-  // 中央氣象署台灣鄰近海域合成雷達回波圖 (標準經緯度地理投影範圍 20.5°N~26.5°N, 118.0°E~124.0°E)
   const radarBounds = [[20.5, 118.0], [26.5, 124.0]];
   cwaRadarOverlay = L.imageOverlay("https://www.cwa.gov.tw/Data/radar/CV1_3600.png", radarBounds, {
     opacity: 0.55,
     interactive: false
+  });
+  cwaRadarOverlay.on("load", () => {
+    const note = document.getElementById("radarStatusNote");
+    if (note) { note.textContent = "✅ 合成回波"; note.style.color = "#34d399"; }
+  });
+  cwaRadarOverlay.on("error", () => {
+    const note = document.getElementById("radarStatusNote");
+    if (note) { note.textContent = "⚠️ 載入失敗/CORS"; note.style.color = "#fb923c"; }
+    showToast("⚠️ CWA 雷達圖載入失敗（可能受跨網域/網路限制）");
   });
 
   overlayGroup = L.layerGroup().addTo(map);
@@ -941,6 +1070,7 @@ function initLeafletMap() {
     iconAnchor: [8, 8]
   });
   observerMarker = L.marker([currentLat, currentLon], { icon: camIcon, draggable: true }).addTo(map);
+  observerMarker.bindPopup(() => `<strong>📍 機位</strong><br>${currentLat.toFixed(4)}°N, ${currentLon.toFixed(4)}°E<br>海拔 ${currentElev}m`);
 
   const tgtIcon = L.divIcon({
     className: "custom-tgt-pin",
@@ -949,6 +1079,7 @@ function initLeafletMap() {
     iconAnchor: [9, 9]
   });
   targetMarker = L.marker([targetLat, targetLon], { icon: tgtIcon, draggable: true }).addTo(map);
+  targetMarker.bindPopup(() => `<strong>🎯 目標物</strong><br>${targetLat.toFixed(4)}°N, ${targetLon.toFixed(4)}°E<br>海拔 ${targetElev}m ｜ 距 ${targetGeoMetrics.distKm.toFixed(2)}km (${targetGeoMetrics.az.toFixed(1)}°)`);
 
   observerMarker.on("dragend", async (e) => {
     const pos = e.target.getLatLng();
@@ -972,12 +1103,15 @@ function initLeafletMap() {
 function toggleCwaRadarLayer() {
   if (!map || !cwaRadarOverlay) return;
   const checked = document.getElementById("chkCwaRadar").checked;
+  const note = document.getElementById("radarStatusNote");
   if (checked) {
+    if (note) { note.textContent = "⏳ 載入中..."; note.style.color = "#60a5fa"; }
     cwaRadarOverlay.setUrl(`https://www.cwa.gov.tw/Data/radar/CV1_3600.png?t=${Date.now()}`);
     cwaRadarOverlay.addTo(map);
     showToast("🌧️ 已疊加中央氣象署最新雷達合成回波圖");
   } else {
     map.removeLayer(cwaRadarOverlay);
+    if (note) note.textContent = "";
   }
 }
 
@@ -997,12 +1131,12 @@ function setMapClickMode(mode) {
 async function fetchSingleElevation(lat, lon, fallback) {
   try {
     const controller = new AbortController();
-    const tid = setTimeout(() => controller.abort(), 4000);
+    const tid = setTimeout(() => controller.abort(), 4500);
     const res = await fetch(`https://api.open-meteo.com/v1/elevation?latitude=${lat.toFixed(5)}&longitude=${lon.toFixed(5)}`, { signal: controller.signal });
     clearTimeout(tid);
     if (res.ok) {
       const json = await res.json();
-      if (json.elevation && typeof json.elevation[0] === "number") {
+      if (json.elevation && typeof json.elevation[0] === "number" && !isNaN(json.elevation[0])) {
         return Math.round(json.elevation[0]);
       }
     }
@@ -1108,8 +1242,7 @@ function updateMapOverlays(sun, moon, gc, sunRS) {
 
   const rayDistKm = getDynamicMapRadiusKm();
 
-  // 繪製「目標對齊基準線 (Alignment Corridor)」：從目標物穿過機位並往後方無限延伸
-  // 讓攝影師在現場為了避開電線杆/樹林而沿線前進後退時，始終維持與目標物的方位一致
+  // 目標對齊基準線（穿過機位向後延伸，並標示前後方向提示）
   const backAz = (targetGeoMetrics.az + 180) % 360;
   const corridorBackEnd = projectDestination(currentLat, currentLon, backAz, rayDistKm);
   L.polyline([[targetLat, targetLon], [currentLat, currentLon], corridorBackEnd], {
@@ -1126,11 +1259,20 @@ function updateMapOverlays(sun, moon, gc, sunRS) {
     interactive: false
   }).addTo(overlayGroup);
 
+  const alignTagPt = getLabelAnchorPoint(targetGeoMetrics.az);
+  if (alignTagPt) {
+    const alignIcon = L.divIcon({
+      className: "",
+      html: `<div class="ray-tag" style="color:#10b981;">🎯 對齊線 ${targetGeoMetrics.az.toFixed(0)}° (前後退避不偏角)</div>`,
+      iconSize: [0, 0]
+    });
+    L.marker(alignTagPt, { icon: alignIcon, interactive: false }).addTo(overlayGroup);
+  }
+
   const camAz = parseInt(document.getElementById("camAzSlider").value, 10);
   const focalMm = parseFloat(document.getElementById("focalSelect").value);
   const hfovDeg = 2.0 * Math.atan(36.0 / (2.0 * focalMm)) * DEG;
 
-  // 1. 鏡頭水平視角扇形 (FOV)
   const sectorPts = [[currentLat, currentLon]];
   const startAz = camAz - hfovDeg / 2;
   const endAz = camAz + hfovDeg / 2;
@@ -1148,7 +1290,6 @@ function updateMapOverlays(sun, moon, gc, sunRS) {
 
   drawStyledRay(camAz, rayDistKm, "#06b6d4", 2.5, "6, 5", 0.95, `📷 ${camAz}°`);
 
-  // 2. 日出與日落方位射線
   if (sunRS.rise) {
     drawStyledRay(sunRS.rise.az, rayDistKm, "#eab308", 3.2, null, 0.95, `🌅 日出 ${sunRS.rise.time}`);
   }
@@ -1156,7 +1297,6 @@ function updateMapOverlays(sun, moon, gc, sunRS) {
     drawStyledRay(sunRS.set.az, rayDistKm, "#e11d48", 3.2, null, 0.95, `🌇 日落 ${sunRS.set.time}`);
   }
 
-  // 3. 當前太陽 / 月亮 / 銀心即時方位線
   drawStyledRay(sun.az, rayDistKm, "#f97316", 3.8, null, sun.alt >= -6 ? 1.0 : 0.45, `☀️ ${sun.alt.toFixed(0)}°`);
   drawStyledRay(moon.az, rayDistKm, "#3b82f6", 3.0, "5, 5", moon.alt >= -5 ? 0.95 : 0.40, `🌙 ${moon.alt.toFixed(0)}°`);
   drawStyledRay(gc.az, rayDistKm, "#a855f7", 3.2, "4, 6", gc.alt >= -5 ? 0.95 : 0.45, `🌌 ${gc.alt.toFixed(0)}°`);
@@ -1193,8 +1333,14 @@ function switchVisualMode(mode) {
   }
 }
 
-/* ---------------- 機位下拉與收藏庫 ---------------- */
+/* ---------------- 機位搜尋、下拉與收藏庫（含原地更新） ---------------- */
 const spotSelect = document.getElementById("spotSelect");
+
+function updateCustomActionButtons() {
+  const isCustom = !!(spotSelect.value && spotSelect.value.startsWith("custom:"));
+  document.getElementById("deleteSpotBtn").disabled = !isCustom;
+  document.getElementById("updateSpotBtn").disabled = !isCustom;
+}
 
 function rebuildSpotSelect(selectedVal) {
   spotSelect.innerHTML = "";
@@ -1224,33 +1370,119 @@ function rebuildSpotSelect(selectedVal) {
 
   if (selectedVal) spotSelect.value = selectedVal;
   else spotSelect.value = customSpots.length > 0 ? "custom:0" : "builtin:0";
-  document.getElementById("deleteSpotBtn").disabled = !spotSelect.value.startsWith("custom:");
+  updateCustomActionButtons();
 }
 
-function selectSpotFromDropdown() {
+async function searchPlaceOrCoords() {
+  const raw = document.getElementById("placeSearchInput").value.trim();
+  if (!raw) {
+    showToast("⚠️ 請輸入地名、山頭或經緯度");
+    return;
+  }
+
+  // 1. 經緯度格式（如 25.0805, 121.7812）
+  const coordMatch = raw.match(/^(-?\d+(?:\.\d+)?)\s*[,，\s]\s*(-?\d+(?:\.\d+)?)$/);
+  if (coordMatch) {
+    const lat = parseFloat(coordMatch[1]);
+    const lon = parseFloat(coordMatch[2]);
+    if (isValidNum(lat, -90, 90) && isValidNum(lon, -180, 180)) {
+      const elev = await fetchSingleElevation(lat, lon, currentElev);
+      setLocation(lat, lon, elev, null, `座標定位 (${lat.toFixed(4)}, ${lon.toFixed(4)})`, true);
+      showToast(`📍 已定位至 (${lat.toFixed(4)}, ${lon.toFixed(4)})`);
+      return;
+    }
+  }
+
+  // 2. 先比對內建或自訂機位名稱
+  const cIdx = customSpots.findIndex(s => s.name.toLowerCase().includes(raw.toLowerCase()));
+  if (cIdx !== -1) {
+    rebuildSpotSelect(`custom:${cIdx}`);
+    selectSpotFromDropdown();
+    showToast(`⭐ 已跳轉至收藏機位：${customSpots[cIdx].name}`);
+    return;
+  }
+  const bIdx = TAIWAN_SPOTS.findIndex(s => s.name.toLowerCase().includes(raw.toLowerCase()));
+  if (bIdx !== -1) {
+    rebuildSpotSelect(`builtin:${bIdx}`);
+    selectSpotFromDropdown();
+    showToast(`🏔️ 已跳轉至精選機位：${TAIWAN_SPOTS[bIdx].name}`);
+    return;
+  }
+
+  // 3. 線上地名反查 (Nominatim)
+  showToast(`🔍 正在搜尋「${raw}」...`);
+  try {
+    const controller = new AbortController();
+    const tid = setTimeout(() => controller.abort(), 7000);
+    const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(raw + " 台灣")}&limit=1&accept-language=zh-TW`, { signal: controller.signal });
+    clearTimeout(tid);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    if (Array.isArray(data) && data.length > 0) {
+      const lat = parseFloat(data[0].lat);
+      const lon = parseFloat(data[0].lon);
+      const elev = await fetchSingleElevation(lat, lon, currentElev);
+      const shortName = (data[0].display_name || raw).split(",")[0].trim();
+      setLocation(lat, lon, elev, null, `${shortName}`, true);
+      showToast(`📍 已定位至：${shortName} (${elev}m)`);
+    } else {
+      showToast(`⚠️ 找不到「${raw}」，可改用經緯度或點擊地圖`);
+    }
+  } catch (err) {
+    showToast(`⚠️ 地名搜尋失敗（${err.message || "網路逾時"}）`);
+  }
+}
+
+async function selectSpotFromDropdown() {
   const val = spotSelect.value;
-  document.getElementById("deleteSpotBtn").disabled = !val.startsWith("custom:");
+  updateCustomActionButtons();
   const [kind, idxStr] = val.split(":");
   const idx = parseInt(idxStr, 10);
   const sp = kind === "custom" ? customSpots[idx] : TAIWAN_SPOTS[idx];
   if (!sp) return;
   if (sp.focal) document.getElementById("focalSelect").value = String(sp.focal);
-  const [tLat, tLon] = projectDestination(sp.lat, sp.lon, sp.az || 90, 15);
+  const az = sp.az || 90;
+  const [tLat, tLon] = projectDestination(sp.lat, sp.lon, az, 15);
   targetLat = tLat;
   targetLon = tLon;
   targetElev = sp.elev;
-  setLocation(sp.lat, sp.lon, sp.elev, sp.az, sp.name, true);
+  setLocation(sp.lat, sp.lon, sp.elev, az, sp.name, true);
+
+  // 非同步重查目標物實際海拔，提升幾何仰角與懸日/懸月重疊時刻準確度
+  const realTargetElev = await fetchSingleElevation(targetLat, targetLon, sp.elev);
+  if (Math.abs(targetLat - tLat) < 1e-6 && Math.abs(targetLon - tLon) < 1e-6) {
+    targetElev = realTargetElev;
+    updateAll();
+  }
+}
+
+function updateSelectedCustomSpot() {
+  const val = spotSelect.value;
+  if (!val || !val.startsWith("custom:")) return;
+  const idx = parseInt(val.split(":")[1], 10);
+  const sp = customSpots[idx];
+  if (!sp) return;
+
+  sp.lat = Number(currentLat.toFixed(6));
+  sp.lon = Number(currentLon.toFixed(6));
+  sp.elev = Math.round(currentElev);
+  sp.az = parseInt(document.getElementById("camAzSlider").value, 10);
+  sp.focal = String(document.getElementById("focalSelect").value);
+
+  persistCustomSpots();
+  rebuildSpotSelect(`custom:${idx}`);
+  showToast(`💾 已更新收藏機位「${sp.name}」(${sp.az}° / ${sp.focal}mm)`);
 }
 
 function applyManualCoords() {
   const lat = parseFloat(document.getElementById("inputLat").value);
   const lon = parseFloat(document.getElementById("inputLon").value);
   const elev = parseFloat(document.getElementById("inputElev").value);
-  if (isNaN(lat) || isNaN(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) {
+  if (!isValidNum(lat, -90, 90) || !isValidNum(lon, -180, 180)) {
     showToast("⚠️ 請輸入有效的經緯度數值");
     return;
   }
-  const finalElev = isNaN(elev) ? currentElev : Math.round(elev);
+  const finalElev = isValidNum(elev, -200, 9000) ? Math.round(elev) : currentElev;
   setLocation(lat, lon, finalElev, null, `自訂座標 (${lat.toFixed(4)}, ${lon.toFixed(4)})`, true);
   showToast("✅ 已套用自訂座標與海拔");
 }
@@ -1332,14 +1564,14 @@ function handleImportSpotsJson(e) {
       const list = Array.isArray(parsed) ? parsed : (parsed.spots || []);
       let added = 0;
       list.forEach(item => {
-        if (typeof item.lat === "number" && typeof item.lon === "number" && item.name) {
+        if (isValidNum(item.lat, -90, 90) && isValidNum(item.lon, -180, 180) && item.name) {
           customSpots.push({
             id: item.id || `spot_${Date.now()}_${added}`,
             name: String(item.name),
             lat: Number(item.lat.toFixed(6)),
             lon: Number(item.lon.toFixed(6)),
-            elev: Math.round(item.elev || 0),
-            az: Math.round(item.az || 90),
+            elev: Math.round(isValidNum(item.elev, -200, 9000) ? item.elev : 0),
+            az: Math.round(isValidNum(item.az, 0, 360) ? item.az : 90),
             focal: String(item.focal || "24")
           });
           added++;
@@ -1371,6 +1603,56 @@ function locateUserGPS() {
 function toggleRedNight() {
   document.body.classList.toggle("red-night");
   updateAll();
+}
+
+/* ---------------- 內嵌監視器 / Windy 攝影機與雲圖彈窗 ---------------- */
+function getWindyEmbedUrl(lat, lon, overlay = "webcams", zoom = 11) {
+  return `https://embed.windy.com/embed2.html?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}&detailLat=${lat.toFixed(4)}&detailLon=${lon.toFixed(4)}&width=960&height=640&zoom=${zoom}&level=surface&overlay=${overlay}&product=ecmwf&menu=&message=true&marker=true&calendar=now&pressure=&type=map&location=coordinates&detail=&metricWind=km%2Fh&metricTemp=%C2%B0C&radarRange=-1`;
+}
+
+function findNearestPresetSpotWithCam() {
+  let best = null;
+  let minDist = Infinity;
+  for (const sp of TAIWAN_SPOTS) {
+    if (!sp.camUrl || !sp.camUrl.includes("youtube.com/embed")) continue;
+    const geo = computeGeodesicMetrics(currentLat, currentLon, currentElev, sp.lat, sp.lon, sp.elev || 0);
+    if (geo.distKm < minDist) {
+      minDist = geo.distKm;
+      best = { sp, distKm: geo.distKm };
+    }
+  }
+  return best;
+}
+
+function switchCamOverlay(mode) {
+  const iframe = document.getElementById("camIframe");
+  const titleEl = document.getElementById("camModalTitle");
+  if (mode === "clouds") {
+    titleEl.innerHTML = `☁️ Windy 雲圖 (${currentLat.toFixed(4)}, ${currentLon.toFixed(4)}) ｜ <a href="https://www.windy.com/-Clouds-clouds?clouds,${currentLat.toFixed(3)},${currentLon.toFixed(3)},9" target="_blank" style="color:#38bdf8;font-size:12px;">開新分頁 ↗</a>`;
+    iframe.src = getWindyEmbedUrl(currentLat, currentLon, "clouds", 9);
+  } else if (mode === "live") {
+    const near = findNearestPresetSpotWithCam();
+    if (near && near.distKm <= 25) {
+      titleEl.innerHTML = `📺 ${near.sp.camTitle} (約 ${near.distKm.toFixed(1)}km) ｜ <a href="https://www.windy.com/-Webcams/webcams?${currentLat.toFixed(3)},${currentLon.toFixed(3)},12" target="_blank" style="color:#38bdf8;font-size:12px;">Windy 完整版 ↗</a>`;
+      iframe.src = near.sp.camUrl + (near.sp.camUrl.includes("?") ? "&" : "?") + "autoplay=1&mute=1";
+    } else {
+      showToast("ℹ️ 25km 內無內建直播源，已改開 Windy 攝影機圖層");
+      switchCamOverlay("webcams");
+    }
+  } else {
+    titleEl.innerHTML = `📹 Windy 攝影機圖層 (${currentLat.toFixed(4)}, ${currentLon.toFixed(4)}) ｜ <a href="https://www.windy.com/-Webcams/webcams?${currentLat.toFixed(3)},${currentLon.toFixed(3)},12" target="_blank" style="color:#38bdf8;font-size:12px;">開新分頁 ↗</a>`;
+    iframe.src = getWindyEmbedUrl(currentLat, currentLon, "webcams", 11);
+  }
+}
+
+function openCamModal(initialMode = "webcams") {
+  switchCamOverlay(initialMode);
+  openModal("camModal");
+}
+
+function closeCamModal() {
+  closeModal("camModal");
+  document.getElementById("camIframe").src = "about:blank";
 }
 
 /* ---------------- 天文演算法 ---------------- */
@@ -1451,11 +1733,12 @@ function fmtMinToHHMM(totalMin) {
   return `${hh}:${mm}`;
 }
 
-/* ---------------- 光路「三點一線」遠端 50km 微氣象預報 ---------------- */
+/* ---------------- 光路「三點一線」遠端 50km 微氣象預報（隨時間動態跟隨） ---------------- */
 function forceReloadWeather() {
   wxCache.clear();
+  remoteProbeKey = "";
   showToast("🔄 正在重新連線 Open-Meteo 抓取機位與光路遠端氣象...");
-  fetchWeatherForecast(currentLat, currentLon);
+  fetchWeatherForecast(currentLat, currentLon, true);
 }
 
 async function fetchOpenMeteoHourlyWithRetry(lat, lon) {
@@ -1486,18 +1769,41 @@ async function fetchOpenMeteoHourlyWithRetry(lat, lon) {
   throw new Error(lastErr);
 }
 
-async function fetchWeatherForecast(lat, lon) {
+function getDesiredRemoteProbeAz(lat, lon, dateStr, mins) {
+  const sunRS = findDailyCrossing(lat, lon, dateStr, getSunPosition, -0.833);
+  const isMorning = mins < 720;
+  return isMorning ? (sunRS.rise ? sunRS.rise.az : 90) : (sunRS.set ? sunRS.set.az : 270);
+}
+
+async function maybeSyncRemoteProbeForTime(lat, lon, dateStr, mins) {
+  const desiredAz = getDesiredRemoteProbeAz(lat, lon, dateStr, mins);
+  const bucketAz = Math.round(desiredAz / 10) * 10;
+  const key = `${lat.toFixed(2)}_${lon.toFixed(2)}_${dateStr}_${bucketAz}`;
+  if (key === remoteProbeKey && remoteWxData) return;
+
+  remoteProbeAz = desiredAz;
+  remoteProbeKey = key;
+  const [remLat, remLon] = projectDestination(lat, lon, desiredAz, 50.0);
+  try {
+    remoteWxData = await fetchOpenMeteoHourlyWithRetry(remLat, remLon);
+    renderHourlyWeather();
+  } catch (e) {
+    // 遠端失敗不影響本機預報顯示
+  }
+}
+
+async function fetchWeatherForecast(lat, lon, forceRemote = false) {
   const sourceTag = document.getElementById("wxSourceTag");
   sourceTag.textContent = "⏳ 讀取光路預報...";
 
   const dateStr = document.getElementById("datePicker").value;
   const mins = parseInt(document.getElementById("minuteSlider").value, 10);
-  const sunRS = findDailyCrossing(lat, lon, dateStr, getSunPosition, -0.833);
-  const isMorning = mins < 720;
-  remoteProbeAz = isMorning
-    ? (sunRS.rise ? sunRS.rise.az : 90)
-    : (sunRS.set ? sunRS.set.az : 270);
-  const [remLat, remLon] = projectDestination(lat, lon, remoteProbeAz, 50.0);
+  const desiredAz = getDesiredRemoteProbeAz(lat, lon, dateStr, mins);
+  const bucketAz = Math.round(desiredAz / 10) * 10;
+  remoteProbeAz = desiredAz;
+  remoteProbeKey = `${lat.toFixed(2)}_${lon.toFixed(2)}_${dateStr}_${bucketAz}`;
+  const [remLat, remLon] = projectDestination(lat, lon, desiredAz, 50.0);
+  if (forceRemote) remoteWxData = null;
 
   try {
     const [localHourly, remoteHourly] = await Promise.all([
@@ -1508,12 +1814,14 @@ async function fetchWeatherForecast(lat, lon) {
     remoteWxData = remoteHourly;
     lastWxErrorMsg = "";
     sourceTag.textContent = remoteHourly ? "✅ 機位+50km光路預報" : "✅ Open-Meteo 7日預報";
+    updateDataModeBanner();
     renderHourlyWeather();
   } catch (e) {
     currentWxData = null;
     remoteWxData = null;
     lastWxErrorMsg = e.message || "連線失敗";
     sourceTag.textContent = `⚠️ ${lastWxErrorMsg}`;
+    updateDataModeBanner();
     renderHourlyWeather();
   }
 }
@@ -1549,7 +1857,6 @@ function renderHourlyWeather() {
   const cloudBaseEl = document.getElementById("cloudBaseEstText");
   const afterglowEl = document.getElementById("afterglowWindowText");
 
-  // 晨霞與晚霞火燒雲視窗 (日出前 18m ~ 5m / 日落後 3m ~ 20m)
   const mornStr = lastSunRS.rise ? `${fmtMinToHHMM(lastSunRS.rise.min - 18)}~${fmtMinToHHMM(lastSunRS.rise.min - 5)}` : "--:--";
   const eveStr = lastSunRS.set ? `${fmtMinToHHMM(lastSunRS.set.min + 3)}~${fmtMinToHHMM(lastSunRS.set.min + 20)}` : "--:--";
   afterglowEl.textContent = `晨霞 ${mornStr} ｜ 晚霞 ${eveStr}`;
@@ -1593,7 +1900,7 @@ function renderHourlyWeather() {
     return;
   }
 
-  const safeNum = (arr, i, fb = 0) => (arr && typeof arr[i] === "number" ? arr[i] : fb);
+  const safeNum = (arr, i, fb = 0) => (arr && typeof arr[i] === "number" && !isNaN(arr[i]) ? arr[i] : fb);
   const temp = safeNum(currentWxData.temperature_2m, idx);
   const rh = safeNum(currentWxData.relative_humidity_2m, idx);
   const dew = safeNum(currentWxData.dew_point_2m, idx);
@@ -1606,7 +1913,6 @@ function renderHourlyWeather() {
   const windSpd = safeNum(currentWxData.wind_speed_10m, idx);
   const windDir = safeNum(currentWxData.wind_direction_10m, idx);
 
-  // 物理抬升凝結高度 LCL (雲底海拔高度估算)
   const spread = Math.max(0, temp - dew);
   const lclHeightAboveGround = Math.round(spread * 125);
   const cloudBaseMsl = Math.round(currentElev + lclHeightAboveGround);
@@ -1618,7 +1924,8 @@ function renderHourlyWeather() {
     cloudBaseEl.style.color = "#34d399";
   }
 
-  const dirTag = mins < 720 ? `日出方向 ${Math.round(remoteProbeAz)}°` : `日落方向 ${Math.round(remoteProbeAz)}°`;
+  const azNow = remoteProbeAz !== null ? remoteProbeAz : getDesiredRemoteProbeAz(currentLat, currentLon, dateStr, mins);
+  const dirTag = mins < 720 ? `日出方向 ${Math.round(azNow)}°` : `日落方向 ${Math.round(azNow)}°`;
   remLabelEl.textContent = `🔭 遠端 50km (${dirTag})：`;
   let remLow = null, remHigh = null;
   if (remoteWxData) {
@@ -1751,6 +2058,7 @@ async function computeTerrainHorizon(lat, lon, observerElev, azDeg) {
     ridgePoint: maxRidgePoint,
     isOnlineDem
   };
+  updateDataModeBanner();
   renderDemAnalytics();
 }
 
@@ -2095,10 +2403,12 @@ function setLocation(lat, lon, elev, az, labelName, panMap) {
   }
 
   cachedTimelineDate = "";
+  cachedTrackKey = "";
+  updateDataModeBanner();
   updateAll();
   const camAz = parseInt(document.getElementById("camAzSlider").value, 10);
   computeTerrainHorizon(currentLat, currentLon, currentElev, camAz);
-  fetchWeatherForecast(currentLat, currentLon);
+  fetchWeatherForecast(currentLat, currentLon, true);
   refreshCwaObservations(false);
 }
 
@@ -2116,29 +2426,32 @@ function setNowTime() {
 
 function onDateChanged() {
   cachedTimelineDate = "";
+  cachedTrackKey = "";
   updateAll();
-  fetchWeatherForecast(currentLat, currentLon);
+  fetchWeatherForecast(currentLat, currentLon, true);
 }
 
 function updateTargetMetrics(dateStr, sun) {
+  const useRefraction = document.getElementById("chkRefraction") ? document.getElementById("chkRefraction").checked : true;
   targetGeoMetrics = computeGeodesicMetrics(currentLat, currentLon, currentElev, targetLat, targetLon, targetElev);
+  const effectiveTargetAlt = useRefraction ? targetGeoMetrics.refractedDeg : targetGeoMetrics.angleDeg;
+
   document.getElementById("targetCoordLabel").textContent =
     `🎯 目標物：${targetLat.toFixed(4)}°N, ${targetLon.toFixed(4)}°E (海拔 ${targetElev}m)`;
   document.getElementById("targetAzDist").textContent =
     `${targetGeoMetrics.az.toFixed(1)}° / ${targetGeoMetrics.distKm.toFixed(2)} km`;
   const signElev = targetGeoMetrics.elevDiff >= 0 ? "+" : "";
-  const signAng = targetGeoMetrics.angleDeg >= 0 ? "+" : "";
+  const signAng = effectiveTargetAlt >= 0 ? "+" : "";
   document.getElementById("targetElevAngle").textContent =
-    `${signElev}${targetGeoMetrics.elevDiff}m / ${signAng}${targetGeoMetrics.angleDeg.toFixed(2)}°`;
+    `${signElev}${targetGeoMetrics.elevDiff}m / ${signAng}${effectiveTargetAlt.toFixed(2)}°`;
 
   let dAz = ((sun.az - targetGeoMetrics.az + 540) % 360) - 180;
-  let dAlt = sun.alt - targetGeoMetrics.angleDeg;
+  let dAlt = sun.alt - effectiveTargetAlt;
   document.getElementById("targetSunDelta").textContent =
     `ΔAz ${dAz >= 0 ? "+" : ""}${dAz.toFixed(1)}° / ΔAlt ${dAlt >= 0 ? "+" : ""}${dAlt.toFixed(1)}°`;
 
-  const targetAlt = targetGeoMetrics.angleDeg;
-  const sunCross = findDailyCrossing(currentLat, currentLon, dateStr, getSunPosition, targetAlt);
-  const moonCross = findDailyCrossing(currentLat, currentLon, dateStr, getMoonPosition, targetAlt);
+  const sunCross = findDailyCrossing(currentLat, currentLon, dateStr, getSunPosition, effectiveTargetAlt);
+  const moonCross = findDailyCrossing(currentLat, currentLon, dateStr, getMoonPosition, effectiveTargetAlt);
 
   const fmtCross = (ev, label) => {
     if (!ev) return `${label}: 無重疊`;
@@ -2153,6 +2466,24 @@ function updateTargetMetrics(dateStr, sun) {
   if (moonCross.set) parts.push(fmtCross(moonCross.set, "🌑落"));
   document.getElementById("targetAlignTimesText").textContent =
     parts.length > 0 ? parts.join(" ｜ ") : "當日天體未經過目標物仰角高度";
+}
+
+function getDailyTracksCached(dateStr) {
+  const key = `${currentLat.toFixed(3)}_${currentLon.toFixed(3)}_${dateStr}`;
+  if (key === cachedTrackKey && cachedSunTrack.length > 0) {
+    return { sunTrack: cachedSunTrack, gcTrack: cachedGcTrack };
+  }
+  const sunTrack = [], gcTrack = [];
+  const baseMs = Date.parse(`${dateStr}T00:00:00+08:00`);
+  for (let m = 0; m <= 1440; m += 20) {
+    const dt = new Date(baseMs + m * 60000);
+    sunTrack.push(getSunPosition(currentLat, currentLon, dt));
+    gcTrack.push(getGalacticCenterPosition(currentLat, currentLon, dt));
+  }
+  cachedTrackKey = key;
+  cachedSunTrack = sunTrack;
+  cachedGcTrack = gcTrack;
+  return { sunTrack, gcTrack };
 }
 
 function updateAll() {
@@ -2202,13 +2533,7 @@ function updateAll() {
     document.getElementById("meteorPosText").textContent = "輻射點: --";
   }
 
-  const sunTrack = [], gcTrack = [];
-  const baseMs = Date.parse(`${dateStr}T00:00:00+08:00`);
-  for (let m = 0; m <= 1440; m += 20) {
-    const dt = new Date(baseMs + m * 60000);
-    sunTrack.push(getSunPosition(currentLat, currentLon, dt));
-    gcTrack.push(getGalacticCenterPosition(currentLat, currentLon, dt));
-  }
+  const { sunTrack, gcTrack } = getDailyTracksCached(dateStr);
 
   if (cachedTimelineDate !== dateStr) {
     renderColorTimelineBar(dateStr);
@@ -2218,6 +2543,7 @@ function updateAll() {
   updateMapOverlays(sun, moon, gc, sunRS);
   drawRadarCanvas(sun, moon, gc, sunRS, moonRS, sunTrack, gcTrack);
   renderHourlyWeather();
+  maybeSyncRemoteProbeForTime(currentLat, currentLon, dateStr, mins);
   if (currentDemProfile) renderDemAnalytics();
 }
 
