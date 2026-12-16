@@ -206,7 +206,9 @@
       right: 62px;
       top: calc(64px + var(--safe-top));
       z-index: 520;
-      width: 230px;
+      width: 245px;
+      max-height: 72vh;
+      overflow-y: auto;
       background: rgba(11, 17, 32, 0.97);
       border: 1.5px solid #0284c7;
       border-radius: 12px;
@@ -1140,8 +1142,20 @@
     <!-- 可收合、可記憶的獨立圖層開關抽屜 -->
     <div class="layer-popover" id="layerPopover" onclick="event.stopPropagation()">
       <div class="layer-popover-title">
-        <span>地圖圖層與天體顯示</span>
+        <span>🗺️ 底圖切換</span>
         <span style="font-size:11px;color:#38bdf8;cursor:pointer;" onclick="toggleLayerPopover()">✕</span>
+      </div>
+      <div id="baseMapRadioList" style="margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid var(--border-color);">
+        <label class="layer-chk-row"><input type="radio" name="baseMapRadio" value="nlsc" checked onchange="switchBaseMap(this.value)">🗺️ 台灣通用電子地圖</label>
+        <label class="layer-chk-row"><input type="radio" name="baseMapRadio" value="googleHybrid" onchange="switchBaseMap(this.value)">🛰️ Google 衛星混合</label>
+        <label class="layer-chk-row"><input type="radio" name="baseMapRadio" value="googleTerrain" onchange="switchBaseMap(this.value)">⛰️ Google 等高線地形</label>
+        <label class="layer-chk-row"><input type="radio" name="baseMapRadio" value="esriSat" onchange="switchBaseMap(this.value)">🌍 Esri 衛星影像</label>
+        <label class="layer-chk-row"><input type="radio" name="baseMapRadio" value="googleStreets" onchange="switchBaseMap(this.value)">🚗 Google 街道圖</label>
+        <label class="layer-chk-row"><input type="radio" name="baseMapRadio" value="cartoDark" onchange="switchBaseMap(this.value)">🌑 CartoDB 暗房圖</label>
+      </div>
+
+      <div class="layer-popover-title">
+        <span>🔭 天體與輔助圖層</span>
       </div>
       <label class="layer-chk-row"><input type="checkbox" data-layer-key="fov" checked onchange="onLayerToggleChange(this)"><span class="layer-dot" style="background:#06b6d4"></span>鏡頭 FOV 視角扇形</label>
       <label class="layer-chk-row"><input type="checkbox" data-layer-key="target" checked onchange="onLayerToggleChange(this)"><span class="layer-dot" style="background:#10b981"></span>目標物對齊線</label>
@@ -2580,14 +2594,60 @@ function getProAstroSvg(type, moonIllum = 50, isWaxing = true) {
   return `<svg width="32" height="32" viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" fill="#170f2e" stroke="#c084fc" stroke-width="2"/><ellipse cx="16" cy="16" rx="10" ry="4.5" transform="rotate(-35 16 16)" fill="#a855f7" opacity="0.6"/><ellipse cx="16" cy="16" rx="6.5" ry="2.8" transform="rotate(-35 16 16)" fill="#f0abfc"/><path d="M16 7 L17.3 14.7 L25 16 L17.3 17.3 L16 25 L14.7 17.3 L7 16 L14.7 14.7 Z" fill="#ffffff"/></svg>`;
 }
 
-let map = null, observerMarker = null, targetMarker = null, overlayGroup = null, spotsHeatGroup = null, cctvLayerGroup = null, cwaRadarOverlay = null;
+let map = null, activeBaseLayer = null, observerMarker = null, targetMarker = null, overlayGroup = null, spotsHeatGroup = null, cctvLayerGroup = null, cwaRadarOverlay = null;
+const STORAGE_KEY_BASEMAP = "tw_sunsurveyor_basemap_v1";
+
+const BASE_TILE_LAYERS = {
+  nlsc: () => L.tileLayer("https://wmts.nlsc.gov.tw/wmts/EMAP/default/GoogleMapsCompatible/{z}/{y}/{x}", {
+    maxZoom: 18,
+    crossOrigin: true
+  }),
+  googleHybrid: () => L.tileLayer("https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}", {
+    maxZoom: 20,
+    crossOrigin: true
+  }),
+  googleTerrain: () => L.tileLayer("https://mt1.google.com/vt/lyrs=p&x={x}&y={y}&z={z}", {
+    maxZoom: 18,
+    crossOrigin: true
+  }),
+  esriSat: () => L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
+    maxZoom: 18,
+    crossOrigin: true
+  }),
+  googleStreets: () => L.tileLayer("https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}", {
+    maxZoom: 20,
+    crossOrigin: true
+  }),
+  cartoDark: () => L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
+    subdomains: "abcd",
+    maxZoom: 19,
+    crossOrigin: true
+  })
+};
+
+function switchBaseMap(key) {
+  if (!map) return;
+  const targetKey = BASE_TILE_LAYERS[key] ? key : "nlsc";
+  if (activeBaseLayer && map.hasLayer(activeBaseLayer)) {
+    map.removeLayer(activeBaseLayer);
+  }
+  activeBaseLayer = BASE_TILE_LAYERS[targetKey]().addTo(map);
+  activeBaseLayer.bringToBack();
+  try { localStorage.setItem(STORAGE_KEY_BASEMAP, targetKey); } catch (e) {}
+  document.querySelectorAll('input[name="baseMapRadio"]').forEach(r => {
+    r.checked = (r.value === targetKey);
+  });
+}
 
 function initLeafletMap() {
   map = L.map("mapContainer", { zoomControl: true, attributionControl: false }).setView([currentLat, currentLon], 11);
-  L.tileLayer("https://wmts.nlsc.gov.tw/wmts/EMAP/default/GoogleMapsCompatible/{z}/{y}/{x}", {
-    maxZoom: 18,
-    crossOrigin: true
-  }).addTo(map);
+
+  let savedBase = "nlsc";
+  try {
+    const rawBase = localStorage.getItem(STORAGE_KEY_BASEMAP);
+    if (rawBase && BASE_TILE_LAYERS[rawBase]) savedBase = rawBase;
+  } catch (e) {}
+  switchBaseMap(savedBase);
 
   spotsHeatGroup = L.layerGroup().addTo(map);
   cctvLayerGroup = L.layerGroup().addTo(map);
