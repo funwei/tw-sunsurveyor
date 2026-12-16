@@ -639,6 +639,11 @@
     }
     .cwa-sat-tab:hover { background: #e2e8f0; }
     .cwa-sat-tab.active { background: #005bab; color: #ffffff; }
+    .cwa-sat-body { flex: 1; display: flex; flex-direction: row-reverse; min-height: 0; overflow: hidden; }
+    .cwa-sat-controls { width: 270px; display: flex; flex-direction: column; flex-shrink: 0; border-right: 1px solid #cbd5e1; overflow-y: auto; background: #e6f2fc; }
+    .cwa-sat-viewer { flex: 1; display: flex; flex-direction: column; background: #111827; min-width: 0; min-height: 0; padding: 8px; }
+    .cwa-sat-img-box { flex: 1; width: 100%; background: #000000; display: flex; align-items: center; justify-content: center; overflow: hidden; min-height: 0; }
+    #satStandaloneImg { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
 
     /* 底部時間軸控制列 */
     .timeline-bar {
@@ -808,11 +813,14 @@
       body.mobile-tab-data .visual-stage { display: none; }
       body.mobile-tab-data .control-panel { display: block; }
       .cam-modal { padding: 0; }
-      .cam-modal-inner { width: 100vw; max-width: 100vw; height: 100dvh; border-radius: 0; border: none; }
-      #cwaSatMainBody { flex-direction: column-reverse; overflow-y: auto; }
-      #cwaSatMainBody > div:first-child { width: 100% !important; border-right: none !important; border-top: 1px solid #cbd5e1; overflow-y: visible !important; }
-      #cwaSatMainBody > div:last-child { height: auto !important; min-height: 0 !important; flex: none !important; }
-      #satStandaloneImg { width: 100%; height: auto; max-height: 60vh; object-fit: contain; }
+      .cam-modal-inner { width: 100%; max-width: 100%; height: 100%; border-radius: 0; border: none; padding-top: var(--safe-top); padding-bottom: var(--safe-bottom); }
+      .cwa-sat-tab { padding: 6px 8px; font-size: 13px; }
+      #satImgWrap { display: block !important; overflow-y: auto !important; overflow-x: hidden !important; -webkit-overflow-scrolling: touch; }
+      .cwa-sat-body { display: block !important; overflow: visible !important; width: 100% !important; }
+      .cwa-sat-viewer { display: block !important; width: 100% !important; padding: 0 !important; background: #000000 !important; }
+      .cwa-sat-img-box { display: block !important; width: 100% !important; background: #000000 !important; }
+      #satStandaloneImg { width: 100% !important; max-width: 100% !important; height: auto !important; max-height: none !important; object-fit: contain !important; display: block !important; }
+      .cwa-sat-controls { width: 100% !important; border-right: none !important; border-top: 1px solid #cbd5e1; overflow-y: visible !important; }
     }
   </style>
 </head>
@@ -1216,27 +1224,36 @@
       </div>
     </div>
     <div id="satImgWrap" style="flex:1;width:100%;background:#ffffff;color:#1e293b;display:flex;flex-direction:column;overflow:hidden;">
-      <div style="display:flex;align-items:flex-end;justify-content:space-between;border-bottom:2px solid #005bab;padding:8px 12px 0;background:#f8fafc;gap:8px;overflow-x:auto;flex-shrink:0;">
-        <div id="cwaSatTabs" style="display:flex;gap:2px;flex-shrink:0;">
+      <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:2px solid #005bab;padding:6px 10px;background:#f8fafc;gap:6px;flex-wrap:wrap;flex-shrink:0;">
+        <div id="cwaSatTabs" style="display:flex;gap:2px;flex-wrap:wrap;">
           <button class="cwa-sat-tab" data-type="VIS_Gray" onclick="setCwaSatType('VIS_Gray')">可見光</button>
           <button class="cwa-sat-tab" data-type="IR1_CR" onclick="setCwaSatType('IR1_CR')">彩色</button>
           <button class="cwa-sat-tab" data-type="IR1_MB" onclick="setCwaSatType('IR1_MB')">色調強化</button>
           <button class="cwa-sat-tab" data-type="IR1_Gray" onclick="setCwaSatType('IR1_Gray')">黑白</button>
           <button class="cwa-sat-tab active" data-type="TRGB" onclick="setCwaSatType('TRGB')">真實色</button>
         </div>
-        <div style="display:flex;align-items:center;gap:8px;padding-bottom:6px;flex-shrink:0;">
+        <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
           <span id="satLoadStatusPill" style="font-size:12px;color:#005bab;font-weight:700;">就緒</span>
-          <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;color:#334155;font-weight:700;cursor:pointer;border:1px solid #cbd5e1;background:#fff;padding:4px 10px;border-radius:16px;">
+          <label style="display:inline-flex;align-items:center;gap:5px;font-size:12.5px;color:#334155;font-weight:700;cursor:pointer;border:1px solid #cbd5e1;background:#fff;padding:3px 9px;border-radius:16px;">
             <span>節省流量</span>
-            <input type="checkbox" id="chkSatDataSaver" onchange="onSatDataSaverToggle()" style="width:16px;height:16px;margin:0;accent-color:#005bab;" />
+            <input type="checkbox" id="chkSatDataSaver" onchange="onSatDataSaverToggle()" style="width:15px;height:15px;margin:0;accent-color:#005bab;" />
           </label>
         </div>
       </div>
 
-      <div id="cwaSatMainBody" style="flex:1;display:flex;min-height:0;overflow:hidden;">
-        <div style="width:270px;max-width:100%;display:flex;flex-direction:column;flex-shrink:0;border-right:1px solid #cbd5e1;overflow-y:auto;background:#e6f2fc;">
-          <div style="padding:14px;flex:1;">
-            <div style="display:flex;gap:14px;align-items:center;margin-bottom:14px;font-size:14px;font-weight:700;color:#1e293b;">
+      <div id="cwaSatMainBody" class="cwa-sat-body">
+        <!-- 雲圖顯示區（HTML 放最前面，手機版自然在最上方完整顯示，絕不裁切） -->
+        <div class="cwa-sat-viewer">
+          <div id="cwaSatImgHeaderBar" style="background:#3f3f46;color:#f4f4f5;text-align:center;font-size:13px;font-weight:700;padding:5px 8px;flex-shrink:0;">載入觀測時間中...</div>
+          <div class="cwa-sat-img-box">
+            <img id="satStandaloneImg" src="" alt="CWA 衛星雲圖" />
+          </div>
+        </div>
+
+        <!-- 控制面板區 -->
+        <div class="cwa-sat-controls">
+          <div style="padding:12px;flex:1;">
+            <div style="display:flex;gap:14px;align-items:center;margin-bottom:12px;font-size:14px;font-weight:700;color:#1e293b;flex-wrap:wrap;">
               <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;">
                 <input type="radio" name="cwaSatRegion" value="LCC" onchange="setCwaSatRegion('LCC')" style="width:16px;height:16px;margin:0;accent-color:#005bab;" /> 全景
               </label>
@@ -1251,22 +1268,22 @@
             <select id="satStaticTimeSelect" onchange="onSelectStaticSatFrame(this.value)" style="width:100%;min-height:38px;background:#ffffff;color:#0f172a;border:1px solid #94a3b8;border-radius:6px;padding:4px 8px;font-size:14px;font-weight:700;margin-bottom:10px;">
               <option value="0">載入時間軸中...</option>
             </select>
-            <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;">
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap;">
               <button onclick="cwaSatPlay()" style="display:inline-flex;align-items:center;gap:6px;background:transparent;border:none;cursor:pointer;font-size:14px;font-weight:700;color:#1e293b;">
                 <span id="iconCwaPlay" style="width:28px;height:28px;border-radius:50%;background:#8c8c8c;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:12px;">▶</span> 播放
               </button>
               <button onclick="cwaSatStop()" style="display:inline-flex;align-items:center;gap:6px;background:transparent;border:none;cursor:pointer;font-size:14px;font-weight:700;color:#1e293b;">
                 <span id="iconCwaStop" style="width:28px;height:28px;border-radius:50%;background:#005bab;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:11px;">■</span> 停止
               </button>
-              <button onclick="stepSatFrame(-1)" style="background:#fff;border:1px solid #94a3b8;border-radius:4px;padding:2px 7px;font-size:12px;color:#0f172a;cursor:pointer;">◀</button>
-              <button onclick="stepSatFrame(1)" style="background:#fff;border:1px solid #94a3b8;border-radius:4px;padding:2px 7px;font-size:12px;color:#0f172a;cursor:pointer;">▶</button>
+              <button onclick="stepSatFrame(-1)" style="background:#fff;border:1px solid #94a3b8;border-radius:4px;padding:4px 10px;font-size:13px;color:#0f172a;cursor:pointer;">◀</button>
+              <button onclick="stepSatFrame(1)" style="background:#fff;border:1px solid #94a3b8;border-radius:4px;padding:4px 10px;font-size:13px;color:#0f172a;cursor:pointer;">▶</button>
             </div>
-            <div style="font-size:13px;font-weight:700;color:#334155;margin-bottom:8px;">動態顯示</div>
+            <div style="font-size:13px;font-weight:700;color:#334155;margin-bottom:6px;">動態顯示</div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:14px;font-weight:700;color:#1e293b;">
               <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;"><input type="radio" name="cwaSatHours" value="3" checked onchange="setCwaSatHours(3)" style="width:16px;height:16px;margin:0;accent-color:#005bab;" /> 3小時</label>
-              <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;"><input type="radio" name="cwaSatHours" value="6" onchange="setCwaSatHours(6)" style="width:16px;height:16px;accent-color:#005bab;" /> 6小時</label>
-              <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;"><input type="radio" name="cwaSatHours" value="9" onchange="setCwaSatHours(9)" style="width:16px;height:16px;accent-color:#005bab;" /> 9小時</label>
-              <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;"><input type="radio" name="cwaSatHours" value="12" onchange="setCwaSatHours(12)" style="width:16px;height:16px;accent-color:#005bab;" /> 12小時</label>
+              <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;"><input type="radio" name="cwaSatHours" value="6" onchange="setCwaSatHours(6)" style="width:16px;height:16px;margin:0;accent-color:#005bab;" /> 6小時</label>
+              <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;"><input type="radio" name="cwaSatHours" value="9" onchange="setCwaSatHours(9)" style="width:16px;height:16px;margin:0;accent-color:#005bab;" /> 9小時</label>
+              <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;"><input type="radio" name="cwaSatHours" value="12" onchange="setCwaSatHours(12)" style="width:16px;height:16px;margin:0;accent-color:#005bab;" /> 12小時</label>
             </div>
           </div>
           <div style="background:#0068b7;color:#ffffff;padding:12px;">
@@ -1280,12 +1297,6 @@
                 <span id="iconCwaOnce" style="width:22px;height:22px;border-radius:50%;background:rgba(255,255,255,0.2);display:inline-flex;align-items:center;justify-content:center;">▶</span> 單次播放
               </button>
             </div>
-          </div>
-        </div>
-        <div style="flex:1;display:flex;flex-direction:column;background:#111827;min-width:0;min-height:0;padding:8px;">
-          <div id="cwaSatImgHeaderBar" style="background:#3f3f46;color:#f4f4f5;text-align:center;font-size:13.5px;font-weight:700;padding:6px 10px;border-radius:4px 4px 0 0;flex-shrink:0;">載入觀測時間中...</div>
-          <div style="flex:1;width:100%;background:#000000;display:flex;align-items:center;justify-content:center;overflow:hidden;min-height:0;border-radius:0 0 4px 4px;">
-            <img id="satStandaloneImg" src="" alt="CWA 衛星雲圖" style="max-width:100%;max-height:100%;object-fit:contain;" />
           </div>
         </div>
       </div>
