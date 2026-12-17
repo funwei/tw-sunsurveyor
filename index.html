@@ -256,7 +256,7 @@
       overflow: auto;
       overscroll-behavior: contain;
     }
-    .map-tool-row { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+    .map-tool-row { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; pointer-events: auto; }
     .map-tool-caption { min-width: 34px; color: var(--text-muted); font-size: 11px; font-weight: 700; }
     .regional-wind-legend {
       padding: 5px 8px;
@@ -345,12 +345,20 @@
       padding: 0 6px;
     }
     .map-search-dock {
+      display: flex;
+      align-items: flex-start;
+      gap: 6px;
       flex: 0 0 100%;
       min-width: 0;
       order: -1;
     }
+    .map-search-dock.search-collapsed { flex: 0 0 auto; order: 0; }
+    .map-search-toggle { pointer-events: auto; min-height: 38px; }
+    .map-search-dock.search-collapsed .map-search-panel { display: none; }
     .map-search-panel {
       width: min(470px, 100%);
+      flex: 0 1 470px;
+      min-width: 0;
       pointer-events: auto;
       position: relative;
       z-index: 1;
@@ -391,8 +399,8 @@
       position: absolute;
       inset: 100% 0 auto;
     }
-    .stage-hud-top:has(.stage-hud-controls:not([hidden]) .map-search-dock:not([hidden])) ~ .fab-stack,
-    .stage-hud-top:has(.stage-hud-controls:not([hidden]) .map-search-dock:not([hidden])) ~ .layer-popover {
+    .stage-hud-top:has(.stage-hud-controls:not([hidden]) .map-search-dock:not([hidden]):not(.search-collapsed)) ~ .fab-stack,
+    .stage-hud-top:has(.stage-hud-controls:not([hidden]) .map-search-dock:not([hidden]):not(.search-collapsed)) ~ .layer-popover {
       top: calc(110px + var(--safe-top));
     }
     .fab-stack {
@@ -1407,7 +1415,8 @@
               aria-controls="stageHudControls" aria-expanded="true" aria-label="收起工具列" onclick="toggleStageHud()">收起</button>
       <div id="stageHudControls" class="stage-hud-controls">
       <div id="mapSearchDock" class="map-search-dock">
-        <div class="map-search-panel">
+        <button class="btn-tool map-search-toggle" id="mapSearchToggle" type="button" aria-expanded="true" aria-controls="mapSearchPanel" onclick="toggleMapSearch()">⌕ 收起搜尋</button>
+        <div class="map-search-panel" id="mapSearchPanel">
           <form class="map-search-row" onsubmit="submitMapSearch(event)">
             <input id="mapSearchInput" type="search" aria-label="搜尋地名、座標或 Google Maps 連結"
                    placeholder="地名、座標、Google Maps" autocomplete="off" enterkeyhint="search">
@@ -1473,8 +1482,8 @@
         <span style="font-size:11px;color:#38bdf8;cursor:pointer;" onclick="toggleLayerPopover()">✕</span>
       </div>
       <div id="baseMapRadioList" style="margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid var(--border-color);">
-        <label class="layer-chk-row"><input type="radio" name="baseMapRadio" value="nlsc" checked onchange="switchBaseMap(this.value)">🗺️ 台灣通用電子地圖</label>
-        <label class="layer-chk-row"><input type="radio" name="baseMapRadio" value="googleHybrid" onchange="switchBaseMap(this.value)">🛰️ Google 衛星混合</label>
+        <label class="layer-chk-row"><input type="radio" name="baseMapRadio" value="nlsc" onchange="switchBaseMap(this.value)">🗺️ 台灣通用電子地圖</label>
+        <label class="layer-chk-row"><input type="radio" name="baseMapRadio" value="googleHybrid" checked onchange="switchBaseMap(this.value)">🛰️ Google 衛星混合</label>
         <label class="layer-chk-row"><input type="radio" name="baseMapRadio" value="googleTerrain" onchange="switchBaseMap(this.value)">⛰️ Google 等高線地形</label>
         <label class="layer-chk-row"><input type="radio" name="baseMapRadio" value="esriSat" onchange="switchBaseMap(this.value)">🌍 Esri 衛星影像</label>
         <label class="layer-chk-row"><input type="radio" name="baseMapRadio" value="googleStreets" onchange="switchBaseMap(this.value)">🚗 Google 街道圖</label>
@@ -3099,7 +3108,7 @@ function getProAstroSvg(type, moonIllum = 50, isWaxing = true) {
 
 let smokeLayerGroup = null;
 let map = null, activeBaseLayer = null, observerMarker = null, targetMarker = null, overlayGroup = null, spotsHeatGroup = null, cctvLayerGroup = null, cwaRadarOverlay = null;
-const STORAGE_KEY_BASEMAP = "tw_sunsurveyor_basemap_v1";
+const STORAGE_KEY_BASEMAP = "tw_sunsurveyor_basemap_v2";
 
 const BASE_TILE_LAYERS = {
   nlsc: () => L.tileLayer("https://wmts.nlsc.gov.tw/wmts/EMAP/default/GoogleMapsCompatible/{z}/{y}/{x}", {
@@ -3146,7 +3155,7 @@ function switchBaseMap(key) {
 function initLeafletMap() {
   map = L.map("mapContainer", { zoomControl: true, attributionControl: false }).setView([currentLat, currentLon], 11);
 
-  let savedBase = "nlsc";
+  let savedBase = "googleHybrid";
   try {
     const rawBase = localStorage.getItem(STORAGE_KEY_BASEMAP);
     if (rawBase && BASE_TILE_LAYERS[rawBase]) savedBase = rawBase;
@@ -3197,39 +3206,102 @@ function initLeafletMap() {
   });
 }
 
-async function showWeatherPointPopup(lat, lon, revision) {
+const WEATHER_POINT_FIELDS = ["cloud_cover", "cloud_cover_low", "cloud_cover_mid", "cloud_cover_high", "temperature_2m", "relative_humidity_2m", "visibility", "precipitation", "precipitation_probability", "wind_speed_10m", "wind_direction_10m"];
+
+function weatherIndexForStamp(hourly, stamp) {
+  const times = hourly?.time;
+  if (!Array.isArray(times) || !times.length) return -1;
+  const exact = times.indexOf(stamp);
+  if (exact >= 0) return exact;
+  const target = Date.parse(`${stamp}:00+08:00`);
+  let best = -1, delta = Infinity;
+  for (let i = 0; i < times.length; i++) {
+    const distance = Math.abs(Date.parse(times[i]) - target);
+    if (distance < delta) { delta = distance; best = i; }
+  }
+  return delta <= 60 * 60 * 1000 ? best : -1;
+}
+
+function sampleCachedWeatherPoint(lat, lon, stamp) {
+  const now = Date.now();
+  for (const field of regionalWindCache) {
+    if (now - field.received >= WIND_FIELD_TTL) continue;
+    const { south, north, west, east } = field.region;
+    if (lat < south || lat > north || lon < west || lon > east) continue;
+    const x = (lon - west) / (east - west) * (WIND_GRID_SIZE - 1);
+    const y = (north - lat) / (north - south) * (WIND_GRID_SIZE - 1);
+    const col = Math.min(WIND_GRID_SIZE - 2, Math.floor(x));
+    const row = Math.min(WIND_GRID_SIZE - 2, Math.floor(y));
+    const dx = x - col, dy = y - row;
+    const indices = [row * WIND_GRID_SIZE + col, row * WIND_GRID_SIZE + col + 1,
+      (row + 1) * WIND_GRID_SIZE + col, (row + 1) * WIND_GRID_SIZE + col + 1];
+    const sampleIndices = field.hourly.map(hourly => weatherIndexForStamp(hourly, stamp));
+    if (!sampleIndices.some(index => index >= 0)) continue;
+    const weights = [(1 - dx) * (1 - dy), dx * (1 - dy), (1 - dx) * dy, dx * dy];
+    const values = {};
+    for (const key of WEATHER_POINT_FIELDS) {
+      const corners = indices.map((point, i) => field.hourly[point]?.[key]?.[sampleIndices[point]]);
+      if (!corners.every(Number.isFinite)) { values[key] = null; continue; }
+      if (key === "wind_direction_10m") {
+        const eastward = corners.reduce((sum, angle, i) => sum + Math.sin(angle * Math.PI / 180) * weights[i], 0);
+        const northward = corners.reduce((sum, angle, i) => sum + Math.cos(angle * Math.PI / 180) * weights[i], 0);
+        values[key] = (Math.atan2(eastward, northward) * 180 / Math.PI + 360) % 360;
+      } else {
+        values[key] = corners.reduce((sum, value, i) => sum + value * weights[i], 0);
+      }
+    }
+    const timeIndex = sampleIndices[indices[0]];
+    return { values, stamp: timeIndex >= 0 ? field.hourly[indices[0]].time[timeIndex] : stamp, source: "區域 ECMWF 格點內插" };
+  }
+  return null;
+}
+
+async function loadWeatherPointData(lat, lon, stamp) {
+  const regional = sampleCachedWeatherPoint(lat, lon, stamp);
+  if (regional && WEATHER_POINT_FIELDS.some(key => Number.isFinite(regional.values[key]))) return regional;
+
+  // ECMWF's native grid is several kilometres wide; reuse requests within the same small cell.
+  const gridLat = Math.round(lat * 20) / 20;
+  const gridLon = Math.round(lon * 20) / 20;
+  const cacheKey = `${gridLat.toFixed(2)},${gridLon.toFixed(2)}`;
+  const cached = weatherPointCache.get(cacheKey);
+  let data = cached && Date.now() - cached.received < WIND_FIELD_TTL ? cached.data : null;
+  if (!data) {
+    let pending = weatherPointRequests.get(cacheKey);
+    if (!pending) {
+      const params = new URLSearchParams({
+        latitude: gridLat.toFixed(2), longitude: gridLon.toFixed(2),
+        hourly: WEATHER_POINT_FIELDS.join(","), forecast_days: "7", timezone: "Asia/Taipei", models: "ecmwf_ifs"
+      });
+      pending = safeOpenMeteoFetch(`https://api.open-meteo.com/v1/forecast?${params}`, 10000)
+        .then(result => { weatherPointCache.set(cacheKey, { data: result, received: Date.now() }); return result; })
+        .finally(() => weatherPointRequests.delete(cacheKey));
+      weatherPointRequests.set(cacheKey, pending);
+    }
+    data = await pending;
+  }
+  const hourly = data?.hourly;
+  const index = weatherIndexForStamp(hourly, stamp);
+  const values = Object.fromEntries(WEATHER_POINT_FIELDS.map(key => {
+    const raw = hourly?.[key]?.[index];
+    return [key, Number.isFinite(raw) ? raw : null];
+  }));
+  const time = index >= 0 ? hourly.time[index] : stamp;
+  return { values, stamp: time, source: "ECMWF IFS・Open‑Meteo 格點預報" };
+}
+
+async function showWeatherPointPopup(lat, lon, revision, retryAfterCooldown = true) {
   const popup = L.popup({ maxWidth: 300, closeButton: true, autoPan: true })
     .setLatLng([lat, lon])
     .setContent(`<div class="weather-point-card"><strong>📍 ${lat.toFixed(4)}°, ${lon.toFixed(4)}°</strong><div>正在查詢 Open‑Meteo ECMWF…</div></div>`)
     .openOn(map);
   const requestedStamp = windFieldHour();
   try {
-    const params = new URLSearchParams({
-      latitude: lat.toFixed(4), longitude: lon.toFixed(4),
-      hourly: "cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,temperature_2m,relative_humidity_2m,visibility,precipitation,precipitation_probability,wind_speed_10m,wind_direction_10m",
-      forecast_days: "7", timezone: "Asia/Taipei", models: "ecmwf_ifs"
-    });
-    const data = await safeOpenMeteoFetch(`https://api.open-meteo.com/v1/forecast?${params}`, 10000);
+    const point = await loadWeatherPointData(lat, lon, requestedStamp);
     if (revision !== mapPickRevision || !map.hasLayer(popup)) return;
-    const hourly = data?.hourly;
-    const times = hourly?.time;
-    if (!Array.isArray(times) || !times.length) throw new Error("回傳資料沒有逐時預報");
-    let index = times.indexOf(requestedStamp);
-    if (index < 0) {
-      const requestedMs = Date.parse(`${requestedStamp}:00+08:00`);
-      let bestDelta = Infinity;
-      for (let i = 0; i < times.length; i++) {
-        const delta = Math.abs(Date.parse(times[i]) - requestedMs);
-        if (delta < bestDelta) { bestDelta = delta; index = i; }
-      }
-      if (bestDelta > 60 * 60 * 1000) index = -1;
-    }
-    const value = key => {
-      const raw = hourly?.[key]?.[index];
-      return Number.isFinite(raw) ? raw : null;
-    };
+    const value = key => point.values[key];
     const fmt = (number, unit, digits = 0) => Number.isFinite(number) ? `${number.toFixed(digits)}${unit}` : "無資料";
-    const stamp = index >= 0 ? times[index].slice(0, 16).replace("T", " ") : requestedStamp.replace("T", " ");
+    const stamp = point.stamp.replace("T", " ");
     const rows = [
       ["總雲量", fmt(value("cloud_cover"), "%")],
       ["低雲 / 中雲 / 高雲", `${fmt(value("cloud_cover_low"), "%")} / ${fmt(value("cloud_cover_mid"), "%")} / ${fmt(value("cloud_cover_high"), "%")}`],
@@ -3238,10 +3310,19 @@ async function showWeatherPointPopup(lat, lon, revision) {
       ["降雨量 / 機率", `${fmt(value("precipitation"), " mm", 1)} / ${fmt(value("precipitation_probability"), "%")}`],
       ["風速 / 風向", `${fmt(value("wind_speed_10m"), " km/h", 1)} / ${fmt(value("wind_direction_10m"), "°")}`]
     ];
-    const content = `<div class="weather-point-card"><strong>📍 ${lat.toFixed(4)}°, ${lon.toFixed(4)}°</strong><div class="weather-point-time">${stamp}｜ECMWF IFS・Open‑Meteo</div><div class="weather-point-rows">${rows.map(([label, result]) => `<div><span>${label}</span><b>${result}</b></div>`).join("")}</div></div>`;
+    const content = `<div class="weather-point-card"><strong>📍 ${lat.toFixed(4)}°, ${lon.toFixed(4)}°</strong><div class="weather-point-time">${stamp}｜${point.source}</div><div class="weather-point-rows">${rows.map(([label, result]) => `<div><span>${label}</span><b>${result}</b></div>`).join("")}</div></div>`;
     popup.setContent(content);
   } catch (error) {
     if (revision !== mapPickRevision || !map.hasLayer(popup)) return;
+    const detail = String(error?.message || "");
+    if (retryAfterCooldown && (detail.includes("限流冷卻") || detail.includes("HTTP 429"))) {
+      const waitMs = Math.max(1000, openMeteoCooldownUntil - Date.now() + 300);
+      popup.setContent(`<div class="weather-point-card"><strong>📍 ${lat.toFixed(4)}°, ${lon.toFixed(4)}°</strong><div>Open‑Meteo 正在限流，已排定冷卻結束後重試。</div><small>約 ${Math.ceil(waitMs / 1000)} 秒後自動更新；保持此視窗開啟即可。</small></div>`);
+      setTimeout(() => {
+        if (revision === mapPickRevision && map.hasLayer(popup)) showWeatherPointPopup(lat, lon, revision, false);
+      }, waitMs);
+      return;
+    }
     const message = String(error?.message || "連線失敗").replace(/[<>&"']/g, "");
     popup.setContent(`<div class="weather-point-card"><strong>📍 ${lat.toFixed(4)}°, ${lon.toFixed(4)}°</strong><div>該點預報暫時無法取得：${message}</div><small>目前不以鄰近點或估算值冒充該點資料。</small></div>`);
   }
@@ -4240,6 +4321,8 @@ function renderMapWind() {
 
 let selectedWeatherLayer = "";
 let selectedCloudField = "cloud_cover";
+const weatherPointCache = new Map();
+const weatherPointRequests = new Map();
 const weatherGridCanvas = document.getElementById("weatherGridCanvas");
 const weatherGridCtx = weatherGridCanvas.getContext("2d");
 let weatherGridKey = "";
@@ -4901,6 +4984,23 @@ function updateAll(forceAllPanels = false) {
 }
 
 const STAGE_HUD_KEY = "tw_sunsurveyor_hud_collapsed";
+const MAP_SEARCH_COLLAPSED_KEY = "tw_sunsurveyor_search_collapsed";
+
+function setMapSearchCollapsed(collapsed) {
+  const dock = document.getElementById("mapSearchDock");
+  const panel = document.getElementById("mapSearchPanel");
+  const button = document.getElementById("mapSearchToggle");
+  panel.hidden = collapsed;
+  dock.classList.toggle("search-collapsed", collapsed);
+  button.setAttribute("aria-expanded", String(!collapsed));
+  button.textContent = collapsed ? "🔍 搜尋" : "⌄ 收起搜尋";
+}
+
+function toggleMapSearch() {
+  const collapsed = !document.getElementById("mapSearchPanel").hidden;
+  setMapSearchCollapsed(collapsed);
+  try { localStorage.setItem(MAP_SEARCH_COLLAPSED_KEY, collapsed ? "1" : "0"); } catch {}
+}
 
 function setStageHudCollapsed(collapsed) {
   document.getElementById("stageHudControls").hidden = collapsed;
@@ -5544,6 +5644,7 @@ window.addEventListener("resize", () => {
 });
 
 try { setStageHudCollapsed(localStorage.getItem(STAGE_HUD_KEY) === "1"); } catch {}
+try { setMapSearchCollapsed(localStorage.getItem(MAP_SEARCH_COLLAPSED_KEY) === "1"); } catch {}
 initLeafletMap();
 syncLayerCheckboxesUI();
 rebuildSpotSelect(customSpots.length > 0 ? "custom:0" : "builtin:0");
