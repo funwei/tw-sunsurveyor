@@ -2481,6 +2481,7 @@ const weeks = new Map(), districts = new Map(), cwaPending = new Map(), cwaFailu
 let boundaryTask, cwaRetryAt = 0, compareTask, stationEpoch = 0, stationWarning = '';
 function resetCwaState(){
   stationEpoch++;
+  townViewTask?.controller.abort(); townViewTask=null; spotWeekErrors.clear();
   for(const job of cwaPending.values()) job.controller.abort();
   cwaPending.clear(); cwaFailures.clear(); weeks.clear();
   cwaStationsCache=null; cwaLastFetchTime=0; stationWarning='';
@@ -2575,7 +2576,7 @@ function openTaiwanSpotCompare() {
   spots.forEach(spot => {
     const saved = spotWeekCache.get(compareSpotKey(spot));
     const ref = spot.refVal;
-    const evaluation = saved && compareDate ? evaluateSpotCompare(spot, saved.hourly, compareDate, comparePeriod) : null;
+    const evaluation = saved && Date.now()-saved.receivedAt<SPOT_WEEK_CACHE_TTL && compareDate ? evaluateSpotCompare(spot, saved.hourly, compareDate, comparePeriod) : null;
     const score = Number.isFinite(evaluation?.[scoreKey]) ? evaluation[scoreKey] : null;
     const fill = score === null ? "#334155" : score >= 75 ? "#059669" : score >= 45 ? "#d97706" : "#dc2626";
     const marker = L.circleMarker([spot.lat, spot.lon], {
@@ -2606,7 +2607,7 @@ function refreshCompareMarkerStyles() {
   spotCompareMarkerByRef.forEach((marker, ref) => {
     const spot = compareSpotByRef(ref);
     const cached = spot ? spotWeekCache.get(compareSpotKey(spot)) : null;
-    const evaluation = spot && cached && date ? evaluateSpotCompare(spot, cached.hourly, date, period) : null;
+    const evaluation = spot && cached && Date.now()-cached.receivedAt<SPOT_WEEK_CACHE_TTL && date ? evaluateSpotCompare(spot, cached.hourly, date, period) : null;
     const score = Number.isFinite(evaluation?.[key]) ? evaluation[key] : null;
     const fill = score === null ? "#334155" : score >= 75 ? "#059669" : score >= 45 ? "#d97706" : "#dc2626";
     marker.setStyle({ color: score === null ? "#cbd5e1" : fill, fillColor: fill });
@@ -2839,8 +2840,10 @@ function parseCwaTaiwanTime(value) {
 
 function getCwaPeriod(location, spot, date, period) {
   const elements = location?.weatherElement || location?.WeatherElement || [];
-  const times = elements.flatMap(e=>e.Time||e.time||[]).filter(t=>
-    parseCwaTaiwanTime(t.EndTime||t.endTime)-parseCwaTaiwanTime(t.StartTime||t.startTime)===43200000);
+  const times = elements.flatMap(e=>e.Time||e.time||[]).filter(t=>{
+    const span=parseCwaTaiwanTime(t.EndTime||t.endTime)-parseCwaTaiwanTime(t.StartTime||t.startTime);
+    return span>0&&span<=43200000;
+  });
   const crossings = findDailyCrossing(spot.lat, spot.lon, date, getSunPosition, -0.833);
   const event = typeof period==='number'?{min:period}:period === "dusk" ? crossings.set : crossings.rise;
   if (!event) return null;
@@ -2876,13 +2879,14 @@ function renderCwaPeriodSummary(spot,date,period){
   const prefix=title+' · 取得 '+twStamp(entry.received)+'（台灣時間）';
   if(Date.now()>=entry.expires)return prefix+' · 快取過期，請重新查詢 '+escapeHtmlStr(error||'');
   const slot=getCwaPeriod(loc,spot,date,period);
-  if(!slot)return prefix+' · 此晨昏時段暫無資料';
+  if(!slot)return prefix+' · 所選時間暫無資料';
   const val=(...args)=>cwaValue(loc,args[0],slot,...args.slice(1));
   const format=x=>twStamp(parseCwaTaiwanTime(x));
-  return prefix+'<br>12 小時 · '+format(slot.StartTime||slot.startTime)+' 至 '+format(slot.EndTime||slot.endTime)+
+  const hours=(parseCwaTaiwanTime(slot.EndTime||slot.endTime)-parseCwaTaiwanTime(slot.StartTime||slot.startTime))/3600000;
+  return prefix+'<br>'+hours+' 小時 · '+format(slot.StartTime||slot.startTime)+' 至 '+format(slot.EndTime||slot.endTime)+
     '<br>'+val(['天氣現象'],'Weather')+' · 平均溫度 '+val(['平均溫度','溫度'],'Temperature','°C')+
     ' · 平均濕度 '+val(['平均相對濕度','相對濕度'],'RelativeHumidity','%',0,100)+
-    ' · 12 小時降雨機率 '+val(['12小時降雨機率','降雨機率'],'ProbabilityOfPrecipitation','%',0,100)+
+    (hours===12?' · 12 小時降雨機率 '+val(['12小時降雨機率','降雨機率'],'ProbabilityOfPrecipitation','%',0,100):' · 12 小時降雨機率暫無資料')+
     ' · 風向 '+val(['風向'],'WindDirection')+' · 風速 '+val(['風速','最大風速'],'WindSpeed',' m/s',0,150)+
     '<br>鄉鎮代表預報，山區與行政界線附近可能有落差。';
 }
@@ -2904,7 +2908,7 @@ function updateTownNow(date,clock){
   node.style.marginBlock='10px';
   node.textContent='CWA 鄉鎮預報載入中…';
   loadCwaWeekForecast(spot,signal).then(()=>{
-    if(!signal.aborted&&node.isConnected)node.innerHTML=renderCwaPeriodSummary(spot,date,h*60+m);
+    if(!signal.aborted&&node.isConnected){node.innerHTML=renderCwaPeriodSummary(spot,date,h*60+m);renderSpotComparePanel();}
   }).catch(err=>{
     if(!signal.aborted&&node.isConnected)node.textContent='CWA 鄉鎮預報 · 暫無資料（'+err.message+'）';
   });
@@ -3066,7 +3070,7 @@ function updateCwaObservationSummary() {
   const tempText = temp === null ? "—" : `${temp.toFixed(1)}°C`;
   const humidityText = humidity === null ? "—" : `${humidity.toFixed(0)}%`;
   const windText = wind === null ? "—" : `${(wind * 3.6).toFixed(1)} km/h`;
-  el.textContent = `📡 CWA 鄰站實測（觀測時間見下）｜海拔 ${nearest.elev??"暫無資料"} m · ${Date.now()-cwaLastFetchTime>=300000?"快取過期 · ":""}${name}（距 ${nearest.distanceKm.toFixed(1)} km）｜觀測 ${timeText}｜取得 ${new Date(cwaLastFetchTime).toLocaleString("zh-TW",{timeZone:"Asia/Taipei",hour12:false})}｜${tempText}／濕度 ${humidityText}／風 ${windText}／當日累積雨量 ${rainText}`;
+  el.textContent = `📡 CWA 鄰站實測｜海拔 ${nearest.elev??"暫無資料"} m · ${Date.now()-cwaLastFetchTime>=300000?"快取過期 · ":""}${name}（距 ${nearest.distanceKm.toFixed(1)} km）｜觀測 ${timeText}｜取得 ${new Date(cwaLastFetchTime).toLocaleString("zh-TW",{timeZone:"Asia/Taipei",hour12:false})}｜${tempText}／濕度 ${humidityText}／風 ${windText}／觀測日累積雨量 ${rainText}`;
 }
 
 function renderCwaNearestStations() {
@@ -6411,7 +6415,7 @@ function showReading(){
  const rs=ensureDailyAstroCache(date).sunRS;
  const dailyBrief=dayBrief(w,date);
  const sunBelow=getSunPosition(currentLat,currentLon,new Date(date+'T'+hour+':00:00+08:00')).alt<0;
- rd('readingNow').innerHTML='<div class="readHero"><div class="readMeta">📍 '+escapeHtmlStr(currentLabel)+' · '+currentLat.toFixed(4)+'°N, '+currentLon.toFixed(4)+'°E · 海拔 '+(Number.isFinite(currentElev)?currentElev+' m':'暫無資料')+'</div><div>'+date+'　'+hour+':00 預報</div><div style="margin-top:10px">'+skyLabel(w?.weather_code?.[i],sunBelow)+'</div><strong>'+value('temperature_2m',i,'°C')+'</strong><div>降雨機率 '+value('precipitation_probability',i,'%')+'　濕度 '+value('relative_humidity_2m',i,'%')+'</div><div class="readMeta">'+(i<0?'該時段暫無資料':(w._source==='MET Norway'?'MET Norway':'Open-Meteo · '+(w._model||'ECMWF IFS'))+' · 台灣時間'+(w._received?' · 取得於 '+new Date(w._received).toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false}):''))+'</div><div id="cwaObservationSummary" class="readMeta" role="status"></div><div class="readMeta"><span id="townWeekNow"></span>降雨機率是預報值；實際雨量請看 CWA 鄰近測站實測。</div></div>'+
+ rd('readingNow').innerHTML='<div class="readHero"><div class="readMeta">📍 '+escapeHtmlStr(currentLabel)+' · '+currentLat.toFixed(4)+'°N, '+currentLon.toFixed(4)+'°E · 海拔 '+(Number.isFinite(currentElev)?currentElev+' m':'暫無資料')+'</div><div>'+date+'　'+hour+':00 預報</div><div style="margin-top:10px">'+skyLabel(w?.weather_code?.[i],sunBelow)+'</div><strong>'+value('temperature_2m',i,'°C')+'</strong><div>降雨機率 '+value('precipitation_probability',i,'%')+'　濕度 '+value('relative_humidity_2m',i,'%')+'</div><div class="readMeta">'+(i<0?'該時段暫無資料':(w._source==='MET Norway'?'MET Norway':'Open-Meteo · '+(w._model||'ECMWF IFS'))+' · 台灣時間'+(w._received?' · 取得於 '+new Date(w._received).toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false}):''))+'</div><div id="cwaObservationSummary" class="readMeta" role="status"></div><div class="readMeta"><span id="townWeekNow"></span>降雨機率為預報。鄰站累積雨量無法判斷此刻是否下雨。</div></div>'+
  '<div id="homeLight"></div><div class="readCard">'+metric('低雲','cloud_cover_low','%')+metric('中雲','cloud_cover_mid','%')+metric('高雲','cloud_cover_high','%')+metric('風速','wind_speed_10m',' km/h')+metric('陣風','wind_gusts_10m',' km/h')+metric('風向','wind_direction_10m','°')+metric('小時降水量','precipitation',' mm')+metric('能見度','visibility',' m')+metric('露點'+(w?._source==='MET Norway'?'（推估）':''),'dew_point_2m','°C')+'</div>';
  updateCwaObservationSummary();
  updateTownNow(date,clock);
