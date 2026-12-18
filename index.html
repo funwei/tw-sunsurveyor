@@ -2060,10 +2060,10 @@ function closeModal(id) { document.getElementById(id).style.display = "none"; }
 
 function openSettingsModal() {
   document.getElementById("cwaKeyInput").value = cwaApiKey;
-  document.getElementById("inputPlaceName").value = currentLabel.replace(/^📍\s*/, "");
-  document.getElementById("inputLat").value = currentLat.toFixed(4);
-  document.getElementById("inputLon").value = currentLon.toFixed(4);
-  document.getElementById("inputElev").value = currentElev ?? "";
+  document.getElementById("inputPlaceName").value = planner.spot.label.replace(/^📍\s*/, "");
+  document.getElementById("inputLat").value = planner.spot.lat.toFixed(4);
+  document.getElementById("inputLon").value = planner.spot.lon.toFixed(4);
+  document.getElementById("inputElev").value = planner.spot.elev ?? "";
   document.getElementById("tdxIdInput").value = tdxCredentials.id;
   document.getElementById("tdxSecretInput").value = "";
   updateTdxStatus();
@@ -2162,11 +2162,9 @@ function toggleScoreDetails() {
 }
 
 function navigateToSpot() {
-  const url = `https://www.google.com/maps/dir/?api=1&destination=${currentLat.toFixed(6)},${currentLon.toFixed(6)}`;
+  const url = `https://www.google.com/maps/dir/?api=1&destination=${planner.spot.lat.toFixed(6)},${planner.spot.lon.toFixed(6)}`;
   window.location.href = url;
 }
-
-
 
 async function smartLocateUser() {
   const btnTop = document.getElementById("btnLocateTop");
@@ -2220,10 +2218,14 @@ async function smartLocateUser() {
   }
 }
 
-let currentLat = TAIWAN_SPOTS[0].lat;
-let currentLon = TAIWAN_SPOTS[0].lon;
-let currentElev = TAIWAN_SPOTS[0].elev;
-let currentLabel = TAIWAN_SPOTS[0].name;
+</script>
+<script src="./js/state.js?v=20261218m1"></script>
+<script src="./js/api/cache.js?v=20261218m1"></script>
+<script src="./js/api/cwa.js?v=20261218m1"></script>
+<script src="./js/api/openmeteo.js?v=20261218m1"></script>
+<script src="./js/ui/weather.js?v=20261218m1"></script>
+<script src="./js/ui/cwa.js?v=20261218m1"></script>
+<script>
 
 let hasTarget = false;
 let mapPickRevision = 0;
@@ -2248,21 +2250,6 @@ let remoteWxData = null;
 let remoteProbeAz = null;
 let remoteProbeKey = "";
 let lastWxErrorMsg = "";
-const wxCache = new class extends Map {
- set(k,v){if(v&&!v._received)v._received=Date.now();return super.set(k,v)}
- has(k){return this.get(k)!==undefined}
- get(k){const v=super.get(k);return v&&Date.now()-v._received<1800000?v:undefined}
-}();
-const wxInFlight = new Map();
-let openMeteoCooldownUntil = 0;
-
-try {
-  const savedWx = JSON.parse(localStorage.getItem(STORAGE_KEY_WX_CACHE) || "{}");
-  const nowMs = Date.now();
-  Object.entries(savedWx).forEach(([k, v]) => {
-    if (v && v.ts && (nowMs - v.ts < 1800000) && v.data) wxCache.set(k, v.data);
-  });
-} catch (e) {}
 
 try {
   const savedDem = JSON.parse(localStorage.getItem(STORAGE_KEY_DEM_CACHE) || "{}");
@@ -2271,19 +2258,6 @@ try {
   });
 } catch (e) {}
 
-function savePersistentCache(storageKey, mapObj, maxEntries = 25) {
-  try {
-    const entries = Array.from(mapObj.entries()).slice(-maxEntries);
-    const out = {};
-    entries.forEach(([k, v]) => {
-      out[k] = storageKey === STORAGE_KEY_WX_CACHE ? { ts: v._received, data: v } : v;
-    });
-    localStorage.setItem(storageKey, JSON.stringify(out));
-  } catch (e) {}
-}
-
-let cwaStationsCache = null;
-let cwaLastFetchTime = 0;
 let dailyAstroCache = {
   key: "",
   sunRS: { rise: null, set: null },
@@ -2471,72 +2445,13 @@ function computePhotographyScore(hourlyData, dateStr, hh, elev, remLow = null, s
   return { score: mainScore, fireScore, seaScore, astroScore, tag, verdict, color, isFog, dataValid: true };
 }
 
-
-const spotWeekCache = new Map();
-// CWA 週預報按縣市取得，依行政界線定位，不以最近的鄉鎮公所代替。
-const countyNames = '宜蘭縣 桃園市 新竹縣 苗栗縣 彰化縣 南投縣 雲林縣 嘉義縣 屏東縣 台東縣 花蓮縣 澎湖縣 基隆市 新竹市 嘉義市 台北市 高雄市 新北市 台中市 台南市 連江縣 金門縣'.split(' ');
-const twName = v => String(v || '').trim().replaceAll('臺','台');
-const twStamp = ms => new Date(ms).toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false});
-const weeks = new Map(), districts = new Map(), cwaPending = new Map(), cwaFailures = new Map();
-let boundaryTask, cwaRetryAt = 0, compareTask, stationEpoch = 0, stationWarning = '';
-function resetCwaState(){
-  stationEpoch++;
-  townViewTask?.controller.abort(); townViewTask=null; spotWeekErrors.clear();
-  for(const job of cwaPending.values()) job.controller.abort();
-  cwaPending.clear(); cwaFailures.clear(); weeks.clear();
-  cwaStationsCache=null; cwaLastFetchTime=0; stationWarning='';
-  document.getElementById('cwaStationsList').textContent='';
-  document.getElementById('cwaStatusLabel').textContent=cwaApiKey?'正在連線':'尚未設定 CWA 授權碼';
-  renderSpotComparePanel();
-}
-function decodeTowns(data){
-  const {scale,translate}=data.transform;
-  const arcs=data.arcs.map(points=>{
-    let x=0,y=0;
-    return points.map(([dx,dy])=>[(x+=dx)*scale[0]+translate[0],(y+=dy)*scale[1]+translate[1]]);
-  });
-  return data.objects.towns.geometries.map(g=>{
-    const polys=(g.type==='Polygon'?[g.arcs]:g.arcs).map(poly=>poly.map(ring=>
-      ring.flatMap(i=>i<0?arcs[~i].slice().reverse():arcs[i])));
-    return {county:twName(g.properties.COUNTYNAME),town:twName(g.properties.TOWNNAME),polys};
-  });
-}
-function insideRing(ring,x,y){
-  let inside=false;
-  for(let i=0,j=ring.length-1;i<ring.length;j=i++){
-    const [a,b]=ring[i], [c,d]=ring[j];
-    if((b>y)!==(d>y) && x<(c-a)*(y-b)/(d-b)+a) inside=!inside;
-  }
-  return inside;
-}
-async function resolveTown(spot){
-  const key=compareSpotKey(spot);
-  if(districts.has(key)) return districts.get(key);
-  if(!boundaryTask) boundaryTask=fetch('https://cdn.jsdelivr.net/npm/taiwan-atlas@2021.9.20/towns-10t.json',
-    {signal:AbortSignal.timeout(12000),referrerPolicy:'no-referrer'})
-    .then(r=>r.json()).then(decodeTowns).catch(()=>{boundaryTask=null;throw Error('行政界線下載失敗')});
-  const towns=await boundaryTask;
-  const matches=towns.filter(t=>t.polys.some(p=>p.reduce((v,r)=>v!==insideRing(r,spot.lon,spot.lat),false)));
-  const d=matches[0], idx=countyNames.indexOf(d?.county);
-  if(matches.length!==1||idx<0) throw Error('座標無法確認鄉鎮');
-  const result={county:d.county,town:d.town,id:'F-D0047-'+String(idx*4+3).padStart(3,'0')};
-  districts.set(key,result);
-  return result;
-}
-let spotCompareRequestSerial = 0;
-
-const SPOT_WEEK_CACHE_LIMIT = 12;
-const SPOT_WEEK_CACHE_TTL = 30 * 60 * 1000;
+let spotCompareRequestSerial = 0, compareTask;
 
 function allCompareSpots() {
   return [
     ...TAIWAN_SPOTS.map((spot, i) => ({ ...spot, refVal: "builtin:" + i, isCustom: false })),
     ...customSpots.map((spot, i) => ({ ...spot, refVal: "custom:" + i, isCustom: true }))
   ].filter(s => Number.isFinite(s.lat) && Number.isFinite(s.lon));
-}
-
-function compareSpotKey(spot) {
-  return spot.lat + "_" + spot.lon;
 }
 
 function initializeCompareDate() {
@@ -2719,56 +2634,8 @@ function evaluateSpotCompare(spot, hourly, date, period) {
   return { fireScore, seaScore, summary: "評估窗 " + fmtMinToHHMM(event.min - 60) + "–" + fmtMinToHHMM(event.min + 60) + "（台灣時間）；" + parts.join(" · ") + "。依 " + samples.length + " 個逐時樣本。" };
 }
 
-function getCwaElement(location, keys) {
-  return (location.WeatherElement || location.weatherElement || []).find(e=>keys.includes(e.ElementName || e.elementName));
-}
 const spotCompareMessages = new Map();
 
-
-async function loadCompareOpenMeteo(spot, force = false, signal) {
-  const key = compareSpotKey(spot);
-  const cached = spotWeekCache.get(key);
-  if (!force && cached && Date.now() - cached.receivedAt < SPOT_WEEK_CACHE_TTL) return cached;
-  const vars = "temperature_2m,relative_humidity_2m,dew_point_2m,precipitation_probability,cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,visibility,wind_speed_10m,wind_direction_10m,weather_code,wind_gusts_10m,precipitation";
-  const url = "https://api.open-meteo.com/v1/forecast?latitude=" + spot.lat.toFixed(4) +
-    "&longitude=" + spot.lon.toFixed(4) + "&hourly=" + vars +
-    "&forecast_days=7&timezone=Asia%2FTaipei&models=ecmwf_ifs";
-  const json = await safeOpenMeteoFetch(url, 10000,signal);
-  signal?.throwIfAborted();
-  if (!json?.hourly || !Array.isArray(json.hourly.time)) throw new Error("Open‑Meteo 回應缺少逐時預報");
-  const result = { hourly: json.hourly, receivedAt: Date.now(), latitude: json.latitude, longitude: json.longitude, timezone: json.timezone };
-  result.hourly._source = "Open-Meteo";
-  result.hourly._model = "ECMWF IFS";
-  result.hourly._received=result.receivedAt;
-  result.hourly._gridLatitude = json.latitude;
-  result.hourly._gridLongitude = json.longitude;
-  spotWeekCache.delete(key);
-  spotWeekCache.set(key, result);
-  while (spotWeekCache.size > SPOT_WEEK_CACHE_LIMIT) spotWeekCache.delete(spotWeekCache.keys().next().value);
-  return result;
-}
-
-function nextCwaIssue(ms){
-  const cycle=21600000, offset=19800000;
-  return (Math.floor((ms-offset)/cycle)+1)*cycle+offset;
-}
-async function loadCwaWeekForecast(spot,signal){
-  const epoch=stationEpoch;
-  const district=await resolveTown(spot);
-  if(signal.aborted||epoch!==stationEpoch)return;
-  const {id,county,town}=district;
-  for(const [other,job] of cwaPending)if(other.startsWith('F-')&&other!==id)job.controller.abort();
-  let entry=weeks.get(id);
-  if(!entry||Date.now()>=entry.expires){
-    const list=await fetchCwaDataset(id);
-    if(signal.aborted||epoch!==stationEpoch)return;
-    const received=Date.now();
-    entry={list,received,expires:nextCwaIssue(received)};
-    weeks.set(id,entry);
-  }
-  if(!entry.list.some(l=>l.county===county&&l.locationName===town))throw Error('縣市或鄉鎮未匹配');
-  return entry;
-}
 async function inspectCompareSpot(refVal, force = false) {
   const spot = compareSpotByRef(refVal);
   if (!spot) return;
@@ -2789,8 +2656,8 @@ async function inspectCompareSpot(refVal, force = false) {
   const crossings = findDailyCrossing(spot.lat, spot.lon, date, getSunPosition, -0.833);
   const event = period === "dusk" ? crossings.set : crossings.rise;
   if (event) {
-    document.getElementById("datePicker").value = date;
-    document.getElementById("minuteSlider").value = event.min;
+    planner.selectTime(date, event.min);
+
     const spotSelect = document.getElementById("spotSelect");
     if (spotSelect) {
       spotSelect.value = refVal;
@@ -2813,7 +2680,7 @@ async function inspectCompareSpot(refVal, force = false) {
       renderSpotComparePanel();
       return;
     }
-    if(event&&currentLat===spot.lat&&currentLon===spot.lon){
+    if(event&&planner.spot.lat===spot.lat&&planner.spot.lon===spot.lon){
       currentWxData = weather.hourly;
       remoteWxData = null;
       renderHourlyWeather();
@@ -2829,294 +2696,6 @@ async function inspectCompareSpot(refVal, force = false) {
   } finally {
     if(serial===spotCompareRequestSerial)compareTask=null;
   }
-}
-
-function parseCwaTaiwanTime(value) {
-  const raw = String(value || "").trim();
-  if (!raw) return NaN;
-  const normalized = raw.includes("T") ? raw : raw.replace(" ", "T");
-  return Date.parse(/[zZ]|[+-]\d\d:\d\d$/.test(normalized) ? normalized : normalized + "+08:00");
-}
-
-function getCwaPeriod(location, spot, date, period) {
-  const elements = location?.weatherElement || location?.WeatherElement || [];
-  const times = elements.flatMap(e=>e.Time||e.time||[]).filter(t=>{
-    const span=parseCwaTaiwanTime(t.EndTime||t.endTime)-parseCwaTaiwanTime(t.StartTime||t.startTime);
-    return span>0&&span<=43200000;
-  });
-  const crossings = findDailyCrossing(spot.lat, spot.lon, date, getSunPosition, -0.833);
-  const event = typeof period==='number'?{min:period}:period === "dusk" ? crossings.set : crossings.rise;
-  if (!event) return null;
-  const eventMs = Date.parse(date + "T00:00:00+08:00") + event.min * 60000;
-  return times.find(t => {
-    const start = parseCwaTaiwanTime(t.startTime || t.StartTime || "");
-    const end = parseCwaTaiwanTime(t.endTime || t.EndTime || "");
-    return Number.isFinite(start) && Number.isFinite(end) && eventMs >= start && eventMs < end;
-  }) || null;
-}
-
-function cwaValue(location,keys,slot,field,unit='',min=-50,max=60){
-  const el=getCwaElement(location,keys);
-  const t=(el?.Time||el?.time||[]).find(x=>['StartTime','EndTime'].every(k=>{
-    const alt=k[0].toLowerCase()+k.slice(1);
-    return parseCwaTaiwanTime(x[k]||x[alt])===parseCwaTaiwanTime(slot[k]||slot[alt]);
-  }));
-  const values=t?.ElementValue||t?.elementValue;
-  const first=Array.isArray(values)?values[0]:values;
-  const raw=first?.[field]??first?.value??first?.Value;
-  const v=String(raw??'').trim();
-  if(!v||['-','--','-99','-999','-9999','X'].includes(v))return '暫無資料';
-  if(!unit)return escapeHtmlStr(v);
-  return Number.isFinite(+v)&&+v>=min&&+v<=max?Number(v)+unit:'暫無資料';
-}
-function renderCwaPeriodSummary(spot,date,period){
-  if(!cwaApiKey)return 'CWA 鄉鎮預報｜尚未設定授權碼';
-  const d=districts.get(compareSpotKey(spot)), entry=weeks.get(d?.id);
-  const loc=entry?.list.find(l=>l.county===d.county&&l.locationName===d.town);
-  const title='CWA 鄉鎮預報｜'+(d?escapeHtmlStr(d.county+d.town)+' · '+d.id:'');
-  const error=spotWeekErrors.get(compareSpotKey(spot));
-  if(!loc)return title+' · '+escapeHtmlStr(error||'暫無資料');
-  const prefix=title+' · 取得 '+twStamp(entry.received)+'（台灣時間）';
-  if(Date.now()>=entry.expires)return prefix+' · 快取過期，請重新查詢 '+escapeHtmlStr(error||'');
-  const slot=getCwaPeriod(loc,spot,date,period);
-  if(!slot)return prefix+' · 所選時間暫無資料';
-  const val=(...args)=>cwaValue(loc,args[0],slot,...args.slice(1));
-  const format=x=>twStamp(parseCwaTaiwanTime(x));
-  const hours=(parseCwaTaiwanTime(slot.EndTime||slot.endTime)-parseCwaTaiwanTime(slot.StartTime||slot.startTime))/3600000;
-  return prefix+'<br>'+hours+' 小時 · '+format(slot.StartTime||slot.startTime)+' 至 '+format(slot.EndTime||slot.endTime)+
-    '<br>'+val(['天氣現象'],'Weather')+' · 平均溫度 '+val(['平均溫度','溫度'],'Temperature','°C')+
-    ' · 平均濕度 '+val(['平均相對濕度','相對濕度'],'RelativeHumidity','%',0,100)+
-    (hours===12?' · 12 小時降雨機率 '+val(['12小時降雨機率','降雨機率'],'ProbabilityOfPrecipitation','%',0,100):' · 12 小時降雨機率暫無資料')+
-    ' · 風向 '+val(['風向'],'WindDirection')+' · 風速 '+val(['風速','最大風速'],'WindSpeed',' m/s',0,150)+
-    '<br>鄉鎮代表預報，山區與行政界線附近可能有落差。';
-}
-const spotWeekErrors=new Map();
-
-let townViewTask;
-function updateTownNow(date,clock){
-  const node=document.getElementById('townWeekNow');
-  if(!node)return;
-  if(!cwaApiKey){node.textContent='';return;}
-  const spot={lat:currentLat,lon:currentLon}, key=compareSpotKey(spot);
-  if(townViewTask?.key!==key){
-    townViewTask?.controller.abort();
-    townViewTask={key,controller:new AbortController()};
-  }
-  const {signal}=townViewTask.controller;
-  const [h,m]=clock.split(':').map(Number);
-  node.style.display='block';
-  node.style.marginBlock='10px';
-  node.textContent='CWA 鄉鎮預報載入中…';
-  loadCwaWeekForecast(spot,signal).then(()=>{
-    if(!signal.aborted&&node.isConnected){node.innerHTML=renderCwaPeriodSummary(spot,date,h*60+m);renderSpotComparePanel();}
-  }).catch(err=>{
-    if(!signal.aborted&&node.isConnected)node.textContent='CWA 鄉鎮預報 · 暫無資料（'+err.message+'）';
-  });
-}
-function normalizeCwaKey(raw) {
-  const s = (raw || "").trim();
-  const m = s.match(/(CW[AB]-[A-Za-z0-9-]{20,})/i);
-  return m ? m[1] : s;
-}
-
-function saveCwaKey() {
-  const val = normalizeCwaKey(document.getElementById("cwaKeyInput").value);
-  if (!val) { showToast("⚠️ 請輸入有效的 CWA 授權碼"); return; }
-  document.getElementById("cwaKeyInput").value = val;
-  cwaApiKey = val;
-  resetCwaState();
-  try { localStorage.setItem(STORAGE_KEY_CWA_API, cwaApiKey); } catch (e) {}
-  closeModal("settingsModal");
-  showToast("🔑 已儲存 CWA 授權碼，正在同步全台測站...");
-  refreshCwaObservations(true);
-  updateTownNow(document.getElementById('datePicker').value,document.getElementById('timeDisplay').textContent.slice(0,5));
-}
-
-function clearCwaKey() {
-  cwaApiKey = "";
-  resetCwaState();
-  try { localStorage.removeItem(STORAGE_KEY_CWA_API); } catch (e) {}
-  document.getElementById("cwaKeyInput").value = "";
-  renderCwaNearestStations();
-  updateCwaObservationSummary();
-  if(document.getElementById('townWeekNow'))document.getElementById('townWeekNow').textContent='';
-  showToast("🗑️ 已清除本機 CWA 授權碼");
-}
-
-function fetchCwaDataset(id){
-  if(cwaPending.has(id)) return cwaPending.get(id).promise;
-  const controller=new AbortController();
-  const promise=requestCwa(id,controller).finally(()=>{
-    if(cwaPending.get(id)?.controller===controller)cwaPending.delete(id);
-  });
-  cwaPending.set(id,{controller,promise});
-  return promise;
-}
-async function requestCwa(id,controller){
-  const key=normalizeCwaKey(cwaApiKey);
-  if(!key)throw Error('尚未設定 CWA 授權碼');
-  if(Date.now()<cwaRetryAt)throw Error('HTTP 429 限流，請於 '+twStamp(cwaRetryAt)+' 後重試');
-  const previous=cwaFailures.get(id);
-  if(previous?.until>Date.now())throw Error(previous.reason);
-  const timeout=setTimeout(()=>controller.abort('timeout'),15000);
-  try{
-    const response=await fetch('https://opendata.cwa.gov.tw/api/v1/rest/datastore/'+id+'?Authorization='+encodeURIComponent(key)+'&format=JSON',
-      {signal:controller.signal,cache:'no-store',referrerPolicy:'no-referrer'});
-    if(response.status===429){
-      const wait=response.headers.get('Retry-After');
-      cwaRetryAt=Math.max(cwaRetryAt,Date.now()+60000,Number.isFinite(+wait)?Date.now()+1000*Number(wait):Date.parse(wait)||0);
-      throw Error('HTTP 429 限流至 '+twStamp(cwaRetryAt));
-    }
-    if(!response.ok)throw Error('HTTP '+response.status+([401,403].includes(response.status)?' 授權被拒':' 服務錯誤'));
-    const json=await response.json();
-    if(String(json?.success)==='false')throw Error('CWA 拒絕查詢');
-    const rec=json?.records, groups=rec?.Locations||rec?.locations;
-    const list=id.startsWith('O-')?rec?.Station||rec?.station:
-      Array.isArray(groups)?groups.flatMap(g=>(g.Location||g.location||[]).map(l=>({...l,county:twName(g.LocationsName||g.locationsName),locationName:twName(l.LocationName||l.locationName)}))):null;
-    if(!Array.isArray(list))throw Error('CWA 格式不符');
-    if(!list.length)throw Error('暫無資料');
-    cwaFailures.delete(id);
-    return list;
-  }catch(err){
-    if(controller.signal.aborted&&controller.signal.reason!=='timeout')throw Error('已取消');
-    const reason=controller.signal.aborted?'連線逾時':err instanceof SyntaxError?'JSON 解析失敗':
-      err instanceof TypeError?'網路或跨域連線失敗':err.message;
-    cwaFailures.set(id,{reason,until:Date.now()+30000});
-    throw Error(reason);
-  }finally{clearTimeout(timeout)}
-}
-async function refreshCwaObservations(force = false) {
-  const statusEl = document.getElementById("cwaStatusLabel");
-  if (!cwaApiKey) {
-    statusEl.innerHTML = `尚未設定 CWA 授權碼（<a href="javascript:void(0)" onclick="openSettingsModal()" style="color:#38bdf8;text-decoration:underline;">點此設定授權碼</a>）`;
-    document.getElementById("cwaStationsList").innerHTML = "";
-    updateCwaObservationSummary();
-    return;
-  }
-  const now = Date.now();
-  if (!force && cwaStationsCache && (now - cwaLastFetchTime < 300000)) {
-    renderCwaNearestStations();
-    return;
-  }
-  const epoch=stationEpoch;
-  statusEl.textContent='正在更新 CWA 鄰站實測';
-  const results=await Promise.allSettled(['O-A0001-001','O-A0003-001'].map(fetchCwaDataset));
-  if(epoch!==stationEpoch)return;
-  const combined=results.flatMap(r=>r.value||[]);
-  stationWarning=results.filter(r=>r.status==='rejected').map(r=>r.reason.message).join('、');
-  if(combined.length){
-    cwaStationsCache=combined;
-    cwaLastFetchTime=Date.now();
-    renderCwaNearestStations();
-  }else{
-    cwaStationsCache=null;
-    statusEl.textContent='CWA 連線失敗 · '+stationWarning;
-    document.getElementById('cwaStationsList').textContent='';
-    updateCwaObservationSummary();
-  }
-}
-
-function updateCwaObservationSummary() {
-  const el = document.getElementById("cwaObservationSummary");
-  if (!el) return;
-  if (!cwaApiKey) {
-    el.textContent = "📡 CWA 鄰站實測：尚未設定免費授權碼（右上「設定」可輸入）";
-    return;
-  }
-  if (!Array.isArray(cwaStationsCache)) {
-    const cwaStatus = document.getElementById("cwaStatusLabel")?.textContent || "";
-    if (cwaStatus.includes("CWA 連線失敗")) { el.textContent = `📡 鄰站實測暫不可用：${cwaStatus}`; return; }
-    el.textContent = "📡 CWA 鄰站實測：載入中或尚無資料";
-    return;
-  }
-  const candidates = [];
-  for (const station of cwaStationsCache) {
-    const coords = station.GeoInfo?.Coordinates;
-    if (!Array.isArray(coords)) continue;
-    const wgs = coords.find(c => c.CoordinateName === "WGS84") || coords[coords.length - 1];
-    const lat = Number.parseFloat(wgs?.StationLatitude);
-    const lon = Number.parseFloat(wgs?.StationLongitude);
-    if (!isValidNum(lat, -90, 90) || !isValidNum(lon, -180, 180)) continue;
-    const elevValue = Number.parseFloat(station.GeoInfo?.StationAltitude);
-    const elev = isValidNum(elevValue, -100, 5000) ? elevValue : null;
-    const distanceKm = computeGeodesicMetrics(currentLat, currentLon, currentElev, lat, lon, elev).distKm;
-    candidates.push({ station, distanceKm, elev });
-  }
-  candidates.sort((a, b) => a.distanceKm - b.distanceKm);
-  const nearest = candidates[0];
-  if (!nearest) {
-    el.textContent = "📡 CWA 鄰站實測：目前沒有可用的鄰近站資料";
-    return;
-  }
-  const station = nearest.station;
-  const wx = station.WeatherElement || {};
-  const asNumber = (value, min, max) => {
-    const n = typeof value === "number" ? value : Number.parseFloat(value);
-    return isValidNum(n, min, max) ? n : null;
-  };
-  const temp = asNumber(wx.AirTemperature, -50, 60);
-  const humidity = asNumber(wx.RelativeHumidity, 0, 100);
-  const wind = asNumber(wx.WindSpeed, 0, 200);
-  const rawRain = wx.Now?.Precipitation ?? wx.Precipitation;
-  const rainNumber = asNumber(rawRain, 0, 2000);
-  const rainText = String(rawRain ?? "").trim().toUpperCase() === "T"
-    ? "微量"
-    : Number.parseFloat(rawRain) === -98
-      ? "連續 6 小時無降水"
-      : rainNumber === null ? "—（缺值）" : `${rainNumber.toFixed(1)} mm`;
-  const time = station.ObsTime?.DateTime || station.ObsTime?.dateTime || "";
-  const timeText = time ? time.replace("T", " ").slice(0, 16) : "時間缺值";
-  const name = typeof station.StationName === "string" ? station.StationName : station.StationName?.Name || "最近測站";
-  const tempText = temp === null ? "—" : `${temp.toFixed(1)}°C`;
-  const humidityText = humidity === null ? "—" : `${humidity.toFixed(0)}%`;
-  const windText = wind === null ? "—" : `${(wind * 3.6).toFixed(1)} km/h`;
-  el.textContent = `📡 CWA 鄰站實測｜海拔 ${nearest.elev??"暫無資料"} m · ${Date.now()-cwaLastFetchTime>=300000?"快取過期 · ":""}${name}（距 ${nearest.distanceKm.toFixed(1)} km）｜觀測 ${timeText}｜取得 ${new Date(cwaLastFetchTime).toLocaleString("zh-TW",{timeZone:"Asia/Taipei",hour12:false})}｜${tempText}／濕度 ${humidityText}／風 ${windText}／觀測日累積雨量 ${rainText}`;
-}
-
-function renderCwaNearestStations() {
-  const statusEl = document.getElementById("cwaStatusLabel");
-  const listEl = document.getElementById("cwaStationsList");
-  updateCwaObservationSummary();
-  if (!cwaApiKey || !cwaStationsCache) return;
-
-  const scored = [];
-  for (const st of cwaStationsCache) {
-    const coords = st.GeoInfo?.Coordinates;
-    if (!Array.isArray(coords) || coords.length === 0) continue;
-    const wgs = coords.find(c => c.CoordinateName === "WGS84") || coords[coords.length - 1];
-    const sLat = parseFloat(wgs.StationLatitude);
-    const sLon = parseFloat(wgs.StationLongitude);
-    const sElevRaw = parseFloat(st.GeoInfo.StationAltitude);
-    const sElev = isValidNum(sElevRaw, -100, 5000) ? sElevRaw : null;
-    if (!isValidNum(sLat, -90, 90) || !isValidNum(sLon, -180, 180)) continue;
-    const geo = computeGeodesicMetrics(currentLat, currentLon, currentElev, sLat, sLon, sElev);
-    scored.push({ st, distKm: geo.distKm, elev: sElev??"暫無資料", score: geo.distKm + (currentElev === null || sElev === null ? 0 : Math.abs(sElev - currentElev) / 250.0) });
-  }
-  scored.sort((a, b) => a.score - b.score);
-  const top2 = scored.slice(0, 2);
-
-  statusEl.innerHTML = `<span style="color:#34d399;">✅ 已連線 CWA 即時觀測（${currentElev === null ? "依距離" : "距離＋海拔加權"}）</span>`;
-  if(stationWarning)statusEl.textContent+=' · 部分測站暫缺 '+stationWarning;
-  listEl.innerHTML = top2.map(item => {
-    const st = item.st;
-    const obsTime = st.ObsTime?.DateTime ? st.ObsTime.DateTime.slice(11, 16) : "--:--";
-    const wx = st.WeatherElement || {};
-    const tempVal = parseFloat(wx.AirTemperature);
-    const rhVal = parseFloat(wx.RelativeHumidity);
-    const windSpdVal = parseFloat(wx.WindSpeed);
-    const temp = isValidNum(tempVal, -50, 60) ? `${tempVal}°C` : "--";
-    const rh = isValidNum(rhVal, 0, 100) ? `${rhVal}%` : "--";
-    const windSpd = isValidNum(windSpdVal, 0, 200) ? `${(windSpdVal * 3.6).toFixed(1)} km/h` : "--";
-    return `
-      <div class="cwa-station-row">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:2px;">
-          <strong style="color:#60a5fa;">📍 ${escapeHtmlStr(st.StationName)}站 (${item.elev}m)</strong>
-          <span style="color:#94a3b8;font-size:12px;">距 ${item.distKm.toFixed(1)}km ｜ ${obsTime}</span>
-        </div>
-        <div>氣溫 <strong>${temp}</strong> ｜ 濕度 <strong>${rh}</strong> ｜ 風速 ${windSpd}</div>
-      </div>
-    `;
-  }).join("");
 }
 
 function computeGeodesicMetrics(lat1, lon1, elev1, lat2, lon2, elev2) {
@@ -3221,152 +2800,7 @@ function fmtMinToHHMM(totalMin) {
 function forceReloadWeather() {
   wxCache.clear();
   showToast("🔄 正在重新抓取機位與遠端光路氣象...");
-  fetchWeatherForecast(currentLat, currentLon, true);
-}
-
-async function safeOpenMeteoFetch(url, timeoutMs = 7000, signal) {
-  if (Date.now() < openMeteoCooldownUntil) throw new Error("Open-Meteo 限流冷卻中");
-  const controller = new AbortController();
-  if(signal?.aborted)throw Error('已取消');
-  signal?.addEventListener('abort',()=>controller.abort(),{once:true});
-  const tid = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    const res = await fetch(url, { signal: controller.signal });
-    clearTimeout(tid);
-    if (res.status === 429) {
-      openMeteoCooldownUntil = Date.now() + 60000;
-      throw new Error("HTTP 429 請求過頻");
-    }
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return await res.json();
-  } catch (e) {
-    clearTimeout(tid);
-    throw e;
-  }
-}
-
-async function fetchMetNorwayHourly(lat, lon) {
-  const url = `https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${lat.toFixed(3)}&lon=${lon.toFixed(3)}`;
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`MET Norway HTTP ${res.status}`);
-  const json = await res.json();
-  const ts = json?.properties?.timeseries || [];
-  const out = {
-    _source: "MET Norway", _model: "MET Norway",
-    time: [], temperature_2m: [], relative_humidity_2m: [], dew_point_2m: [],
-    precipitation_probability: [], cloud_cover: [], cloud_cover_low: [],
-    cloud_cover_mid: [], cloud_cover_high: [], visibility: [],
-    wind_speed_10m: [], wind_direction_10m: []
-  };
-  for (const item of ts) {
-    const tw = new Date(new Date(item.time).getTime() + 8 * 3600000);
-    const iso = `${tw.getUTCFullYear()}-${String(tw.getUTCMonth()+1).padStart(2,"0")}-${String(tw.getUTCDate()).padStart(2,"0")}T${String(tw.getUTCHours()).padStart(2,"0")}:00`;
-    const inst = item.data?.instant?.details || {};
-    const next1 = item.data?.next_1_hours?.details || {};
-    const t = Number.isFinite(inst.air_temperature) ? inst.air_temperature : null;
-    const rh = Number.isFinite(inst.relative_humidity) ? inst.relative_humidity : null;
-    const cc = Number.isFinite(inst.cloud_area_fraction) ? inst.cloud_area_fraction : null;
-    out.time.push(iso);
-    out.temperature_2m.push(t);
-    out.relative_humidity_2m.push(rh);
-    out.dew_point_2m.push(Number.isFinite(t) && Number.isFinite(rh) ? Number((t - ((100 - rh) / 5.0)).toFixed(1)) : null);
-    out.precipitation_probability.push(Number.isFinite(next1.probability_of_precipitation) ? next1.probability_of_precipitation : null);
-    out.cloud_cover.push(cc);
-    // MET Norway compact response does not provide reliable low/mid/high cloud layers here.
-    out.cloud_cover_low.push(null);
-    out.cloud_cover_mid.push(null);
-    out.cloud_cover_high.push(null);
-    out.visibility.push(null);
-    out.wind_speed_10m.push(Number.isFinite(inst.wind_speed) ? Number((inst.wind_speed * 3.6).toFixed(1)) : null);
-    out.wind_direction_10m.push(Number.isFinite(inst.wind_from_direction) ? inst.wind_from_direction : null);
-  }
-  return out;
-}
-
-async function fetchHourlyWithFallback(lat, lon) {
-  const cacheKey = `${lat.toFixed(2)}_${lon.toFixed(2)}`;
-  if (wxCache.has(cacheKey)) return wxCache.get(cacheKey);
-  if (wxInFlight.has(cacheKey)) return wxInFlight.get(cacheKey);
-
-  const reqPromise = (async () => {
-    try {
-      try {
-        const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(3)}&longitude=${lon.toFixed(3)}&hourly=temperature_2m,relative_humidity_2m,dew_point_2m,precipitation_probability,cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,visibility,wind_speed_10m,wind_direction_10m,weather_code,wind_gusts_10m,precipitation&daily=weather_code&forecast_days=7&timezone=Asia%2FTaipei&models=ecmwf_ifs`;
-        const json = await safeOpenMeteoFetch(url, 7500);
-        if (json?.hourly?.time?.length > 0) {
-          json.hourly._source = "Open-Meteo"; json.hourly._model = "ECMWF IFS"; json.hourly._gridLatitude = json.latitude; json.hourly._gridLongitude = json.longitude; json.hourly._daily=json.daily;
-          wxCache.set(cacheKey, json.hourly);
-          savePersistentCache(STORAGE_KEY_WX_CACHE, wxCache, 25);
-          return json.hourly;
-        }
-      } catch (e) {}
-      const metHourly = await fetchMetNorwayHourly(lat, lon);
-      wxCache.set(cacheKey, metHourly);
-      savePersistentCache(STORAGE_KEY_WX_CACHE, wxCache, 25);
-      return metHourly;
-    } finally {
-      wxInFlight.delete(cacheKey);
-    }
-  })();
-  wxInFlight.set(cacheKey, reqPromise);
-  return reqPromise;
-}
-
-function getDesiredRemoteProbeAz(lat, lon, dateStr, mins) {
-  const sunRS = (dailyAstroCache.sunRS.rise || dailyAstroCache.sunRS.set)
-    ? dailyAstroCache.sunRS
-    : findDailyCrossing(lat, lon, dateStr, getSunPosition, -0.833);
-  return mins < 720 ? (sunRS.rise ? sunRS.rise.az : 90) : (sunRS.set ? sunRS.set.az : 270);
-}
-
-async function fetchWeatherForecast(lat, lon, forceRemote = false) {
-  const revision = ++weatherRevision;
-  const dateStr = document.getElementById("datePicker").value;
-  const mins = parseInt(document.getElementById("minuteSlider").value, 10);
-  const desiredAz = getDesiredRemoteProbeAz(lat, lon, dateStr, mins);
-  remoteProbeAz = desiredAz;
-  const [remLat, remLon] = projectDestination(lat, lon, desiredAz, 50.0);
-  if (forceRemote) remoteWxData = null;
-
-  const localKey = `${lat.toFixed(2)}_${lon.toFixed(2)}`;
-  const remKey = `${remLat.toFixed(2)}_${remLon.toFixed(2)}`;
-
-  if (!wxCache.has(localKey) && Date.now() >= openMeteoCooldownUntil && isBrowserOnline) {
-    try {
-      const batchUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(3)},${remLat.toFixed(3)}&longitude=${lon.toFixed(3)},${remLon.toFixed(3)}&hourly=temperature_2m,relative_humidity_2m,dew_point_2m,precipitation_probability,cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,visibility,wind_speed_10m,wind_direction_10m,weather_code,wind_gusts_10m,precipitation&daily=weather_code&forecast_days=7&timezone=Asia%2FTaipei&models=ecmwf_ifs`;
-      const batchJson = await safeOpenMeteoFetch(batchUrl, 8000);
-      if (revision !== weatherRevision) return;
-      if (Array.isArray(batchJson) && batchJson.length >= 2 && batchJson[0]?.hourly && batchJson[1]?.hourly) {
-        batchJson[0].hourly._source = "Open-Meteo"; batchJson[0].hourly._model = "ECMWF IFS"; batchJson[0].hourly._gridLatitude = batchJson[0].latitude; batchJson[0].hourly._gridLongitude = batchJson[0].longitude; batchJson[0].hourly._daily=batchJson[0].daily;
-        batchJson[1].hourly._source = "Open-Meteo"; batchJson[1].hourly._model = "ECMWF IFS"; batchJson[1].hourly._gridLatitude = batchJson[1].latitude; batchJson[1].hourly._gridLongitude = batchJson[1].longitude; batchJson[1].hourly._daily=batchJson[1].daily;
-        wxCache.set(localKey, batchJson[0].hourly);
-        wxCache.set(remKey, batchJson[1].hourly);
-        savePersistentCache(STORAGE_KEY_WX_CACHE, wxCache, 25);
-        currentWxData = batchJson[0].hourly;
-        remoteWxData = batchJson[1].hourly;
-        updateDataModeBanner();
-        renderHourlyWeather();
-        return;
-      }
-    } catch (e) {}
-  }
-
-  try {
-    const localData = await fetchHourlyWithFallback(lat, lon);
-    if (revision !== weatherRevision) return;
-    currentWxData = localData;
-    updateDataModeBanner();
-    renderHourlyWeather();
-    const remoteData = await fetchHourlyWithFallback(remLat, remLon);
-    if (revision !== weatherRevision) return;
-    remoteWxData = remoteData;
-    renderHourlyWeather();
-  } catch (e) {
-    if (revision !== weatherRevision) return;
-    lastWxErrorMsg = e.message || "連線失敗";
-    updateDataModeBanner();
-    renderHourlyWeather();
-  }
+  fetchWeatherForecast(planner.spot.lat, planner.spot.lon, true);
 }
 
 function findHourlyIndex(hourlyObj, dateStr, hh) {
@@ -3398,7 +2832,7 @@ function renderHourlyWeather() {
   const eveStr = lastSunRS.set ? `${fmtMinToHHMM(lastSunRS.set.min + 3)}~${fmtMinToHHMM(lastSunRS.set.min + 20)}` : "--:--";
   document.getElementById("afterglowWindowText").textContent = `晨 ${mornStr} ｜ 晚 ${eveStr}`;
 
-  const at=currentWxData?.time?.indexOf(rd('datePicker').value+'T'+rd('timeDisplay').textContent.slice(0,2)+':00')??-1;
+  const at=currentWxData?.time?.indexOf(planner.date+'T'+planner.clock.slice(0,2)+':00')??-1;
   const complete=at>=0&&['temperature_2m','relative_humidity_2m','dew_point_2m','precipitation_probability','wind_speed_10m','wind_direction_10m','cloud_cover_low','cloud_cover_mid','cloud_cover_high'].every(k=>Number.isFinite(currentWxData[k]?.[at]));
   rd('wxDetailBox').hidden=!complete;
   rd('remoteProbeValue').textContent='—';
@@ -3411,8 +2845,8 @@ function renderHourlyWeather() {
     return;
   }
 
-  const dateStr = document.getElementById("datePicker").value;
-  const mins = parseInt(document.getElementById("minuteSlider").value, 10);
+  const dateStr = planner.date;
+  const mins = planner.minutes;
   const hh = String(Math.floor(mins / 60)).padStart(2, "0");
   const mm = String(mins % 60).padStart(2, "0");
   const utcDate = new Date(Date.parse(`${dateStr}T${hh}:${mm}:00+08:00`));
@@ -3434,7 +2868,7 @@ function renderHourlyWeather() {
 
   const spread = Math.max(0, temp - dew);
   const lclAbove = Math.round(spread * 125);
-  const cloudBaseMsl = currentElev === null ? null : Math.round(currentElev + lclAbove);
+  const cloudBaseMsl = planner.spot.elev === null ? null : Math.round(planner.spot.elev + lclAbove);
   const cloudBaseEl = document.getElementById("cloudBaseEstText");
   cloudBaseEl.textContent = cloudBaseMsl === null ? `離地約 ${lclAbove}m（海拔未取得）` : lclAbove <= 150 ? `約 ${cloudBaseMsl}m (⚠️恐在霧中)` : `約 ${cloudBaseMsl}m (+${lclAbove}m)`;
   cloudBaseEl.style.color = lclAbove <= 150 ? "#fb923c" : "#34d399";
@@ -3450,10 +2884,10 @@ function renderHourlyWeather() {
     }
   }
 
-  const sun = getSunPosition(currentLat, currentLon, utcDate);
-  const moon = getMoonPosition(currentLat, currentLon, utcDate);
-  const gc = getGalacticCenterPosition(currentLat, currentLon, utcDate);
-  const evalObj = computePhotographyScore(currentWxData, dateStr, hh, currentElev, remLow, sun.alt, moon.illum, moon.alt, gc.alt);
+  const sun = getSunPosition(planner.spot.lat, planner.spot.lon, utcDate);
+  const moon = getMoonPosition(planner.spot.lat, planner.spot.lon, utcDate);
+  const gc = getGalacticCenterPosition(planner.spot.lat, planner.spot.lon, utcDate);
+  const evalObj = computePhotographyScore(currentWxData, dateStr, hh, planner.spot.elev, remLow, sun.alt, moon.illum, moon.alt, gc.alt);
 
   if (ringEl) {
     ringEl.style.setProperty("--score", Number.isFinite(evalObj.score) ? evalObj.score : 0);
@@ -3468,7 +2902,7 @@ function renderHourlyWeather() {
 
   if (Number.isFinite(evalObj.score) && evalObj.score < 45 && spotRadarScores.length > 0) {
     const altSpot = [...spotRadarScores]
-      .filter(s => s.dataValid && Number.isFinite(s.score) && s.score >= 65 && Math.abs(s.lat - currentLat) > 0.005)
+      .filter(s => s.dataValid && Number.isFinite(s.score) && s.score >= 65 && Math.abs(s.lat - planner.spot.lat) > 0.005)
       .sort((a, b) => b.score - a.score)[0];
     if (altSpot) {
       const sName = altSpot.name.replace(/^\[.*?\]\s*/, "");
@@ -3544,7 +2978,7 @@ async function computeTerrainHorizon(lat, lon, observerElev, azDeg) {
     }
   }
 
-  if (lat !== currentLat || lon !== currentLon || observerElev !== currentElev) return;
+  if (lat !== planner.spot.lat || lon !== planner.spot.lon || observerElev !== planner.spot.elev) return;
   const R_EFF_M = 6371000.0 * (4.0 / 3.0);
   const profilePoints = [{ distKm: 0, elev: observerElev, angleDeg: -90 }];
   let maxAngleDeg = -90.0, maxRidgePoint = null;
@@ -3626,11 +3060,11 @@ async function updateDirectionalDemAnalytics(lat, lon, elev, utcDate, dateStr, c
     return;
   }
   const [sunNowHorizon, gcHorizon, riseHorizon, setHorizon] = profiles;
-  const minsNow = parseInt(document.getElementById("minuteSlider")?.value || "0", 10);
+  const minsNow = planner.minutes;
   const hhNow = String(Math.floor(minsNow / 60)).padStart(2, "0");
   const mmNow = String(minsNow % 60).padStart(2, "0");
   const selectedMsNow = Date.parse(`${dateStr}T${hhNow}:${mmNow}:00+08:00`);
-  if (lat !== currentLat || lon !== currentLon || dateStr !== document.getElementById("datePicker")?.value || selectedMsNow !== utcDate.getTime()) return;
+  if (lat !== planner.spot.lat || lon !== planner.spot.lon || dateStr !== planner.date || selectedMsNow !== utcDate.getTime()) return;
   if (!sunNowHorizon || !gcHorizon || !riseHorizon || !setHorizon) {
     document.getElementById("effectiveSunText").textContent = "DEM 方向資料暫不可用";
     document.getElementById("clearanceDeltaText").textContent = "太陽／銀心方向地形資料不完整，未以相機朝向代替。";
@@ -3652,12 +3086,12 @@ async function updateDirectionalDemAnalytics(lat, lon, elev, utcDate, dateStr, c
 
 function renderDemAnalytics() {
   if (!currentDemProfile) return;
-  const dateStr = document.getElementById("datePicker").value;
-  const mins = parseInt(document.getElementById("minuteSlider").value, 10);
+  const dateStr = planner.date;
+  const mins = planner.minutes;
   const utcDate = new Date(Date.parse(`${dateStr}T${String(Math.floor(mins / 60)).padStart(2, "0")}:${String(mins % 60).padStart(2, "0")}:00+08:00`));
 
-  const sun = getSunPosition(currentLat, currentLon, utcDate);
-  const gc = getGalacticCenterPosition(currentLat, currentLon, utcDate);
+  const sun = getSunPosition(planner.spot.lat, planner.spot.lon, utcDate);
+  const gc = getGalacticCenterPosition(planner.spot.lat, planner.spot.lon, utcDate);
   const ridgeAngle = currentDemProfile.maxAngleDeg;
   const ridgePt = currentDemProfile.ridgePoint;
 
@@ -3666,7 +3100,7 @@ function renderDemAnalytics() {
   document.getElementById("effectiveSunText").textContent = "計算日出／日落方位地形…";
   document.getElementById("clearanceDeltaText").textContent = "正在依太陽與銀心各自方位計算地形遮蔽…";
   document.getElementById("heroRidgeClear").textContent = "計算中…";
-  updateDirectionalDemAnalytics(currentLat, currentLon, currentElev, utcDate, dateStr, sun, gc);
+  updateDirectionalDemAnalytics(planner.spot.lat, planner.spot.lon, planner.spot.elev, utcDate, dateStr, sun, gc);
 
   const svg = document.getElementById("demProfileSvg");
   const pts = currentDemProfile.points;
@@ -3767,7 +3201,7 @@ function switchBaseMap(key) {
 }
 
 function initLeafletMap() {
-  map = L.map("mapContainer", { zoomControl: true, attributionControl: false }).setView([currentLat, currentLon], 11);
+  map = L.map("mapContainer", { zoomControl: true, attributionControl: false }).setView([planner.spot.lat, planner.spot.lon], 11);
 
   let savedBase = "nlsc";
   try {
@@ -3796,7 +3230,7 @@ function initLeafletMap() {
     if (visualMode === "map") updateAll(true);
   });
 
-  observerMarker = L.circleMarker([currentLat, currentLon], {
+  observerMarker = L.circleMarker([planner.spot.lat, planner.spot.lon], {
     radius: 8, color: "#ffffff", weight: 2.5, fillColor: "#ef4444", fillOpacity: 1
   }).addTo(map);
 
@@ -3973,7 +3407,7 @@ function viewAim(){
  if(!map||!hasTargetBearing()||document.body.dataset.view!=='map')return;
  map.invalidateSize({pan:false});
  const y=Math.min(90,Math.floor(map.getSize().y*.22));
- map.fitBounds([[currentLat,currentLon],[targetLat,targetLon]],{paddingTopLeft:[48,y],paddingBottomRight:[72,y],maxZoom:18,animate:false});
+ map.fitBounds([[planner.spot.lat,planner.spot.lon],[targetLat,targetLon]],{paddingTopLeft:[48,y],paddingBottomRight:[72,y],maxZoom:18,animate:false});
  updateAll(true)
  })
 }
@@ -3990,7 +3424,7 @@ function reportAim(sun,alt){
  const ok=hasTargetBearing();rd('aimLock').disabled=rd('aimView').disabled=!ok;
  if(!ok){rd('aimReport').textContent='機位與目標重合，請換一個位置。';return}
  const {az,distKm}=targetGeoMetrics;
- const moon=getMoonPosition(currentLat,currentLon,new Date(rd('datePicker').value+'T'+rd('timeDisplay').textContent.slice(0,5)+':00+08:00'));
+ const moon=getMoonPosition(planner.spot.lat,planner.spot.lon,new Date(planner.date+'T'+planner.clock+':00+08:00'));
  const deg=n=>(n>0?'+':'')+n.toFixed(1)+'°';
  const offset=b=>'方位 '+deg((b.az-az+540)%360-180)+(Number.isFinite(alt)?'　仰角 '+deg(b.alt-alt):'');
  rd('aimReport').textContent=[(distKm<1?Math.round(distKm*1000)+' m':distKm.toFixed(2)+' km')+'　方位 '+az.toFixed(1)+'°','地面仰角 '+(Number.isFinite(alt)?deg(alt):'待確認'),'太陽差　'+offset(sun),'月亮差　'+offset(moon)].join('\n')
@@ -4013,7 +3447,7 @@ function updateMapOverlays(sun, moon, gc, sunRS) {
   overlayGroup.clearLayers();
   spotsHeatGroup.clearLayers();
 
-  observerMarker.setLatLng([currentLat, currentLon]);
+  observerMarker.setLatLng([planner.spot.lat, planner.spot.lon]);
   if (hasTarget) {
     if (!targetMarker) {
       targetMarker = L.circleMarker([targetLat, targetLon], {
@@ -4033,19 +3467,19 @@ function updateMapOverlays(sun, moon, gc, sunRS) {
   const showSpotLines = mapContentMode === "spot";
 
   if (showSpotLines && layerPrefs.fov) {
-    const fovPts = [[currentLat, currentLon]];
+    const fovPts = [[planner.spot.lat, planner.spot.lon]];
     for (let a = camAz - hfovDeg / 2; a <= camAz + hfovDeg / 2; a += Math.max(1, hfovDeg / 16)) {
-      fovPts.push(projectDestination(currentLat, currentLon, a, baseRayKm));
+      fovPts.push(projectDestination(planner.spot.lat, planner.spot.lon, a, baseRayKm));
     }
-    fovPts.push([currentLat, currentLon]);
+    fovPts.push([planner.spot.lat, planner.spot.lon]);
     L.polygon(fovPts, { color: "#06b6d4", weight: 1.5, fillColor: "#06b6d4", fillOpacity: 0.16, interactive: false }).addTo(overlayGroup);
   }
 
   if (showSpotLines && hasTarget && layerPrefs.target) {
-    L.polyline([[currentLat, currentLon], [targetLat, targetLon]], {
+    L.polyline([[planner.spot.lat, planner.spot.lon], [targetLat, targetLon]], {
       color: "#090d16", weight: 7, opacity: 0.85, interactive: false
     }).addTo(overlayGroup);
-    L.polyline([[currentLat, currentLon], [targetLat, targetLon]], {
+    L.polyline([[planner.spot.lat, planner.spot.lon], [targetLat, targetLon]], {
       color: "#34f5ac", weight: 4, dashArray: "10,5", interactive: false
     }).addTo(overlayGroup);
   }
@@ -4065,10 +3499,10 @@ function updateMapOverlays(sun, moon, gc, sunRS) {
       if (diff < 13) crowdedTier++;
     }
     const distKm = mapGuideDistance(ray.az, Math.min(0.94, rayFraction + crowdedTier * 0.04));
-    const endPt = projectDestination(currentLat, currentLon, ray.az, distKm);
+    const endPt = projectDestination(planner.spot.lat, planner.spot.lon, ray.az, distKm);
 
-    L.polyline([[currentLat, currentLon], endPt], { color: "#090d16", weight: 5, opacity: 0.9, interactive: false }).addTo(overlayGroup);
-    L.polyline([[currentLat, currentLon], endPt], { color: ray.color, weight: 2.5, opacity: 1, dashArray: ray.dash, interactive: false }).addTo(overlayGroup);
+    L.polyline([[planner.spot.lat, planner.spot.lon], endPt], { color: "#090d16", weight: 5, opacity: 0.9, interactive: false }).addTo(overlayGroup);
+    L.polyline([[planner.spot.lat, planner.spot.lon], endPt], { color: ray.color, weight: 2.5, opacity: 1, dashArray: ray.dash, interactive: false }).addTo(overlayGroup);
 
     const svgHtml = getProAstroSvg(ray.type, moon.illum, moon.isWaxing);
     L.marker(endPt, {
@@ -4083,7 +3517,7 @@ function updateMapOverlays(sun, moon, gc, sunRS) {
 
   if (layerPrefs.spots && spotRadarScores.length > 0) {
     spotRadarScores.forEach(s => {
-      if (Math.abs(s.lat - currentLat) < 0.002 && Math.abs(s.lon - currentLon) < 0.002) return;
+      if (Math.abs(s.lat - planner.spot.lat) < 0.002 && Math.abs(s.lon - planner.spot.lon) < 0.002) return;
       const sc = radarFilterMode === "fire" ? s.fireScore : radarFilterMode === "sea" ? s.seaScore : radarFilterMode === "astro" ? s.astroScore : s.score;
       const ringColor = sc >= 75 ? "#34d399" : (sc >= 45 ? "#fbbf24" : "#64748b");
       const m = L.circleMarker([s.lat, s.lon], {
@@ -4354,7 +3788,7 @@ function renderSmokeForecast(hour) {
   const downwind = (from + 180) % 360;
   const lengthKm = Math.min(6, 1 + speed * 0.6);
   const angle = 24;
-  const camera = computeGeodesicMetrics(targetLat, targetLon, targetElev, currentLat, currentLon, currentElev);
+  const camera = computeGeodesicMetrics(targetLat, targetLon, targetElev, planner.spot.lat, planner.spot.lon, planner.spot.elev);
   const offset = Math.abs(((camera.az - downwind + 540) % 360) - 180);
   const inSector = camera.distKm <= lengthKm && (camera.distKm < 0.001 || offset <= angle);
   const verdict = inSector ? "機位落在估計飄煙區" : "機位位於估計飄煙區外";
@@ -4497,7 +3931,7 @@ const TDX_CITIES = [
 ];
 
 function getNearbyTdxCities() {
-  const center = map?.getCenter?.() || { lat: currentLat, lng: currentLon };
+  const center = map?.getCenter?.() || { lat: planner.spot.lat, lng: planner.spot.lon };
   return TDX_CITIES.map(([code, name, lat, lon]) => ({ code, name,
     km: computeGeodesicMetrics(lat, lon, 0, center.lat, center.lng, 0).distKm
   })).sort((a, b) => a.km - b.km).slice(0, 4);
@@ -4505,7 +3939,7 @@ function getNearbyTdxCities() {
 
 function getNearbyTdxCameras() {
   return tdxCameras.map(cam => ({
-    ...cam, distKm: computeGeodesicMetrics(currentLat, currentLon, 0, cam.lat, cam.lon, 0).distKm
+    ...cam, distKm: computeGeodesicMetrics(planner.spot.lat, planner.spot.lon, 0, cam.lat, cam.lon, 0).distKm
   })).filter(cam => cam.distKm <= 15)
     .sort((a, b) => a.distKm - b.distKm).slice(0, 30);
 }
@@ -4612,9 +4046,9 @@ function renderColorTimelineBar(dateStr) {
   const baseMs = Date.parse(`${dateStr}T00:00:00+08:00`);
   for (let m = 0; m < 1440; m += 6) {
     const dt = new Date(baseMs + m * 60000);
-    const sun = getSunPosition(currentLat, currentLon, dt);
-    const moon = getMoonPosition(currentLat, currentLon, dt);
-    const gc = getGalacticCenterPosition(currentLat, currentLon, dt);
+    const sun = getSunPosition(planner.spot.lat, planner.spot.lon, dt);
+    const moon = getMoonPosition(planner.spot.lat, planner.spot.lon, dt);
+    const gc = getGalacticCenterPosition(planner.spot.lat, planner.spot.lon, dt);
     let color = "#0f172a";
     if (sun.alt >= 6) color = "#1e293b";
     else if (sun.alt >= -4 && sun.alt < 6) color = "#f59e0b";
@@ -4735,13 +4169,13 @@ function onAzimuthInput() {
   scheduleRender();
   clearTimeout(demDebounceTimer);
   demDebounceTimer = setTimeout(() => {
-    computeTerrainHorizon(currentLat, currentLon, currentElev, parseInt(document.getElementById("camAzSlider").value, 10));
+    computeTerrainHorizon(planner.spot.lat, planner.spot.lon, planner.spot.elev, parseInt(document.getElementById("camAzSlider").value, 10));
   }, 450);
 }
 
 function onAzimuthCommit() {
   clearTimeout(demDebounceTimer);
-  computeTerrainHorizon(currentLat, currentLon, currentElev, parseInt(document.getElementById("camAzSlider").value, 10));
+  computeTerrainHorizon(planner.spot.lat, planner.spot.lon, planner.spot.elev, parseInt(document.getElementById("camAzSlider").value, 10));
 }
 
 function onFocalOrTargetChanged() {
@@ -4756,94 +4190,29 @@ function snapAzimuthTo(target) {
   else if (target === "gc") az = Math.round(lastGcPos.az);
   document.getElementById("camAzSlider").value = (az + 360) % 360;
   updateAll(true);
-  computeTerrainHorizon(currentLat, currentLon, currentElev, (az + 360) % 360);
-}
-
-function nudgeMinutes(delta) {
-  const slider = document.getElementById("minuteSlider");
-  slider.value = Math.max(0, Math.min(1439, parseInt(slider.value, 10) + delta));
-  scheduleRender();
+  computeTerrainHorizon(planner.spot.lat, planner.spot.lon, planner.spot.elev, (az + 360) % 360);
 }
 
 function formatSpotElevation(elev) {
   return Number.isFinite(elev) ? `海拔 ${elev}m` : "海拔未取得";
 }
 
-function setLocation(lat, lon, elev, az, labelName, panMap, skipForecast = false) {
-  if(!skipForecast&&compareTask){
-    compareTask.controller.abort();spotCompareMessages.delete(compareTask.ref);
-    compareTask=null;++spotCompareRequestSerial;
-  }
-  if (lat !== currentLat || lon !== currentLon) {
-    currentWxData = null;
-    remoteWxData = null;
-    ++weatherRevision;
-  }
-  currentLat = lat;
-  currentLon = lon;
-  ++mapPickRevision;
-  currentElev = Number.isFinite(elev) ? elev : null;
-  if (az !== null && az !== undefined) document.getElementById("camAzSlider").value = Math.round(az);
-  if (labelName) currentLabel = labelName;
-
-  document.getElementById("spotTitleLabel").textContent = `📍 ${currentLabel}`;
-  document.getElementById("coordDisplay").textContent = `${currentLat.toFixed(4)}°N, ${currentLon.toFixed(4)}°E ｜ ${formatSpotElevation(currentElev)}`;
-
-  if (map && panMap) map.setView([currentLat, currentLon], Math.max(map.getZoom(), 12));
-
-  dailyAstroCache.key = "";
-  cachedTimelineDate = "";
-  cachedTrackKey = "";
-  updateDataModeBanner();
-  updateAll(true);
-  computeTerrainHorizon(currentLat, currentLon, currentElev, parseInt(document.getElementById("camAzSlider").value, 10));
-  if (!skipForecast) {
-    fetchWeatherForecast(currentLat, currentLon, true);
-    refreshCwaObservations(false);
-  } else {
-    refreshCwaObservations(false);
-    currentWxData = null;
-    remoteWxData = null;
-    renderCwaNearestStations();
-  }
-}
-
-function setNowTime() {
-  const now = new Date();
-  const twDate = new Date(now.getTime() + now.getTimezoneOffset() * 60000 + 8 * 3600000);
-  document.getElementById("datePicker").value = `${twDate.getFullYear()}-${String(twDate.getMonth() + 1).padStart(2, "0")}-${String(twDate.getDate()).padStart(2, "0")}`;
-  document.getElementById("minuteSlider").value = twDate.getHours() * 60 + twDate.getMinutes();
-  dailyAstroCache.key = "";
-  cachedTimelineDate = "";
-  updateAll(true);
-}
-
-function onDateChanged() {
-  if (forecastCloudOverlayActive) map?.closePopup();
-  dailyAstroCache.key = "";
-  cachedTimelineDate = "";
-  cachedTrackKey = "";
-  updateAll(true);
-  fetchWeatherForecast(currentLat, currentLon, true);
-  runSpotFinderRadar(false);
-}
-
 function ensureDailyAstroCache(dateStr) {
   const useRefraction = document.getElementById("chkRefraction")?.checked ?? true;
   targetGeoMetrics = hasTarget
-    ? computeGeodesicMetrics(currentLat, currentLon, currentElev, targetLat, targetLon, targetElev)
+    ? computeGeodesicMetrics(planner.spot.lat, planner.spot.lon, planner.spot.elev, targetLat, targetLon, targetElev)
     : null;
   const effectiveTargetAlt = !hasTargetBearing() ? null
     : useRefraction ? targetGeoMetrics.refractedDeg : targetGeoMetrics.angleDeg;
-  const key = `${currentLat}_${currentLon}_${currentElev}_${targetLat}_${targetLon}_${targetElev}_${dateStr}_${useRefraction}`;
+  const key = `${planner.spot.lat}_${planner.spot.lon}_${planner.spot.elev}_${targetLat}_${targetLon}_${targetElev}_${dateStr}_${useRefraction}`;
   if (dailyAstroCache.key === key) return { ...dailyAstroCache, effectiveTargetAlt };
 
   dailyAstroCache = {
     key,
-    sunRS: findDailyCrossing(currentLat, currentLon, dateStr, getSunPosition, -0.833),
-    moonRS: findDailyCrossing(currentLat, currentLon, dateStr, getMoonPosition, 0.125),
-    sunCross: Number.isFinite(effectiveTargetAlt) ? findDailyCrossing(currentLat, currentLon, dateStr, getSunPosition, effectiveTargetAlt) : null,
-    moonCross: Number.isFinite(effectiveTargetAlt) ? findDailyCrossing(currentLat, currentLon, dateStr, getMoonPosition, effectiveTargetAlt) : null,
+    sunRS: findDailyCrossing(planner.spot.lat, planner.spot.lon, dateStr, getSunPosition, -0.833),
+    moonRS: findDailyCrossing(planner.spot.lat, planner.spot.lon, dateStr, getMoonPosition, 0.125),
+    sunCross: Number.isFinite(effectiveTargetAlt) ? findDailyCrossing(planner.spot.lat, planner.spot.lon, dateStr, getSunPosition, effectiveTargetAlt) : null,
+    moonCross: Number.isFinite(effectiveTargetAlt) ? findDailyCrossing(planner.spot.lat, planner.spot.lon, dateStr, getMoonPosition, effectiveTargetAlt) : null,
     effSunMap: new Map()
   };
   return { ...dailyAstroCache, effectiveTargetAlt };
@@ -4890,14 +4259,14 @@ function updateTargetMetrics(sun, astroData) {
 }
 
 function getDailyTracksCached(dateStr) {
-  const key = `${currentLat.toFixed(3)}_${currentLon.toFixed(3)}_${dateStr}`;
+  const key = `${planner.spot.lat.toFixed(3)}_${planner.spot.lon.toFixed(3)}_${dateStr}`;
   if (key === cachedTrackKey && cachedSunTrack.length > 0) return { sunTrack: cachedSunTrack, gcTrack: cachedGcTrack };
   const sunTrack = [], gcTrack = [];
   const baseMs = Date.parse(`${dateStr}T00:00:00+08:00`);
   for (let m = 0; m <= 1440; m += 20) {
     const dt = new Date(baseMs + m * 60000);
-    sunTrack.push(getSunPosition(currentLat, currentLon, dt));
-    gcTrack.push(getGalacticCenterPosition(currentLat, currentLon, dt));
+    sunTrack.push(getSunPosition(planner.spot.lat, planner.spot.lon, dt));
+    gcTrack.push(getGalacticCenterPosition(planner.spot.lat, planner.spot.lon, dt));
   }
   cachedTrackKey = key;
   cachedSunTrack = sunTrack;
@@ -4920,13 +4289,13 @@ function mapGuideFraction() {
 function mapGuideDistance(azimuth = 90, visibleFraction = mapGuideFraction()) {
   if (!map) return 28;
   const size = map.getSize();
-  const origin = map.latLngToContainerPoint([currentLat, currentLon]);
+  const origin = map.latLngToContainerPoint([planner.spot.lat, planner.spot.lon]);
   if (size.x <= 0 || size.y <= 0) return 28;
   const originInside = origin.x >= 0 && origin.x <= size.x && origin.y >= 0 && origin.y <= size.y;
 
   // Use the map projection itself to measure the bearing, then solve for a
   // geographic distance that ends at the desired fraction of the visible map.
-  const probe = map.latLngToContainerPoint(projectDestination(currentLat, currentLon, azimuth, 1));
+  const probe = map.latLngToContainerPoint(projectDestination(planner.spot.lat, planner.spot.lon, azimuth, 1));
   const dx = probe.x - origin.x, dy = probe.y - origin.y;
   const pixelsPerKm = Math.hypot(dx, dy);
   if (!Number.isFinite(pixelsPerKm) || pixelsPerKm < 0.0001) return 28;
@@ -4945,7 +4314,7 @@ function mapGuideDistance(azimuth = 90, visibleFraction = mapGuideFraction()) {
   }
   const wantedPixels = edgePixels * Math.max(0.1, Math.min(0.94, visibleFraction));
   const screenDistance = km => {
-    const point = map.latLngToContainerPoint(projectDestination(currentLat, currentLon, azimuth, km));
+    const point = map.latLngToContainerPoint(projectDestination(planner.spot.lat, planner.spot.lon, azimuth, km));
     return Math.hypot(point.x - origin.x, point.y - origin.y);
   };
   let low = 0, high = 1;
@@ -4968,8 +4337,8 @@ function clearMapWind() {
 function renderMapWind() {
   if (!mapWindLayer) return;
   const summary = document.getElementById("mapWindStatus");
-  const hour = fmtMinToHHMM(Math.floor(Number(document.getElementById("minuteSlider").value) / 60) * 60);
-  const date = document.getElementById("datePicker").value;
+  const hour = fmtMinToHHMM(Math.floor(planner.minutes / 60) * 60);
+  const date = planner.date;
   const index = currentWxData?.time?.indexOf(`${date}T${hour}`) ?? -1;
   const speed = currentWxData?.wind_speed_10m?.[index];
   const from = currentWxData?.wind_direction_10m?.[index];
@@ -4987,14 +4356,14 @@ function renderMapWind() {
     return;
   }
   const length = mapGuideDistance(to, mapGuideFraction() * 0.65);
-  const key = [currentLat, currentLon, to, speed, length].join(":");
+  const key = [planner.spot.lat, planner.spot.lon, to, speed, length].join(":");
   if (key === mapWindRenderKey) return;
   clearMapWind();
   mapWindRenderKey = key;
 
-  const tip = projectDestination(currentLat, currentLon, to, length);
+  const tip = projectDestination(planner.spot.lat, planner.spot.lon, to, length);
   const tails = [to + 150, to - 150].map(angle => projectDestination(...tip, angle, length * 0.18));
-  const shaft = [[currentLat, currentLon], tip];
+  const shaft = [[planner.spot.lat, planner.spot.lon], tip];
   const arrowhead = [tails[0], tip, tails[1]];
   L.polyline([shaft, arrowhead], { color: "#052e24", weight: 7, interactive: false }).addTo(mapWindLayer);
   L.polyline(shaft, { color: "#34d3b5", weight: 2.5, opacity: 0.75, interactive: false }).addTo(mapWindLayer);
@@ -5216,8 +4585,8 @@ function padWindRegion(region) {
 }
 
 function windFieldHour() {
-  const date = document.getElementById("datePicker").value;
-  const minutes = Number(document.getElementById("minuteSlider").value);
+  const date = planner.date;
+  const minutes = planner.minutes;
   return `${date}T${fmtMinToHHMM(Math.floor(minutes / 60) * 60)}`;
 }
 
@@ -5510,7 +4879,7 @@ function renderFireCloudPanel() {
   const status = document.getElementById("mapFireStatus");
   const table = document.getElementById("mapFireRows");
   const phase = document.getElementById("mapFirePhase").value;
-  const date = document.getElementById("datePicker").value;
+  const date = planner.date;
   const event = lastSunRS[phase];
   if (!event) {
     heading.textContent = "此日無所選日出／日落時段";
@@ -5525,7 +4894,7 @@ function renderFireCloudPanel() {
   const eventName = phase === "rise" ? "日出" : "日落";
   const window = phase === "rise" ? [event.min - 18, event.min - 5] : [event.min + 3, event.min + 20];
   heading.textContent = `${date} ${eventName} ${event.time}｜霞光參考 ${window.map(fmtMinToHHMM).join("–")}｜方位 ${event.az.toFixed(0)}°`;
-  const points = FIRE_DISTANCES.map(distance => projectDestination(currentLat, currentLon, event.az, distance));
+  const points = FIRE_DISTANCES.map(distance => projectDestination(planner.spot.lat, planner.spot.lon, event.az, distance));
   const key = points.map(point => point.map(value => value.toFixed(3)).join(",")).join(";");
   if (fireRoute?.key !== key || (fireRoute.received && Date.now() - fireRoute.received >= 30 * 60000)) {
     const route = { key, samples: null, failed: false, received: 0 };
@@ -5577,7 +4946,7 @@ function onFirePanelToggle() {
   if (panel.open) {
     document.getElementById("mapAstroLegend").open = false;
     const phase = document.getElementById("mapFirePhase");
-    if (!phase.dataset.selected) phase.value = Number(document.getElementById("minuteSlider").value) < 720 ? "rise" : "set";
+    if (!phase.dataset.selected) phase.value = planner.minutes < 720 ? "rise" : "set";
   }
   renderFireCloudPanel();
 }
@@ -5602,8 +4971,8 @@ function updateAstroLegend(sun, moon, gc) {
 }
 
 function updateAll(forceAllPanels = false) {
-  const dateStr = document.getElementById("datePicker").value;
-  const mins = parseInt(document.getElementById("minuteSlider").value, 10);
+  const dateStr = planner.date;
+  const mins = planner.minutes;
   const hh = String(Math.floor(mins / 60)).padStart(2, "0");
   const mm = String(mins % 60).padStart(2, "0");
   document.getElementById("timeDisplay").textContent = `${hh}:${mm} (CST)`;
@@ -5613,9 +4982,9 @@ function updateAll(forceAllPanels = false) {
   document.getElementById("hudAzVal").textContent = `${camAz}° (${getCompassDirName(camAz)})`;
 
   const utcDate = new Date(Date.parse(`${dateStr}T${hh}:${mm}:00+08:00`));
-  const sun = getSunPosition(currentLat, currentLon, utcDate);
-  const moon = getMoonPosition(currentLat, currentLon, utcDate);
-  const gc = getGalacticCenterPosition(currentLat, currentLon, utcDate);
+  const sun = getSunPosition(planner.spot.lat, planner.spot.lon, utcDate);
+  const moon = getMoonPosition(planner.spot.lat, planner.spot.lon, utcDate);
+  const gc = getGalacticCenterPosition(planner.spot.lat, planner.spot.lon, utcDate);
   lastGcPos = gc;
   updateAstroLegend(sun, moon, gc);
 
@@ -5655,7 +5024,7 @@ function updateAll(forceAllPanels = false) {
       if (Math.abs((curDateObj - peak) / 86400000) <= 6) { activeShower = sh; break; }
     }
     if (activeShower) {
-      const radPos = raDecToAltAz(activeShower.ra, activeShower.dec, currentLat, currentLon, toJulianDate(utcDate));
+      const radPos = raDecToAltAz(activeShower.ra, activeShower.dec, planner.spot.lat, planner.spot.lon, toJulianDate(utcDate));
       document.getElementById("meteorNameText").textContent = `${activeShower.name} (ZHR ${activeShower.zhr})`;
       document.getElementById("meteorPosText").textContent = `方位 ${radPos.az.toFixed(1)}° / 仰角 ${radPos.alt.toFixed(1)}°`;
     } else {
@@ -5794,7 +5163,7 @@ function lockCameraToTarget() {
   const az = Math.round(targetGeoMetrics.az) % 360;
   document.getElementById("camAzSlider").value = az;
   updateAll(true);
-  computeTerrainHorizon(currentLat, currentLon, currentElev, az);
+  computeTerrainHorizon(planner.spot.lat, planner.spot.lon, planner.spot.elev, az);
   showToast(`鏡頭已對準目標 (${az}°)`);
 }
 
@@ -6020,7 +5389,7 @@ async function selectSaveModalCandidate(idx) {
   if (!item) return;
   closeSaveModalSearchDropdown();
   const elev = item.elev ?? await fetchPointElevation(item.lat, item.lon, null);
-  currentLat = item.lat; currentLon = item.lon; currentElev = elev;
+  saveDraft = {lat:item.lat, lon:item.lon, elev};
   document.getElementById("saveSpotNameInput").value = item.title;
   document.getElementById("saveSpotCoordPreview").textContent = `座標：${item.lat.toFixed(4)}°N, ${item.lon.toFixed(4)}°E ｜ 海拔 ${elev}m`;
 }
@@ -6060,19 +5429,21 @@ async function selectSpotFromDropdown() {
   if (Number.isFinite(spot.elev)) return;
   const elevation = await fetchPointElevation(spot.lat, spot.lon, null);
   if (revision+1 !== mapPickRevision || select.value !== value || !Number.isFinite(elevation)) return;
-  if (currentLat !== spot.lat || currentLon !== spot.lon) return;
+  if (planner.spot.lat !== spot.lat || planner.spot.lon !== spot.lon) return;
   setLocation(spot.lat, spot.lon, elevation, null, spot.name, false);
 }
 
+let saveDraft;
 function openSaveSpotModal() {
-  document.getElementById("saveSpotNameInput").value = currentLabel.replace(/^📍\s*/, "");
-  document.getElementById("saveSpotCoordPreview").textContent = `座標：${currentLat.toFixed(4)}°N, ${currentLon.toFixed(4)}°E ｜ ${formatSpotElevation(currentElev)}`;
+  saveDraft=planner.spot;
+  document.getElementById("saveSpotNameInput").value = planner.spot.label.replace(/^📍\s*/, "");
+  document.getElementById("saveSpotCoordPreview").textContent = `座標：${planner.spot.lat.toFixed(4)}°N, ${planner.spot.lon.toFixed(4)}°E ｜ ${formatSpotElevation(planner.spot.elev)}`;
   openModal("saveModal");
 }
 
 function confirmSaveCustomSpot() {
   const name = document.getElementById("saveSpotNameInput").value.trim() || `自訂機位 ${customSpots.length + 1}`;
-  customSpots.unshift({ name, lat: currentLat, lon: currentLon, elev: currentElev, az: parseInt(document.getElementById("camAzSlider").value, 10), focal: document.getElementById("focalSelect").value });
+  customSpots.unshift({ name, lat: saveDraft.lat, lon: saveDraft.lon, elev: saveDraft.elev, az: parseInt(document.getElementById("camAzSlider").value, 10), focal: document.getElementById("focalSelect").value });
   persistCustomSpots();
   rebuildSpotSelect("custom:0");
   selectSpotFromDropdown();
@@ -6085,7 +5456,7 @@ function updateSelectedCustomSpot() {
   if (!val.startsWith("custom:")) return;
   const idx = parseInt(val.split(":")[1], 10);
   if (!customSpots[idx]) return;
-  Object.assign(customSpots[idx], { lat: currentLat, lon: currentLon, elev: currentElev, az: parseInt(document.getElementById("camAzSlider").value, 10), focal: document.getElementById("focalSelect").value });
+  Object.assign(customSpots[idx], { lat: planner.spot.lat, lon: planner.spot.lon, elev: planner.spot.elev, az: parseInt(document.getElementById("camAzSlider").value, 10), focal: document.getElementById("focalSelect").value });
   persistCustomSpots();
   rebuildSpotSelect(val);
   showToast("💾 已更新目前收藏機位參數");
@@ -6322,8 +5693,8 @@ function switchCamOverlay(mode) {
   document.querySelectorAll("#camModal .cam-modal-toolbar button").forEach((btn,i)=>{if(i<2)btn.setAttribute("aria-pressed",String(i===Number(windy)))});
   if (mode === "clouds") {
     ++satLoadToken; cwaSatStop(); imgWrap.style.display = "none"; iframe.style.display = "block";
-    if (extLink) extLink.href = `https://www.windy.com/-Clouds-clouds?clouds,${currentLat.toFixed(3)},${currentLon.toFixed(3)},9`;
-    iframe.src = `https://embed.windy.com/embed.html?type=map&location=coordinates&metricRain=mm&metricTemp=%C2%B0C&metricWind=km%2Fh&zoom=9&overlay=clouds&product=ecmwf&level=surface&lat=${currentLat.toFixed(3)}&lon=${currentLon.toFixed(3)}`;
+    if (extLink) extLink.href = `https://www.windy.com/-Clouds-clouds?clouds,${planner.spot.lat.toFixed(3)},${planner.spot.lon.toFixed(3)},9`;
+    iframe.src = `https://embed.windy.com/embed.html?type=map&location=coordinates&metricRain=mm&metricTemp=%C2%B0C&metricWind=km%2Fh&zoom=9&overlay=clouds&product=ecmwf&level=surface&lat=${planner.spot.lat.toFixed(3)}&lon=${planner.spot.lon.toFixed(3)}`;
   } else {
     iframe.style.display = "none"; iframe.src = "about:blank"; imgWrap.style.display = "flex";
     if (extLink) extLink.href = "https://www.cwa.gov.tw/V8/C/W/OBS_Sat.html";
@@ -6356,15 +5727,7 @@ function readTab(v){
  switchMobileTab(v==='map'?'map':'data');
  if(v==='map')requestAnimationFrame(()=>{if(map)map.invalidateSize()});
 }
-function chooseDay(s){
- if(!s)return;
- rd('datePicker').value=s;onDateChanged();
- document.querySelector('.control-panel').scrollTop=0
-}
-function chooseHour(v){
- if(!v)return;
- let [h,m]=v.split(':').map(Number);rd('minuteSlider').value=h*60+m;updateAll(true)
-}
+
 let oldReadKey='',oldReadData,radarStamp='',radarTimer,radarSerial=0;
 function skyLabel(c,dark=false){
  if(!Number.isFinite(c))return '—';
@@ -6399,14 +5762,14 @@ function lightBrief(w,date,rs){
  return '<div class="readCard"><b>晨昏拍攝時段推估</b>'+light.map(x=>'<div class="readPair">'+x.desc+'</div>').join('')+'<p style="color:var(--mint);margin:12px 0 4px">'+suggest+'</p><div class="readMeta">取日出、日落前 30 至後 20 分鐘，依該小時降雨機率與低雲量合計比較。未計山脊遮蔽。</div></div>'
 }
 function showReading(){
- const date=rd('datePicker').value,clock=rd('timeDisplay').textContent.slice(0,5),hour=clock.slice(0,2);
+ const date=planner.date,clock=planner.clock,hour=clock.slice(0,2);
  if(!date||!document.body.dataset.view)return;
  renderSpotComparePanel();
  const w=currentWxData,now=new Date(Date.now()+28800000).toISOString().slice(0,10);
- const key=[date,clock,currentLabel,now,currentLat,currentLon].join('/');
+ const key=[date,clock,planner.spot.label,now,planner.spot.lat,planner.spot.lon].join('/');
  if(oldReadKey===key&&w===oldReadData)return;
  oldReadKey=key;oldReadData=w;
- rd('whereRead').textContent='📍 機位 · '+currentLabel+' ▾';
+ rd('whereRead').textContent='📍 機位 · '+planner.spot.label+' ▾';
  rd('readDate').value=date;rd('readTime').value=clock;
  rd('readRank').textContent='台灣機位逐點查詢 · 不執行背景批次掃描';
  const times=w?.time||[],i=times.indexOf(date+'T'+hour+':00');
@@ -6414,8 +5777,8 @@ function showReading(){
  const metric=(label,k,u)=>'<div class="readPair"><span>'+label+'</span><b>'+value(k,i,u)+'</b></div>';
  const rs=ensureDailyAstroCache(date).sunRS;
  const dailyBrief=dayBrief(w,date);
- const sunBelow=getSunPosition(currentLat,currentLon,new Date(date+'T'+hour+':00:00+08:00')).alt<0;
- rd('readingNow').innerHTML='<div class="readHero"><div class="readMeta">📍 '+escapeHtmlStr(currentLabel)+' · '+currentLat.toFixed(4)+'°N, '+currentLon.toFixed(4)+'°E · 海拔 '+(Number.isFinite(currentElev)?currentElev+' m':'暫無資料')+'</div><div>'+date+'　'+hour+':00 預報</div><div style="margin-top:10px">'+skyLabel(w?.weather_code?.[i],sunBelow)+'</div><strong>'+value('temperature_2m',i,'°C')+'</strong><div>降雨機率 '+value('precipitation_probability',i,'%')+'　濕度 '+value('relative_humidity_2m',i,'%')+'</div><div class="readMeta">'+(i<0?'該時段暫無資料':(w._source==='MET Norway'?'MET Norway':'Open-Meteo · '+(w._model||'ECMWF IFS'))+' · 台灣時間'+(w._received?' · 取得於 '+new Date(w._received).toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false}):''))+'</div><div id="cwaObservationSummary" class="readMeta" role="status"></div><div class="readMeta"><span id="townWeekNow"></span>降雨機率為預報。鄰站累積雨量無法判斷此刻是否下雨。</div></div>'+
+ const sunBelow=getSunPosition(planner.spot.lat,planner.spot.lon,new Date(date+'T'+hour+':00:00+08:00')).alt<0;
+ rd('readingNow').innerHTML='<div class="readHero"><div class="readMeta">📍 '+escapeHtmlStr(planner.spot.label)+' · '+planner.spot.lat.toFixed(4)+'°N, '+planner.spot.lon.toFixed(4)+'°E · 海拔 '+(Number.isFinite(planner.spot.elev)?planner.spot.elev+' m':'暫無資料')+'</div><div>'+date+'　'+hour+':00 預報</div><div style="margin-top:10px">'+skyLabel(w?.weather_code?.[i],sunBelow)+'</div><strong>'+value('temperature_2m',i,'°C')+'</strong><div>降雨機率 '+value('precipitation_probability',i,'%')+'　濕度 '+value('relative_humidity_2m',i,'%')+'</div><div class="readMeta">'+(i<0?'該時段暫無資料':(w._source==='MET Norway'?'MET Norway':'Open-Meteo · '+(w._model||'ECMWF IFS'))+' · 台灣時間'+(w._received?' · 取得於 '+new Date(w._received).toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false}):''))+'</div><div id="cwaObservationSummary" class="readMeta" role="status"></div><div class="readMeta"><span id="townWeekNow"></span>降雨機率為預報。鄰站累積雨量無法判斷此刻是否下雨。</div></div>'+
  '<div id="homeLight"></div><div class="readCard">'+metric('低雲','cloud_cover_low','%')+metric('中雲','cloud_cover_mid','%')+metric('高雲','cloud_cover_high','%')+metric('風速','wind_speed_10m',' km/h')+metric('陣風','wind_gusts_10m',' km/h')+metric('風向','wind_direction_10m','°')+metric('小時降水量','precipitation',' mm')+metric('能見度','visibility',' m')+metric('露點'+(w?._source==='MET Norway'?'（推估）':''),'dew_point_2m','°C')+'</div>';
  updateCwaObservationSummary();
  updateTownNow(date,clock);
@@ -6429,7 +5792,7 @@ function showReading(){
  const a=slots.filter(x=>x.t.startsWith(day)).map(x=>w.temperature_2m?.[x.j]).filter(Number.isFinite);
  return '<button aria-pressed="'+(day===date)+'" data-date="'+day+'" onclick="chooseDay(this.dataset.date)"><span>'+day.slice(5).replace('-','/')+' '+(n?'週'+'日一二三四五六'[d.getUTCDay()]:'今天')+'</span><b>'+(a.length===24?Math.round(Math.min(...a))+' ～ '+Math.round(Math.max(...a))+'°C':a.length?'部分時段':'無資料')+'</b><span class="readMeta" style="flex-basis:100%;display:flex;justify-content:space-between;flex-wrap:wrap"><span>'+weekDay.sky+'</span><span>最高降雨機率 '+weekDay.pop+'</span></span></button>'
  }).join('');
- const m=getMoonPosition(currentLat,currentLon,new Date(date+'T'+clock+':00+08:00'));
+ const m=getMoonPosition(planner.spot.lat,planner.spot.lon,new Date(date+'T'+clock+':00+08:00'));
  const f=m.illum/100,side=m.isWaxing?1:0,r=Math.abs(1-2*f)*38;
  const phase=f<.01?'近新月':f>.99?'近滿月':Math.abs(f-.5)<.03?(side?'上弦月':'下弦月'):side?(f<.5?'眉月':'盈凸月'):(f<.5?'殘月':'虧凸月');
  const hero=rd('readingNow').firstElementChild;
