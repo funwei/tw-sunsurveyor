@@ -1678,7 +1678,7 @@ body.foldTime #foldBtn{bottom:calc(var(--dock) + 6px)}
       <button class="nudge-btn" onclick="nudgeMinutes(15)">+15分</button>
     </div>
     <canvas id="colorTimelineCanvas" class="color-timeline-bar" height="7"></canvas>
-    <input type="range" id="minuteSlider" min="0" max="1439" value="330" oninput="scheduleRender()" />
+    <input type="range" id="minuteSlider" min="0" max="1439" value="330" oninput="if(forecastCloudOverlayActive)map.closePopup();scheduleRender()" />
   </div>
 </div>
 
@@ -4728,6 +4728,7 @@ function setNowTime() {
 }
 
 function onDateChanged() {
+  if (forecastCloudOverlayActive) map?.closePopup();
   dailyAstroCache.key = "";
   cachedTimelineDate = "";
   cachedTrackKey = "";
@@ -4932,6 +4933,8 @@ function toggleForecastCloudOverlay() {
   button.classList.toggle("active", forecastCloudOverlayActive);
   button.setAttribute("aria-pressed", String(forecastCloudOverlayActive));
   document.getElementById("spotCloudFieldControl").hidden = !forecastCloudOverlayActive;
+  document.getElementById("mapClickModeGroup").style.display = forecastCloudOverlayActive ? "none" : "inline-flex";
+  document.getElementById("mapAzPill").style.display = forecastCloudOverlayActive ? "none" : "inline-flex";
   if (forecastCloudOverlayActive) {
     selectedWeatherLayer = "clouds";
     selectedCloudField = document.getElementById("spotCloudFieldSelect").value || "cloud_cover";
@@ -5357,7 +5360,9 @@ function renderRegionalWind(field, stamp) {
   if (selectedWeatherLayer !== "wind") {
     const titles = { rain: "雨雲預報", clouds: "雲量預報", visibility: "能見度預報", tempHumidity: "溫濕度預報" };
     const cloudName = { cloud_cover: "總雲", cloud_cover_low: "低雲", cloud_cover_mid: "中雲", cloud_cover_high: "高雲" }[selectedCloudField];
-    showRegionalWindStatus(`${titles[selectedWeatherLayer]}${selectedWeatherLayer === "clouds" ? `｜${cloudName}` : ""}｜${stamp.slice(11)}｜ECMWF IFS・Open-Meteo ${count}/${vectors.length} 點`, true);
+    const validLabel = `${stamp.replace("T", " ")} CST`;
+    const retrievedLabel = new Date(field.received).toLocaleTimeString("zh-TW", { timeZone: "Asia/Taipei", hour: "2-digit", minute: "2-digit", hour12: false });
+    showRegionalWindStatus(`${titles[selectedWeatherLayer]}${selectedWeatherLayer === "clouds" ? `｜${cloudName}` : ""}｜有效 ${validLabel}｜取得 ${retrievedLabel}｜ECMWF IFS・Open-Meteo ${count}/${vectors.length} 點`, true);
     return;
   }
   showRegionalWindStatus(`10 m 動態風場｜${stamp.slice(11)}｜ECMWF IFS・Open-Meteo ${count}/${vectors.length} 點`, true);
