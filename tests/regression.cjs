@@ -181,7 +181,72 @@ const { chromium } = require("playwright-core"),
           regionalWindCache.length,
         ]);
         assert(rays[0] >= 2 && rays[1] && rays[2], JSON.stringify(rays));
-        await p.evaluate(() => readTab("photo"));
+        await p.evaluate(async () => {
+          const assertMap = (x, label) => {
+            if (!x) throw Error(label);
+          };
+          map.invalidateSize({ animate: false });
+          const origin = planner.spot;
+          const zoom = map.getZoom();
+          const center = map.getCenter();
+          const prev = localStorage.getItem(STORAGE_KEY_BASEMAP);
+          switchBaseMap("googleHybrid");
+          for (const z of [8, 14, 20]) {
+            map.setView([origin.lat, origin.lon], z, { animate: false });
+            const px = map.latLngToContainerPoint(
+              projectDestination(origin.lat, origin.lon, 90, mapGuideDistance(90)),
+            );
+            const x = map.latLngToContainerPoint([origin.lat, origin.lon]).x;
+            const width = map.getSize().x;
+            assertMap(
+              Math.abs(px.x - x - (width - x) * mapGuideFraction()) < 3,
+              "ray zoom " + z + " " + [px.x, x, width],
+            );
+          }
+          map.setView(center, zoom, { animate: false });
+          switchBaseMap(prev);
+          const stamp = windFieldHour();
+          const field = regionalWindCache[0];
+          const testField = {
+            ...field,
+            modelPoints: field.modelPoints.map(() => ({ lat: center.lat, lon: center.lng })),
+          };
+          changeForecastCloudField("cloud_cover_low");
+          renderRegionalWind(testField, stamp);
+          assertMap(
+            weatherGridKey && document.querySelector("#regionalWindStatus").textContent.includes("低雲"),
+            "low clouds",
+          );
+          renderRegionalWind(testField, "2099-12-31T12:00");
+          assertMap(!weatherGridKey && !regionalWindView, "stale grid");
+          assertMap(
+            weatherIndexForStamp({ time: ["2026-01-01T00:00"] }, "2026-01-01T01:00") === -1,
+            "wrong hour",
+          );
+          renderRegionalWind(testField, stamp);
+          const pt = map.getCenter();
+          map.fire("click", { latlng: pt });
+          await Promise.all([...weatherPointRequests.values()]);
+          await new Promise((r) => requestAnimationFrame(r));
+          assertMap(
+            planner.spot === origin &&
+              document.querySelector(".weather-point-card")?.innerText.includes("總雲量"),
+            "popup",
+          );
+          const mins = planner.minutes;
+          planner.selectTime(planner.date, (mins + 60) % 1440);
+          updateAll(true);
+          assertMap(!activeWeatherPopup, "popup time");
+          planner.selectTime(planner.date, mins);
+          setMapContentMode("weather");
+          renderRegionalWind(field, stamp);
+          assertMap(regionalWindView?.particles.length > 0 && regionalWindFrame !== null, "wind motion");
+          setWeatherLayer("clouds");
+          assertMap(regionalWindFrame === null, "stop wind");
+          setMapContentMode("spot");
+          assertMap(!weatherGridKey && !regionalWindView, "close layers");
+          readTab("photo");
+        });
       }
       await p.evaluate(async () => {
         if (weatherPointKey(25.001, 121) === weatherPointKey(25.002, 121)) throw Error("point cache");
