@@ -79,12 +79,25 @@ async function loadWeatherPointData(lat, lon, stamp) {
 }
 
 async function showWeatherPointPopup(lat, lon, revision, retryAfterCooldown = true) {
-  const popup = L.popup({ maxWidth: 300, closeButton: true, autoPan: true, className: "forecast-popup" })
+  const stage = document.getElementById("visualStage");
+  const size = map.getSize();
+  const popup = L.popup({
+    maxWidth: Math.max(100, Math.min(300, size.x - 70)),
+    maxHeight: Math.max(50, size.y - 76),
+    closeButton: true,
+    autoPan: true,
+    className: "forecast-popup",
+  })
     .setLatLng([lat, lon])
     .setContent(
       `<div class="weather-point-card"><strong>📍 ${lat.toFixed(4)}°, ${lon.toFixed(4)}°</strong><div>正在查詢 Open‑Meteo ECMWF…</div></div>`,
     )
     .openOn(map);
+  stage.classList.add("inspect-point");
+  popup.once("remove", () => {
+    if (activeWeatherPopup?.popup === popup) activeWeatherPopup = null;
+    stage.classList.remove("inspect-point");
+  });
   const requestedStamp = windFieldHour();
   activeWeatherPopup = { popup, stamp: requestedStamp };
   try {

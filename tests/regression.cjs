@@ -233,10 +233,16 @@ const { chromium } = require("playwright-core"),
               document.querySelector(".weather-point-card")?.innerText.includes("總雲量"),
             "popup",
           );
+          await new Promise(r=>setTimeout(r,500));
+          const card = document.querySelector(".weather-point-card strong");
+          const bounds = card.getBoundingClientRect();
+          const hit = document.elementFromPoint(bounds.left + 10, bounds.top + 7);
+          assertMap(card.contains(hit), "popup heading obscured: " + JSON.stringify([innerWidth,innerHeight,bounds,hit?.className,map.getSize()]));
           const mins = planner.minutes;
           planner.selectTime(planner.date, (mins + 60) % 1440);
           updateAll(true);
           assertMap(!activeWeatherPopup, "popup time");
+          assertMap(!document.getElementById("visualStage").classList.contains("inspect-point"), "toolbar restore");
           planner.selectTime(planner.date, mins);
           setMapContentMode("weather");
           renderRegionalWind(field, stamp);
