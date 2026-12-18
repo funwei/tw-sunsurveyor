@@ -1660,10 +1660,10 @@ body.foldTime #foldBtn{bottom:calc(var(--dock) + 6px)}
       <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:2px solid #005bab;padding:6px 10px;background:#f8fafc;gap:6px;flex-wrap:wrap;flex-shrink:0;">
         <div id="cwaSatTabs" style="display:flex;gap:2px;flex-wrap:wrap;">
           <button class="cwa-sat-tab" data-type="VIS_Gray" onclick="setCwaSatType('VIS_Gray')">可見光</button>
-          <button class="cwa-sat-tab" data-type="IR1_CR" onclick="setCwaSatType('IR1_CR')">彩色</button>
+          <button class="cwa-sat-tab active" data-type="IR1_CR" onclick="setCwaSatType('IR1_CR')">紅外線彩色</button>
           <button class="cwa-sat-tab" data-type="IR1_MB" onclick="setCwaSatType('IR1_MB')">色調強化</button>
           <button class="cwa-sat-tab" data-type="IR1_Gray" onclick="setCwaSatType('IR1_Gray')">黑白</button>
-          <button class="cwa-sat-tab active" data-type="TRGB" onclick="setCwaSatType('TRGB')">真實色</button>
+          <button class="cwa-sat-tab" data-type="TRGB" onclick="setCwaSatType('TRGB')">真實色</button>
         </div>
         <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
           <span id="satLoadStatusPill" style="font-size:12px;color:#005bab;font-weight:700;">就緒</span>
@@ -1679,7 +1679,7 @@ body.foldTime #foldBtn{bottom:calc(var(--dock) + 6px)}
         <div class="cwa-sat-viewer">
           <div id="cwaSatImgHeaderBar" style="background:#3f3f46;color:#f4f4f5;text-align:center;font-size:13px;font-weight:700;padding:5px 8px;flex-shrink:0;">載入觀測時間中...</div>
           <div class="cwa-sat-img-box">
-            <div id="satHelp" hidden role="status">目前無法取得這張衛星圖。<br><a href="https://www.cwa.gov.tw/V8/C/W/OBS_Sat.html" target="_blank" rel="noopener noreferrer">開啟氣象署衛星雲圖 ↗</a></div><img hidden id="satStandaloneImg" alt="CWA 衛星雲圖" style="display:none;" />
+            <div id="satHelp" hidden role="status">目前無法取得這張衛星圖。<br><button class="readerBtn" onclick="renderModalSatImage()">重新載入</button><br><a href="https://www.cwa.gov.tw/V8/C/W/OBS_Sat.html" target="_blank" rel="noopener noreferrer">開啟氣象署衛星雲圖 ↗</a></div><img hidden referrerpolicy="no-referrer" id="satStandaloneImg" alt="CWA 衛星雲圖" style="display:none;" />
           </div>
         </div>
 
@@ -5619,14 +5619,14 @@ function handleImportSpotsJson(ev) {
 
 const CWA_SAT_ROOT = "https://www.cwa.gov.tw/Data/satellite/";
 const CWA_SAT_REGIONS = { FDK: "全景", LCC: "東亞", TWI: "臺灣" };
-const CWA_SAT_TYPES = { VIS_Gray: "可見光", IR1_CR: "彩色", IR1_MB: "色調強化", IR1_Gray: "黑白", TRGB: "真實色" };
+const CWA_SAT_TYPES = { VIS_Gray: "可見光", IR1_CR: "紅外線彩色", IR1_MB: "色調強化", IR1_Gray: "黑白", TRGB: "真實色" };
 
 function cwaSatProduct(region, type) {
   const size = region !== "TWI" ? 2750 : type === "TRGB" ? 1350 : type === "VIS_Gray" ? 1000 : 800;
   return `${region}_${type}_${size}`;
 }
 
-let cwaSatRegion = "TWI", cwaSatType = "TRGB", cwaSatHours = 3, cwaSatSpeedSec = 0.5, cwaSatLoop = true;
+let cwaSatRegion = "TWI", cwaSatType = "IR1_CR", cwaSatHours = 3, cwaSatSpeedSec = 0.5, cwaSatLoop = true;
 let satLoadToken = 0, satAnimFrames = [], satAnimIdx = 0, satAnimPlaying = false, satAnimTimer = null;
 
 function stopSatAnimTimer() { if (satAnimTimer) { clearInterval(satAnimTimer); satAnimTimer = null; } }
@@ -5674,6 +5674,7 @@ function restartSatAnimTimer() {
 function preloadImageObj(url, timeoutMs = 4500) {
   return new Promise(resolve => {
     const im = new Image();
+    im.referrerPolicy="no-referrer";
     const tid = setTimeout(() => { im.src = ""; resolve(null); }, timeoutMs);
     im.onload = () => { clearTimeout(tid); resolve(im); };
     im.onerror = () => { clearTimeout(tid); resolve(null); };
@@ -5716,16 +5717,25 @@ async function renderModalSatImage(autoPlayAfterLoad = false) {
   status.textContent = "載入中…";
 
   const recent = new Map();
-  let latest = await preloadImageObj(`${CWA_SAT_ROOT}${code}/${code}.jpg`, 5500);
+  const suffix={TWI:"003",LCC:"002",FDK:"001"}[cwaSatRegion];
+  const product={IR1_CR:"O-B0028",IR1_Gray:"O-B0029"}[cwaSatType];
+  const sourceUrl=product&&suffix?"https://cwaopendata.s3.ap-northeast-1.amazonaws.com/Observation/"+product+"-"+suffix+".jpg":null;
+  const latestUrls=[sourceUrl,CWA_SAT_ROOT+code+"/"+code+".jpg"].filter(Boolean);
+  const latest=await Promise.any(latestUrls.map(async u=>{
+    const im=await preloadImageObj(u,6500);
+    if(!im||!im.naturalWidth)throw new Error("無有效影像");
+    return im;
+  })).catch(()=>null);
+  let selected=latest;
   if (token !== satLoadToken) return;
-  let latestLabel = `${label}｜最新觀測（時間見圖面）`;
-  if (!latest) {
-    for (let offset = 0; offset < 2 && !latest; offset++) {
+  let latestLabel = `${label}｜氣象署${latest && latest.src===sourceUrl?"開放資料":""} · 觀測時間見圖面`;
+  if (!selected) {
+    for (let offset = 0; offset < 2 && !selected; offset++) {
       const spec = cwaSatFrameSpec(code, latestSlot - offset * slotMs);
-      latest = await preloadImageObj(spec.url, 3200);
+      selected = await preloadImageObj(spec.url, 3200);
       if (token !== satLoadToken) return;
-      recent.set(spec.time, latest);
-      if (latest) latestLabel = `${label}｜${spec.fullLabel}`;
+      recent.set(spec.time, selected);
+      if (selected) latestLabel = `${label}｜${spec.fullLabel}`;
     }
   }
 
@@ -5735,12 +5745,12 @@ async function renderModalSatImage(autoPlayAfterLoad = false) {
     select.disabled = frames.length < 2;
     if (frames.length) showSatFrameAt(autoPlayAfterLoad && frames.length > 1 ? 0 : frames.length - 1);
   }
-  const latestFrame = latest ? { imgEl: latest, fullLabel: latestLabel } : null;
+  const latestFrame = selected ? { imgEl: selected, fullLabel: latestLabel } : null;
   if (latestFrame) displayFrames([latestFrame]);
-  document.getElementById("satHelp").hidden=!!latest;
+  document.getElementById("satHelp").hidden=!!selected;
   if (saver && !autoPlayAfterLoad) {
-    header.textContent = latest ? latestLabel : `${label}｜暫無影像`;
-    status.textContent = latest ? "單張 · 按播放載入歷史影像" : "來源載入失敗，可切換圖種或外開";
+    header.textContent = selected ? latestLabel : `${label}｜暫無影像`;
+    status.textContent = selected ? "單張 · 按播放載入歷史影像" : "來源載入失敗，可切換圖種或外開";
     return;
   }
 
