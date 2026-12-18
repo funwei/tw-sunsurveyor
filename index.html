@@ -1467,7 +1467,6 @@ body.foldTime #foldBtn{bottom:calc(var(--dock) + 6px)}
     </div></details>    <div class="action-links">
       <button class="windy-btn" onclick="openCamModal('cwa_sat')">🛰️ CWA 衛星雲圖</button>
       <button class="cam-trigger-btn" onclick="openCamModal('clouds')">☁️ Windy 雲圖</button>
-      <button id="gmapNavBtn" onclick="navigateToSpot()">🧭 Google 導航</button>
     </div></section>
   </div>
 
@@ -2135,23 +2134,7 @@ function navigateToSpot() {
   window.location.href = url;
 }
 
-(function bindNavLongPress() {
-  let pressTimer = null;
-  const attach = (el) => {
-    if (!el) return;
-    el.addEventListener("touchstart", () => {
-      pressTimer = setTimeout(() => {
-        const coords = `${currentLat.toFixed(6)}, ${currentLon.toFixed(6)}`;
-        if (navigator.clipboard) navigator.clipboard.writeText(coords);
-        showToast(`📋 已複製機位座標：${coords}`);
-      }, 600);
-    }, { passive: true });
-    el.addEventListener("touchend", () => clearTimeout(pressTimer));
-  };
-  window.addEventListener("DOMContentLoaded", () => {
-    attach(document.getElementById("gmapNavBtn"));
-  });
-})();
+
 
 async function smartLocateUser() {
   const btnTop = document.getElementById("btnLocateTop");
