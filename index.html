@@ -1091,11 +1091,11 @@
       .cam-modal { padding: 0; }
       .cam-modal-inner { width: 100%; max-width: 100%; height: 100%; border-radius: 0; border: none; padding-top: var(--safe-top); padding-bottom: var(--safe-bottom); }
       .cwa-sat-tab { padding: 6px 8px; font-size: 13px; }
-      #satImgWrap { display: block !important; overflow-y: auto !important; overflow-x: hidden !important; -webkit-overflow-scrolling: touch; }
+      #satImgWrap:not([hidden]) { display: block !important; overflow-y: auto !important; overflow-x: hidden !important; -webkit-overflow-scrolling: touch; }
       .cwa-sat-body { display: block !important; overflow: visible !important; width: 100% !important; }
       .cwa-sat-viewer { display: block !important; width: 100% !important; padding: 0 !important; background: #000000 !important; }
       .cwa-sat-img-box { display: block !important; width: 100% !important; background: #000000 !important; }
-      #satStandaloneImg { width: 100% !important; max-width: 100% !important; height: auto !important; max-height: none !important; object-fit: contain !important; }
+      #satStandaloneImg:not([hidden]) { width: 100% !important; max-width: 100% !important; height: auto !important; max-height: none !important; object-fit: contain !important; }
       .cwa-sat-controls { width: 100% !important; border-right: none !important; border-top: 1px solid #cbd5e1; overflow-y: visible !important; }
     }
   </style>
@@ -1147,7 +1147,29 @@ body.foldTime #foldBtn{bottom:calc(var(--dock) + 6px)}
 @media(max-width:480px){.control-panel .score-top-row{flex-wrap:wrap}.control-panel .search-place-row input{min-width:0}.control-panel .panel-header>div{width:100%;justify-content:space-between}.control-panel .panel-header button{padding:0 7px}.control-panel .filter-chips-row{grid-template-columns:1fr}}
 @media(max-height:510px){body[data-view=map] .app-layout{padding-bottom:var(--dock)!important}body[data-view=map]:not(.foldTime) .timeline-bar{box-shadow:0 -6px 24px #0009}.fab-stack,.layer-popover{top:58px!important;max-height:calc(100% - 66px)}}
 </style>
-</head>
+<style>
+#camModal [hidden]{display:none!important}
+#camModal .cam-modal-head{flex:none;padding:6px;flex-wrap:nowrap}
+#camModal .cam-modal-toolbar{display:grid;grid-template-columns:1.25fr 1.15fr .9fr .9fr;gap:4px;width:min(100%,460px);overflow:visible}
+#camModal .cam-modal-toolbar>*{display:flex;align-items:center;justify-content:center;font-size:16px!important;min-height:46px!important;white-space:nowrap;min-width:0;padding:0 2px!important;margin:0}
+#camModal .cam-modal-toolbar [aria-pressed=true]{background:#126484;border-color:#6ad6ff;color:white}
+#camModal #camIframe,#camModal #satImgWrap{min-height:0;flex:1 1 0%;height:0;width:100%}
+#camModal #camIframe{touch-action:auto}
+#camModal #satLoadStatusPill{font-size:14px!important}
+#camModal #satLoadStatusPill+label{white-space:nowrap}
+#camModal #cwaSatTabs+div{max-width:100%;flex-wrap:wrap}
+#camModal #cwaSatTabs{max-width:100%}
+#satHelp{padding:24px 12px;color:#cce7fb;font-size:16px;text-align:center;line-height:1.8}
+#satHelp a{color:#8ad9ff;display:inline-block;padding:8px}
+@media(max-width:820px),(max-height:510px){
+#camModal{padding:0;height:100dvh}
+#camModal .cam-modal-inner{height:100%;width:100%;padding:var(--safe-top) env(safe-area-inset-right,0px) var(--safe-bottom) env(safe-area-inset-left,0px)}
+#camModalTitle{display:none}
+#camModal .cam-modal-toolbar{width:100%}
+#camModal .cam-modal-head{padding:5px}
+#camModal #cwaSatTabs button{padding:5px 8px!important;font-size:16px!important}
+}
+</style></head>
 <body class="mobile-tab-map spot-map-wide">
 
 <div id="toastBox" class="toast-msg"></div>
@@ -1628,10 +1650,10 @@ body.foldTime #foldBtn{bottom:calc(var(--dock) + 6px)}
     <div class="cam-modal-head">
       <div id="camModalTitle" style="font-size:13.5px;font-weight:700;min-width:0;flex:1 1 160px;">🛰️ CWA 衛星雲圖</div>
       <div class="cam-modal-toolbar">
-        <button class="btn-tool" style="min-height:34px;padding:0 9px;font-size:12.5px;" onclick="switchCamOverlay('cwa_sat')">🛰️ 衛星雲圖</button>
-        <button class="btn-tool" style="min-height:34px;padding:0 9px;font-size:12.5px;" onclick="switchCamOverlay('clouds')">☁️ Windy 雲圖</button>
-        <a id="camExternalFallbackLink" href="#" target="_blank" rel="noopener noreferrer" class="btn-tool" style="min-height:34px;padding:0 9px;font-size:12.5px;text-decoration:none;color:#38bdf8;">↗ 外開</a>
-        <button class="btn-tool primary" style="min-height:34px;padding:0 10px;font-size:12.5px;" onclick="closeCamModal()">✕ 關閉</button>
+        <button class="btn-tool" style="min-height:34px;padding:0 9px;font-size:12.5px;" onclick="switchCamOverlay('cwa_sat')">衛星圖</button>
+        <button class="btn-tool" style="min-height:34px;padding:0 9px;font-size:12.5px;" onclick="switchCamOverlay('clouds')">Windy</button>
+        <a id="camExternalFallbackLink" href="#" target="_blank" rel="noopener noreferrer" class="btn-tool" style="min-height:34px;padding:0 9px;font-size:12.5px;text-decoration:none;color:#38bdf8;">外開</a>
+        <button class="btn-tool primary" style="min-height:34px;padding:0 10px;font-size:12.5px;" onclick="closeCamModal()">關閉</button>
       </div>
     </div>
     <div id="satImgWrap" style="flex:1;width:100%;background:#ffffff;color:#1e293b;display:flex;flex-direction:column;overflow:hidden;">
@@ -1647,7 +1669,7 @@ body.foldTime #foldBtn{bottom:calc(var(--dock) + 6px)}
           <span id="satLoadStatusPill" style="font-size:12px;color:#005bab;font-weight:700;">就緒</span>
           <label style="display:inline-flex;align-items:center;gap:5px;font-size:12.5px;color:#334155;font-weight:700;cursor:pointer;border:1px solid #cbd5e1;background:#fff;padding:3px 9px;border-radius:16px;">
             <span>節省流量</span>
-            <input type="checkbox" id="chkSatDataSaver" onchange="onSatDataSaverToggle()" style="width:15px;height:15px;margin:0;accent-color:#005bab;" />
+            <input type="checkbox" checked id="chkSatDataSaver" onchange="onSatDataSaverToggle()" style="width:15px;height:15px;margin:0;accent-color:#005bab;" />
           </label>
         </div>
       </div>
@@ -1657,7 +1679,7 @@ body.foldTime #foldBtn{bottom:calc(var(--dock) + 6px)}
         <div class="cwa-sat-viewer">
           <div id="cwaSatImgHeaderBar" style="background:#3f3f46;color:#f4f4f5;text-align:center;font-size:13px;font-weight:700;padding:5px 8px;flex-shrink:0;">載入觀測時間中...</div>
           <div class="cwa-sat-img-box">
-            <img id="satStandaloneImg" alt="CWA 衛星雲圖" style="display:none;" />
+            <div id="satHelp" hidden role="status">目前無法取得這張衛星圖。<br><a href="https://www.cwa.gov.tw/V8/C/W/OBS_Sat.html" target="_blank" rel="noopener noreferrer">開啟氣象署衛星雲圖 ↗</a></div><img hidden id="satStandaloneImg" alt="CWA 衛星雲圖" style="display:none;" />
           </div>
         </div>
 
@@ -1712,7 +1734,7 @@ body.foldTime #foldBtn{bottom:calc(var(--dock) + 6px)}
         </div>
       </div>
     </div>
-    <iframe id="camIframe" src="about:blank" style="display:none;" allow="autoplay; encrypted-media" allowfullscreen></iframe>
+    <iframe title="Windy 雲量預報" hidden id="camIframe" src="about:blank" style="display:none;" allow="autoplay; encrypted-media" allowfullscreen></iframe>
   </div>
 </div>
 
@@ -5636,7 +5658,7 @@ function showSatFrameAt(index) {
   satAnimIdx = ((index % satAnimFrames.length) + satAnimFrames.length) % satAnimFrames.length;
   const f = satAnimFrames[satAnimIdx];
   const img = document.getElementById("satStandaloneImg");
-  img.src = f.imgEl.src;
+  document.getElementById('satHelp').hidden=true;img.hidden=false;img.src = f.imgEl.src;
   img.style.removeProperty("display");
   document.getElementById("satStaticTimeSelect").value = String(satAnimIdx);
   document.getElementById("cwaSatImgHeaderBar").textContent = f.fullLabel;
@@ -5685,6 +5707,7 @@ async function renderModalSatImage(autoPlayAfterLoad = false) {
   satAnimFrames = [];
   satAnimIdx = 0;
   img.style.display = "none";
+  img.hidden=true;document.getElementById("satHelp").hidden=true;
   img.removeAttribute("src");
   img.alt = `CWA ${label}雲圖`;
   select.replaceChildren();
@@ -5693,13 +5716,13 @@ async function renderModalSatImage(autoPlayAfterLoad = false) {
   status.textContent = "載入中…";
 
   const recent = new Map();
-  let latest = await preloadImageObj(`${CWA_SAT_ROOT}${code}/${code}.jpg?v=${Math.floor(Date.now() / slotMs)}`, 7000);
+  let latest = await preloadImageObj(`${CWA_SAT_ROOT}${code}/${code}.jpg`, 5500);
   if (token !== satLoadToken) return;
   let latestLabel = `${label}｜最新觀測（時間見圖面）`;
   if (!latest) {
-    for (let offset = 0; offset < 3 && !latest; offset++) {
+    for (let offset = 0; offset < 2 && !latest; offset++) {
       const spec = cwaSatFrameSpec(code, latestSlot - offset * slotMs);
-      latest = await preloadImageObj(spec.url, 5000);
+      latest = await preloadImageObj(spec.url, 3200);
       if (token !== satLoadToken) return;
       recent.set(spec.time, latest);
       if (latest) latestLabel = `${label}｜${spec.fullLabel}`;
@@ -5714,9 +5737,10 @@ async function renderModalSatImage(autoPlayAfterLoad = false) {
   }
   const latestFrame = latest ? { imgEl: latest, fullLabel: latestLabel } : null;
   if (latestFrame) displayFrames([latestFrame]);
+  document.getElementById("satHelp").hidden=!!latest;
   if (saver && !autoPlayAfterLoad) {
     header.textContent = latest ? latestLabel : `${label}｜暫無影像`;
-    status.textContent = latest ? "節省流量｜單張" : "來源載入失敗，可切換圖種或外開";
+    status.textContent = latest ? "單張 · 按播放載入歷史影像" : "來源載入失敗，可切換圖種或外開";
     return;
   }
 
@@ -5748,6 +5772,10 @@ async function renderModalSatImage(autoPlayAfterLoad = false) {
 
 function switchCamOverlay(mode) {
   const iframe = document.getElementById("camIframe"), imgWrap = document.getElementById("satImgWrap"), extLink = document.getElementById("camExternalFallbackLink");
+  const windy=mode==="clouds";
+  imgWrap.hidden=windy;iframe.hidden=!windy;
+  document.getElementById("camModalTitle").textContent=windy?"Windy 雲量預報":"氣象署衛星觀測";
+  document.querySelectorAll("#camModal .cam-modal-toolbar button").forEach((btn,i)=>{if(i<2)btn.setAttribute("aria-pressed",String(i===Number(windy)))});
   if (mode === "clouds") {
     ++satLoadToken; cwaSatStop(); imgWrap.style.display = "none"; iframe.style.display = "block";
     if (extLink) extLink.href = `https://www.windy.com/-Clouds-clouds?clouds,${currentLat.toFixed(3)},${currentLon.toFixed(3)},9`;
@@ -5758,7 +5786,8 @@ function switchCamOverlay(mode) {
     renderModalSatImage();
   }
 }
-function openCamModal(mode = "cwa_sat") { switchCamOverlay(mode); openModal("camModal"); }
+function openCamModal(mode = "cwa_sat") { openModal("camModal"); switchCamOverlay(mode); }
+document.addEventListener("keydown", e=>{if(e.key==="Escape"&&document.getElementById("camModal").style.display==="flex")closeCamModal()});
 function closeCamModal() { ++satLoadToken; cwaSatStop(); closeModal("camModal"); document.getElementById("camIframe").src = "about:blank"; }
 
 window.addEventListener("resize", () => {
