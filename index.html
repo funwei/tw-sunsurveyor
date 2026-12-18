@@ -1185,6 +1185,11 @@ body.foldTime #foldBtn{bottom:calc(var(--dock) + 6px)}
 #camModal .cam-modal-head{padding:5px}
 #camModal #cwaSatTabs button{padding:5px 8px!important;font-size:16px!important}
 }
+
+    @media (max-width: 560px) {
+      #mapContentModeGroup, #mapWeatherToggles { max-width: calc(100vw - 104px); box-sizing: border-box; }
+      #mapContentModeGroup .mode-switch-group { flex-wrap: wrap; max-width: 100%; }
+    }
 </style></head>
 <body class="mobile-tab-map spot-map-wide">
 
