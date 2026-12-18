@@ -1534,6 +1534,8 @@ body.foldTime #foldBtn{bottom:calc(var(--dock) + 6px)}
         <div class="mode-switch-group">
           <button type="button" id="btnSpotContent" class="mode-btn active" aria-pressed="true" onclick="setMapContentMode('spot')">機位</button>
           <button type="button" id="btnWeatherContent" class="mode-btn" aria-pressed="false" onclick="setMapContentMode('weather')">天氣</button>
+          <button type="button" id="btnForecastCloudOverlay" class="mode-btn" aria-pressed="false" onclick="toggleForecastCloudOverlay()">☁️ 預報雲點</button>
+          <label id="spotCloudFieldControl" class="mode-btn" hidden>雲層 <select id="spotCloudFieldSelect" aria-label="預報雲層" onchange="changeForecastCloudField(this.value)"><option value="cloud_cover">總雲量</option><option value="cloud_cover_low">低雲</option><option value="cloud_cover_mid">中雲</option><option value="cloud_cover_high">高雲</option></select></label>
         </div>
         <div class="mode-switch-group" id="mapClickModeGroup">
           <button id="btnClickCam" class="mode-btn active" onclick="setMapClickMode('camera')">📍 設機位</button>
@@ -1636,7 +1638,7 @@ body.foldTime #foldBtn{bottom:calc(var(--dock) + 6px)}
         <span><b style="--wind-swatch:#fcd34d;">━</b> 30 以上 km/h</span>
       </div>
       <div id="regionalRainScale" class="regional-wind-scale" hidden aria-label="Open-Meteo 降雨與雲量色階"><span>藍綠：少雨</span><span>黃：中雨</span><span>紅：較強雨勢</span><span>標籤：mm／雨率／雲量</span></div>
-      <div id="regionalCloudScale" class="regional-wind-scale" hidden aria-label="Open-Meteo 雲量色階"><span>透明：少雲</span><span>藍灰：中等雲量</span><span>白：雲量高</span><span>平滑插值預報示意，非衛星實況</span></div>
+      <div id="regionalCloudScale" class="regional-wind-scale" hidden aria-label="Open-Meteo 雲量色階"><span>藍點 0–24%</span><span>青點 25–49%</span><span>黃點 50–74%</span><span>白點 75–100%</span><span>ECMWF IFS HRES 原生約 9 km；顯示 API 格點座標、不內插，非衛星影像</span></div>
       <div id="regionalVisibilityScale" class="regional-wind-scale" hidden aria-label="Open-Meteo 能見度色階"><span>紅：低於 1 km</span><span>黃：1–5 km</span><span>灰：5–10 km</span><span>青：10 km 以上</span></div>
       <div id="regionalTempHumidityScale" class="regional-wind-scale" hidden aria-label="Open-Meteo 溫度濕度色階"><span>藍：低溫</span><span>綠：舒適</span><span>黃／紅：高溫</span><span>標籤：°C／%RH</span></div>
     </div>
@@ -3716,7 +3718,7 @@ function initLeafletMap() {
     document.getElementById("layerPopover").classList.remove("open");
     const { lat, lng } = e.latlng;
     const revision = ++mapPickRevision;
-    if (mapContentMode === "weather") {
+    if (mapContentMode === "weather" || forecastCloudOverlayActive) {
       showWeatherPointPopup(lat, lng, revision);
       return;
     }
@@ -3965,9 +3967,10 @@ function updateMapOverlays(sun, moon, gc, sunRS) {
   }
 
   const raysToDraw = [];
-  if (showSpotLines && layerPrefs.sunrise && sunRS.rise) raysToDraw.push({ type: "sunrise", az: sunRS.rise.az, color: "#facc15", label: `${sunRS.rise.time}`, dash: null });
-  if (showSpotLines && layerPrefs.sunset && sunRS.set) raysToDraw.push({ type: "sunset", az: sunRS.set.az, color: "#f43f5e", label: `${sunRS.set.time}`, dash: null });
-  if (showSpotLines && layerPrefs.sun) raysToDraw.push({ type: "sun", az: sun.az, color: "#fbbf24", label: `${sun.az.toFixed(0)}°/${sun.alt.toFixed(0)}°`, dash: null });
+  const showCloudLightPath = forecastCloudOverlayActive && visualMode === "map" && mapContentMode === "spot";
+  if (showSpotLines && (layerPrefs.sunrise || showCloudLightPath) && sunRS.rise) raysToDraw.push({ type: "sunrise", az: sunRS.rise.az, color: "#facc15", label: `${sunRS.rise.time}`, dash: null });
+  if (showSpotLines && (layerPrefs.sunset || showCloudLightPath) && sunRS.set) raysToDraw.push({ type: "sunset", az: sunRS.set.az, color: "#f43f5e", label: `${sunRS.set.time}`, dash: null });
+  if (showSpotLines && (layerPrefs.sun || showCloudLightPath)) raysToDraw.push({ type: "sun", az: sun.az, color: "#fbbf24", label: `${sun.az.toFixed(0)}°/${sun.alt.toFixed(0)}°`, dash: null });
   if (showSpotLines && layerPrefs.moon) raysToDraw.push({ type: "moon", az: moon.az, color: "#38bdf8", label: `${moon.az.toFixed(0)}°/${moon.alt.toFixed(0)}°`, dash: null });
   if (showSpotLines && layerPrefs.milkyway) raysToDraw.push({ type: "milkyway", az: gc.az, color: "#c084fc", label: `${gc.az.toFixed(0)}°/${gc.alt.toFixed(0)}°`, dash: "6,6" });
 
@@ -4916,12 +4919,40 @@ function renderMapWind() {
 }
 
 let selectedWeatherLayer = "";
+let forecastCloudOverlayActive = false;
 let selectedCloudField = "cloud_cover";
 const weatherPointCache = new Map();
 const weatherPointRequests = new Map();
 const weatherGridCanvas = document.getElementById("weatherGridCanvas");
 const weatherGridCtx = weatherGridCanvas.getContext("2d");
 let weatherGridKey = "";
+
+function toggleForecastCloudOverlay() {
+  if (mapContentMode !== "spot" || visualMode !== "map") return;
+  forecastCloudOverlayActive = !forecastCloudOverlayActive;
+  const button = document.getElementById("btnForecastCloudOverlay");
+  button.classList.toggle("active", forecastCloudOverlayActive);
+  button.setAttribute("aria-pressed", String(forecastCloudOverlayActive));
+  document.getElementById("spotCloudFieldControl").hidden = !forecastCloudOverlayActive;
+  if (forecastCloudOverlayActive) {
+    selectedWeatherLayer = "clouds";
+    selectedCloudField = document.getElementById("spotCloudFieldSelect").value || "cloud_cover";
+  } else {
+    selectedWeatherLayer = "";
+    clearWeatherGrid();
+    clearRegionalWind();
+  }
+  syncRegionalWind();
+  updateAll(true);
+}
+
+function changeForecastCloudField(field) {
+  if (!["cloud_cover", "cloud_cover_low", "cloud_cover_mid", "cloud_cover_high"].includes(field)) return;
+  selectedCloudField = field;
+  clearWeatherGrid();
+  clearRegionalWind();
+  syncRegionalWind();
+}
 
 function setWeatherLayer(layer) {
   const supported = ["wind", "rain", "clouds", "visibility", "tempHumidity"];
@@ -4954,7 +4985,8 @@ function clearWeatherGrid() {
 }
 
 function renderWeatherGrid(field, stamp) {
-  if (!["rain", "clouds", "visibility", "tempHumidity"].includes(selectedWeatherLayer) || mapContentMode !== "weather") {
+  const cloudOverlayOnSpotMap = forecastCloudOverlayActive && mapContentMode === "spot" && selectedWeatherLayer === "clouds";
+  if (!["rain", "clouds", "visibility", "tempHumidity"].includes(selectedWeatherLayer) || (mapContentMode !== "weather" && !cloudOverlayOnSpotMap)) {
     clearWeatherGrid();
     return;
   }
@@ -5026,60 +5058,30 @@ function renderWeatherGrid(field, stamp) {
 }
 
 function renderCloudCoverageGrid(field, stamp, size, key) {
-  const values = field.hourly.map(hourly => {
+  const points = field.modelPoints || [];
+  const ratio = Math.min(2, window.devicePixelRatio || 1);
+  weatherGridCanvas.width = Math.round(size.x * ratio);
+  weatherGridCanvas.height = Math.round(size.y * ratio);
+  weatherGridCtx.setTransform(ratio, 0, 0, ratio, 0, 0);
+  let drawn = 0;
+  for (let i = 0; i < field.hourly.length; i++) {
+    const hourly = field.hourly[i];
     const index = hourly?.time?.indexOf(stamp) ?? -1;
-    const value = hourly?.[selectedCloudField]?.[index];
-    return Number.isFinite(value) ? Math.max(0, Math.min(100, value)) : null;
-  });
-  if (!values.some(Number.isFinite)) {
-    weatherGridKey = key;
-    return;
+    const cloud = hourly?.[selectedCloudField]?.[index];
+    const point = points[i];
+    if (!Number.isFinite(cloud) || cloud < 0 || cloud > 100 || !Number.isFinite(point?.lat) || !Number.isFinite(point?.lon)) continue;
+    const pixel = map.latLngToContainerPoint([point.lat, point.lon]);
+    if (pixel.x < -24 || pixel.x > size.x + 24 || pixel.y < -24 || pixel.y > size.y + 24) continue;
+    const color = cloud < 25 ? '#38bdf8' : cloud < 50 ? '#22d3ee' : cloud < 75 ? '#fbbf24' : '#f8fafc';
+    const radius = 17;
+    weatherGridCtx.beginPath(); weatherGridCtx.fillStyle = 'rgba(8,18,36,.88)'; weatherGridCtx.strokeStyle = color; weatherGridCtx.lineWidth = 2;
+    weatherGridCtx.arc(pixel.x, pixel.y, radius, 0, Math.PI * 2); weatherGridCtx.fill(); weatherGridCtx.stroke();
+    weatherGridCtx.fillStyle = '#fff'; weatherGridCtx.font = '700 11px system-ui,sans-serif'; weatherGridCtx.textAlign = 'center'; weatherGridCtx.textBaseline = 'middle';
+    weatherGridCtx.fillText(Math.round(cloud) + '%', pixel.x, pixel.y); drawn++;
   }
-
-  const scale = Math.min(1, 960 / size.x, 720 / size.y);
-  const width = Math.max(1, Math.ceil(size.x * scale));
-  const height = Math.max(1, Math.ceil(size.y * scale));
-  weatherGridCanvas.width = width;
-  weatherGridCanvas.height = height;
-  const image = weatherGridCtx.createImageData(width, height);
-  const longitudes = Array.from({ length: width }, (_, x) =>
-    map.containerPointToLatLng([(x + 0.5) * size.x / width, size.y / 2]).lng);
-  const latitudes = Array.from({ length: height }, (_, y) =>
-    map.containerPointToLatLng([size.x / 2, (y + 0.5) * size.y / height]).lat);
-  const { south, north, west, east } = field.region;
-  const last = WIND_GRID_SIZE - 1;
-
-  for (let y = 0; y < height; y++) {
-    const gy = (north - latitudes[y]) / (north - south) * last;
-    if (gy < 0 || gy > last) continue;
-    const row = Math.min(last - 1, Math.floor(gy));
-    const ty = gy - row;
-    for (let x = 0; x < width; x++) {
-      const gx = (longitudes[x] - west) / (east - west) * last;
-      if (gx < 0 || gx > last) continue;
-      const col = Math.min(last - 1, Math.floor(gx));
-      const tx = gx - col;
-      const i = row * WIND_GRID_SIZE + col;
-      const a = values[i], b = values[i + 1], c = values[i + WIND_GRID_SIZE], d = values[i + WIND_GRID_SIZE + 1];
-      if (![a, b, c, d].every(Number.isFinite)) continue;
-      const top = a + (b - a) * tx;
-      const bottom = c + (d - c) * tx;
-      const cloud = Math.max(0, Math.min(100, top + (bottom - top) * ty));
-      if (cloud < 2) continue;
-
-      const t = cloud / 100;
-      const offset = (y * width + x) * 4;
-      // Neutral blue-grey for thin cloud, blending to a clear white at high cover.
-      image.data[offset] = Math.round(82 + 170 * t);
-      image.data[offset + 1] = Math.round(100 + 155 * t);
-      image.data[offset + 2] = Math.round(122 + 133 * t);
-      image.data[offset + 3] = Math.round((0.10 + 0.48 * t) * 255);
-    }
-  }
-  weatherGridCtx.putImageData(image, 0, 0);
   weatherGridKey = key;
+  if (!drawn) showRegionalWindStatus('雲量預報｜' + stamp.slice(11) + '｜ECMWF IFS・Open-Meteo：此範圍／時段無有效格點資料');
 }
-
 function syncWeatherGrid() {
   if (!regionalWindView?.field) return;
   renderWeatherGrid(regionalWindView.field, regionalWindView.stamp);
@@ -5180,7 +5182,7 @@ function showRegionalWindStatus(message, ready = false) {
 
 function syncRegionalWind() {
   if (!map) return;
-  const active = visualMode === "map" && mapContentMode === "weather"
+  const active = visualMode === "map" && (mapContentMode === "weather" || (forecastCloudOverlayActive && mapContentMode === "spot"))
     && ["wind", "rain", "clouds", "visibility", "tempHumidity"].includes(selectedWeatherLayer)
     && !(isMobileViewport() && document.body.classList.contains("mobile-tab-data"));
   const panel = document.getElementById("regionalWindLegend");
@@ -5238,7 +5240,7 @@ async function loadRegionalWind(viewport) {
   try {
     const data = await safeOpenMeteoFetch(`https://api.open-meteo.com/v1/forecast?${query}`, 10000);
     if (!Array.isArray(data) || data.length !== latitudes.length) throw new Error("Unexpected wind grid response");
-    regionalWindCache.unshift({ region, hourly: data.map(point => point?.hourly), received: Date.now() });
+    regionalWindCache.unshift({ region, hourly: data.map(point => point?.hourly), modelPoints: data.map((point, index) => ({ lat: Number.isFinite(point?.latitude) ? point.latitude : Number(latitudes[index]), lon: Number.isFinite(point?.longitude) ? point.longitude : Number(longitudes[index]) })), received: Date.now() });
     regionalWindCache.length = Math.min(regionalWindCache.length, 4);
   } catch {
     regionalWindFailure = { region, time: Date.now() };
@@ -5637,7 +5639,12 @@ function setMapContentMode(mode) {
   document.getElementById("mapFirePanel").hidden = weather || visualMode !== "map";
   document.getElementById("mapClickModeGroup").style.display = weather ? "none" : (visualMode === "map" ? "inline-flex" : "none");
   document.getElementById("mapAzPill").style.display = weather ? "none" : "inline-flex";
+  document.getElementById("btnForecastCloudOverlay").hidden = weather;
+  document.getElementById("spotCloudFieldControl").hidden = weather || !forecastCloudOverlayActive;
   if (weather) {
+    forecastCloudOverlayActive = false;
+    document.getElementById("btnForecastCloudOverlay").classList.remove("active");
+    document.getElementById("btnForecastCloudOverlay").setAttribute("aria-pressed", "false");
     setWeatherLayer("wind");
   } else {
     selectedWeatherLayer = "";
