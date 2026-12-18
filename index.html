@@ -1337,13 +1337,13 @@
 
     <!-- 100km 遠距 DEM 山脊遮蔽 -->
     <div class="section-title">
-      <span>⛰️ 100km 遠距 DEM 山脊遮蔽</span>
+      <span>⛰️ 100km 遠距 DEM 地形模型</span>
       <span id="demStatusTag" style="font-size:12px;color:#38bdf8;">就緒</span>
     </div>
     <div class="dem-box">
       <div class="grid-2" style="margin-bottom:6px;">
         <div>
-          <div class="stat-label">最高山脊遮蔽角</div>
+          <div class="stat-label">相機朝向最高山脊遮蔽角</div>
           <div class="stat-val highlight-warn" id="ridgeAngleText">0.00°</div>
         </div>
         <div>
@@ -1708,13 +1708,14 @@
     <label for="tdxIdInput" class="stat-label">TDX Client ID</label>
     <input type="text" id="tdxIdInput" autocomplete="off" spellcheck="false">
     <label for="tdxSecretInput" class="stat-label">TDX Client Secret</label>
-    <input type="password" id="tdxSecretInput" autocomplete="off" placeholder="留空可沿用已儲存的密鑰">
+    <div class="stat-label" style="margin-bottom:6px;">Client ID 儲存於本機；Client Secret 僅保留於本次瀏覽器工作階段，關閉瀏覽器後需重新輸入。</div>
+    <input type="password" id="tdxSecretInput" autocomplete="off" placeholder="本次工作階段已輸入時可留空">
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
       <button type="button" class="btn-tool primary" onclick="saveTdxSettings()">儲存並載入</button>
       <button type="button" class="btn-tool" onclick="enableAndLoadTdx()">重新載入</button>
       <button type="button" class="btn-tool" onclick="clearTdxSettings()">清除 TDX 金鑰</button>
     </div>
-    <div id="tdxStatus" class="stat-label" role="status" style="margin-bottom:12px;">金鑰儲存在此瀏覽器。</div>
+    <div id="tdxStatus" class="stat-label" role="status" style="margin-bottom:12px;">Client ID 儲存於本機；Client Secret 僅存於本次工作階段。</div>
 
     <div style="font-size:13.5px;font-weight:700;color:#34d399;margin-bottom:5px;">🧭 新增 / 定位自訂機位</div>
     <div style="display:flex;gap:6px;margin-bottom:6px;">
@@ -2151,6 +2152,7 @@ let mapClickMode = "camera";
 let currentDemProfile = null;
 let demDebounceTimer = null;
 const demCache = new Map();
+const demDirectionalInFlight = new Map();
 
 let currentWxData = null;
 let weatherRevision = 0;
@@ -2241,10 +2243,10 @@ function updateDataModeBanner() {
   const hasDem = !!(currentDemProfile && currentDemProfile.isOnlineDem);
   const netTag = isBrowserOnline ? "線上" : "📴 離線";
   if (isBrowserOnline && hasWx && hasDem) {
-    banner.textContent = "🌐 資料模式：即時預報與 100km DEM 實測地形";
+    banner.textContent = "🌐 資料模式：即時預報與 100km DEM 地形模型";
     banner.style.color = "#34d399";
   } else if (hasWx || hasDem) {
-    banner.textContent = `${netTag}快取模式（氣象:${hasWx ? "就緒" : "無"} ｜ DEM:${hasDem ? "實測" : "0°基準"}）`;
+    banner.textContent = `${netTag}快取模式（氣象:${hasWx ? "就緒" : "無"} ｜ DEM:${hasDem ? "模型就緒" : "0°基準"}）`;
     banner.style.color = "#fbbf24";
   } else {
     banner.textContent = `${netTag}純天文模式：本地日出月落/銀河＋0° 地形基準`;
@@ -2253,25 +2255,45 @@ function updateDataModeBanner() {
 }
 
 function computePhotographyScore(hourlyData, dateStr, hh, elev, remLow = null, sunAlt = 0, moonIllum = 0, moonAlt = -10, gcAlt = -10) {
+  const noData = (tag, verdict) => ({
+    score: null, fireScore: null, seaScore: null, astroScore: null,
+    tag, verdict, color: "#94a3b8", isFog: false, dataValid: false
+  });
   if (!hourlyData || !Array.isArray(hourlyData.time)) {
-    return { score: 50, fireScore: 50, seaScore: 50, astroScore: 50, tag: "⏳ 載入中", verdict: "正在讀取氣象預報...", color: "#38bdf8", isFog: false };
+    return noData("⏳ 氣象資料不足", "尚未取得可用的逐時氣象資料；不計分，也不列入機位排名。");
   }
   const idx = findHourlyIndex(hourlyData, dateStr, hh);
   if (idx === -1) {
-    return { score: 50, fireScore: 50, seaScore: 50, astroScore: 50, tag: "📅 超出預報範圍", verdict: "所選日期超出 7 日預報區間", color: "#94a3b8", isFog: false };
+    return noData("📅 超出預報範圍", "所選日期或時刻不在目前預報資料範圍內；不計分。");
+  }
+  // Layered cloud data is essential for these photography scores. Never fabricate
+  // low/mid/high cloud cover from total cloud cover or silently substitute defaults.
+  const required = [
+    "temperature_2m", "relative_humidity_2m", "dew_point_2m",
+    "precipitation_probability", "cloud_cover_low", "cloud_cover_mid",
+    "cloud_cover_high", "wind_speed_10m", "wind_direction_10m"
+  ];
+  const missing = required.filter(k => !Array.isArray(hourlyData[k]) || !Number.isFinite(hourlyData[k][idx]));
+  if (missing.length) {
+    const missingNames = missing.map(k => ({
+      temperature_2m: "氣溫", relative_humidity_2m: "濕度", dew_point_2m: "露點",
+      precipitation_probability: "降雨機率", cloud_cover_low: "低雲", cloud_cover_mid: "中雲",
+      cloud_cover_high: "高雲", wind_speed_10m: "風速", wind_direction_10m: "風向"
+    }[k] || k));
+    return noData("⚠️ 預報欄位不完整", `缺少${missingNames.join("、")}資料；為避免錯誤評分，這個時段不列入排名。`);
   }
 
-  const safe = (arr, fb = 0) => (arr && typeof arr[idx] === "number" && !isNaN(arr[idx]) ? arr[idx] : fb);
-  const temp = safe(hourlyData.temperature_2m, 20);
-  const rh = safe(hourlyData.relative_humidity_2m, 70);
-  const dew = safe(hourlyData.dew_point_2m, 15);
-  const pop = safe(hourlyData.precipitation_probability, 10);
-  const cTotal = safe(hourlyData.cloud_cover, 30);
-  const cLow = safe(hourlyData.cloud_cover_low, 15);
-  const cMid = safe(hourlyData.cloud_cover_mid, 15);
-  const cHigh = safe(hourlyData.cloud_cover_high, 20);
-  const windSpd = safe(hourlyData.wind_speed_10m, 10);
-  const windDir = safe(hourlyData.wind_direction_10m, 45);
+  const value = k => hourlyData[k][idx];
+  const temp = value("temperature_2m");
+  const rh = value("relative_humidity_2m");
+  const dew = value("dew_point_2m");
+  const pop = value("precipitation_probability");
+  const cTotal = Number.isFinite(hourlyData.cloud_cover?.[idx]) ? hourlyData.cloud_cover[idx] : null;
+  const cLow = value("cloud_cover_low");
+  const cMid = value("cloud_cover_mid");
+  const cHigh = value("cloud_cover_high");
+  const windSpd = value("wind_speed_10m");
+  const windDir = value("wind_direction_10m");
 
   const spread = Math.max(0, temp - dew);
   const lclAboveGround = spread * 125;
@@ -2284,12 +2306,14 @@ function computePhotographyScore(hourlyData, dateStr, hh, elev, remLow = null, s
   else fireScore -= 10;
   if (cMid >= 15 && cMid <= 50) fireScore += 10;
   fireScore -= cLow * 0.45;
-  if (remLow !== null) {
+  if (remLow !== null && Number.isFinite(remLow)) {
     if (remLow < 20) fireScore += 20;
     else if (remLow > 65) fireScore -= 35;
   }
   if (pop >= 50) fireScore -= 30;
-  fireScore = Math.max(5, Math.min(99, Math.round(fireScore)));
+  // Fire-cloud color is a twilight phenomenon; suppress misleading daytime/deep-night scores.
+  if (!Number.isFinite(sunAlt) || sunAlt < -12 || sunAlt > 6) fireScore = 0;
+  else fireScore = Math.max(5, Math.min(99, Math.round(fireScore)));
 
   let seaScore = Number.isFinite(elev) ? 20 : null;
   if (elev >= 600 && cLow >= 45) {
@@ -2316,52 +2340,41 @@ function computePhotographyScore(hourlyData, dateStr, hh, elev, remLow = null, s
   if (isFog && elev >= 600 && !isNightMode) mainScore = Math.min(mainScore, 35);
 
   let tag = "⛅ 一般風景條件";
-  let verdict = `總雲量 ${cTotal}%，高雲 ${cHigh}% / 低雲 ${cLow}%。`;
+  let verdict = `總雲量 ${cTotal === null ? "無資料" : `${cTotal}%`}，高雲 ${cHigh}% / 低雲 ${cLow}%。`;
   let color = mainScore >= 75 ? "#34d399" : (mainScore >= 45 ? "#fbbf24" : "#f87171");
-
   if (pop >= 60) {
     tag = "🌧️ 降雨警戒";
     verdict = `降雨機率高達 ${pop}%，不建議架設相機器材。`;
     color = "#f87171";
   } else if (isFog) {
     tag = "🌫️ 起霧白牆＆結露警告";
-    verdict = `露點溫差僅 ${spread.toFixed(1)}°C（濕度 ${rh}%），機位恐在霧中且鏡頭極易結露，務必開啟除霧帶。`;
+    verdict = `露點溫差僅 ${spread.toFixed(1)}°C（濕度 ${rh}%），機位恐在霧中且鏡頭極易結露，務必留意除霧。`;
     color = "#fb923c";
   } else if (isNightMode) {
     if (astroScore >= 75) {
-      tag = "🌌 極佳銀河星空條件";
-      verdict = `低雲僅 ${cLow}%，${moonAlt > 0 ? `月光照明 ${moonIllum.toFixed(0)}% 略有干擾` : "無月光干擾"}，通透度極佳。`;
+      tag = "🌌 銀河星空條件良好";
+      verdict = `低雲 ${cLow}%，${moonAlt > 0 ? `月光照明 ${moonIllum.toFixed(0)}% 可能干擾` : "目前月亮在地平線下"}；仍需留意銀心高度與現場能見度。`;
       color = "#c084fc";
-    } else if (seaScore >= 72) {
-      tag = "🌃 高山琉璃光潛力";
-      verdict = `海拔 ${elev}m 搭配低雲 ${cLow}%，雲底低於機位，適合拍攝城市琉璃光。`;
-      color = "#38bdf8";
     } else {
       tag = "☁️ 夜間雲層偏厚";
       verdict = `低中雲覆蓋較高（低雲 ${cLow}%），星空易被雲層遮蔽。`;
     }
-  } else {
-    if (seaScore >= fireScore && seaScore >= 70) {
-      tag = "🌊 高山雲海／雲瀑潛力";
-      verdict = `推算雲底低於機位，低雲 ${cLow}%${isNEMonsoon ? "＋東北季風推升" : ""}，雲海機率高。`;
-      color = "#38bdf8";
-    } else if (fireScore >= 72) {
-      tag = "🔥 火燒雲霞光潛力高";
-      verdict = `高雲 ${cHigh}% 利於漫射霞光，${remLow !== null ? `遠端 50km 低雲僅 ${remLow}%` : "光路通透"}，建議提前卡位。`;
-      color = "#f97316";
-    } else if (remLow !== null && remLow >= 65) {
-      tag = "🧱 遠端低雲牆遮擋";
-      verdict = `遠方 50km 地平線低雲達 ${remLow}%，低空日出／夕陽容易被雲牆擋住。`;
-      color = "#fb923c";
-    }
+  } else if (seaScore !== null && seaScore >= fireScore && seaScore >= 70) {
+    tag = "🌊 高山雲海潛力";
+    verdict = `低雲 ${cLow}%，露點差推估離地雲底約 ${Math.round(lclAboveGround)}m；這是潛力指數，不是雲海機率。`;
+    color = "#38bdf8";
+  } else if (fireScore >= 72) {
+    tag = "🔥 晨昏霞光條件值得留意";
+    verdict = `太陽仰角 ${sunAlt.toFixed(1)}°，高雲 ${cHigh}%；遠端低雲 ${remLow !== null ? `${remLow}%` : "無資料"}。此分數是條件指數，非火燒雲發生機率。`;
+    color = "#f97316";
+  } else if (remLow !== null && remLow >= 65) {
+    tag = "🧱 遠端低雲牆遮擋";
+    verdict = `遠方 50km 地平線低雲達 ${remLow}%，低空日出／夕陽容易被雲牆擋住。`;
+    color = "#fb923c";
   }
-
-  if (windSpd >= 25) {
-    verdict += ` 💨 陣風 ${windSpd} km/h，長焦/長曝請降低腳架重心。`;
-  }
-
+  if (windSpd >= 25) verdict += ` 💨 風速 ${windSpd} km/h，長焦/長曝請降低腳架重心。`;
   if (seaScore === null) verdict += " 海拔未取得，雲海評分暫缺。";
-  return { score: mainScore, fireScore, seaScore, astroScore, tag, verdict, color, isFog };
+  return { score: mainScore, fireScore, seaScore, astroScore, tag, verdict, color, isFog, dataValid: true };
 }
 
 function setRadarFilter(mode) {
@@ -2383,8 +2396,8 @@ async function runSpotFinderRadar(forceToast = false) {
 
   const candidates = allSpots.map(s => ({
     ...s, distKm: computeGeodesicMetrics(currentLat, currentLon, currentElev, s.lat, s.lon, s.elev).distKm
-  })).filter(s => s.isCustom || s.distKm <= 85)
-    .sort((a, b) => Number(b.isCustom) - Number(a.isCustom) || (a.isCustom ? 0 : a.distKm - b.distKm))
+  })).filter(s => Number.isFinite(s.distKm) && s.distKm <= 80)
+    .sort((a, b) => a.distKm - b.distKm)
     .slice(0, 12);
 
   const uncached = candidates.filter(s => !wxCache.has(`${s.lat.toFixed(2)}_${s.lon.toFixed(2)}`));
@@ -2408,14 +2421,16 @@ async function runSpotFinderRadar(forceToast = false) {
   const dateStr = document.getElementById("datePicker").value;
   const mins = parseInt(document.getElementById("minuteSlider").value, 10);
   const hh = String(Math.floor(mins / 60)).padStart(2, "0");
+  const mm = String(mins % 60).padStart(2, "0");
+  const selectedDate = new Date(Date.parse(`${dateStr}T${hh}:${mm}:00+08:00`));
 
   spotRadarScores = candidates.map(s => {
     const hData = wxCache.get(`${s.lat.toFixed(2)}_${s.lon.toFixed(2)}`);
-    const evalRes = computePhotographyScore(hData, dateStr, hh, s.elev);
-    return {
-      ...s,
-      ...evalRes
-    };
+    const sun = getSunPosition(s.lat, s.lon, selectedDate);
+    const moon = getMoonPosition(s.lat, s.lon, selectedDate);
+    const gc = getGalacticCenterPosition(s.lat, s.lon, selectedDate);
+    const evalRes = computePhotographyScore(hData, dateStr, hh, s.elev, null, sun.alt, moon.illum, moon.alt, gc.alt);
+    return { ...s, ...evalRes };
   });
 
   renderTopSpotsList();
@@ -2424,15 +2439,14 @@ async function runSpotFinderRadar(forceToast = false) {
 
 function renderTopSpotsList() {
   const container = document.getElementById("topSpotsListContainer");
-  if (!container || spotRadarScores.length === 0) return;
-
-  const sorted = [...spotRadarScores].sort((a, b) => {
-    if (radarFilterMode === "fire") return b.fireScore - a.fireScore;
-    if (radarFilterMode === "sea") return (b.seaScore ?? -1) - (a.seaScore ?? -1);
-    if (radarFilterMode === "astro") return b.astroScore - a.astroScore;
-    return b.score - a.score;
-  });
-
+  if (!container) return;
+  const scoreKey = radarFilterMode === "fire" ? "fireScore" : radarFilterMode === "sea" ? "seaScore" : radarFilterMode === "astro" ? "astroScore" : "score";
+  const sorted = spotRadarScores.filter(s => s.dataValid && Number.isFinite(s[scoreKey]))
+    .sort((a, b) => b[scoreKey] - a[scoreKey]);
+  if (!sorted.length) {
+    container.innerHTML = `<div style="padding:12px;color:#fbbf24;font-size:12px;line-height:1.6;">目前沒有足夠完整的逐時氣象資料可供排名。缺少分層雲量或其他必要欄位的機位會暫時排除，不以預設分數充數。</div>`;
+    return;
+  }
   const top3 = sorted.slice(0, 3);
   container.innerHTML = top3.map((item, idx) => {
     const dispScore = radarFilterMode === "fire" ? item.fireScore
@@ -2726,21 +2740,22 @@ async function fetchMetNorwayHourly(lat, lon) {
     const iso = `${tw.getUTCFullYear()}-${String(tw.getUTCMonth()+1).padStart(2,"0")}-${String(tw.getUTCDate()).padStart(2,"0")}T${String(tw.getUTCHours()).padStart(2,"0")}:00`;
     const inst = item.data?.instant?.details || {};
     const next1 = item.data?.next_1_hours?.details || item.data?.next_6_hours?.details || {};
-    const t = inst.air_temperature ?? 20;
-    const rh = inst.relative_humidity ?? 70;
-    const cc = inst.cloud_area_fraction ?? 0;
+    const t = Number.isFinite(inst.air_temperature) ? inst.air_temperature : null;
+    const rh = Number.isFinite(inst.relative_humidity) ? inst.relative_humidity : null;
+    const cc = Number.isFinite(inst.cloud_area_fraction) ? inst.cloud_area_fraction : null;
     out.time.push(iso);
     out.temperature_2m.push(t);
     out.relative_humidity_2m.push(rh);
-    out.dew_point_2m.push(Number((t - ((100 - rh) / 5.0)).toFixed(1)));
-    out.precipitation_probability.push(next1.probability_of_precipitation ?? (next1.precipitation_amount > 0 ? 70 : 10));
+    out.dew_point_2m.push(Number.isFinite(t) && Number.isFinite(rh) ? Number((t - ((100 - rh) / 5.0)).toFixed(1)) : null);
+    out.precipitation_probability.push(Number.isFinite(next1.probability_of_precipitation) ? next1.probability_of_precipitation : null);
     out.cloud_cover.push(cc);
-    out.cloud_cover_low.push(Math.round(cc * 0.55));
-    out.cloud_cover_mid.push(Math.round(cc * 0.3));
-    out.cloud_cover_high.push(Math.round(cc * 0.25));
-    out.visibility.push(15000);
-    out.wind_speed_10m.push(Number(((inst.wind_speed ?? 2) * 3.6).toFixed(1)));
-    out.wind_direction_10m.push(inst.wind_from_direction ?? 0);
+    // MET Norway compact response does not provide reliable low/mid/high cloud layers here.
+    out.cloud_cover_low.push(null);
+    out.cloud_cover_mid.push(null);
+    out.cloud_cover_high.push(null);
+    out.visibility.push(null);
+    out.wind_speed_10m.push(Number.isFinite(inst.wind_speed) ? Number((inst.wind_speed * 3.6).toFixed(1)) : null);
+    out.wind_direction_10m.push(Number.isFinite(inst.wind_from_direction) ? inst.wind_from_direction : null);
   }
   return out;
 }
@@ -2906,10 +2921,10 @@ function renderHourlyWeather() {
   const evalObj = computePhotographyScore(currentWxData, dateStr, hh, currentElev, remLow, sun.alt, moon.illum, moon.alt, gc.alt);
 
   if (ringEl) {
-    ringEl.style.setProperty("--score", evalObj.score);
+    ringEl.style.setProperty("--score", Number.isFinite(evalObj.score) ? evalObj.score : 0);
     ringEl.style.setProperty("--ring-color", evalObj.color);
   }
-  if (numEl) numEl.textContent = evalObj.score;
+  if (numEl) numEl.textContent = Number.isFinite(evalObj.score) ? evalObj.score : "—";
   if (tagEl) {
     tagEl.textContent = evalObj.tag;
     tagEl.style.color = evalObj.color;
@@ -2918,7 +2933,7 @@ function renderHourlyWeather() {
 
   if (evalObj.score < 45 && spotRadarScores.length > 0) {
     const altSpot = [...spotRadarScores]
-      .filter(s => s.score >= 65 && Math.abs(s.lat - currentLat) > 0.005)
+      .filter(s => s.dataValid && Number.isFinite(s.score) && s.score >= 65 && Math.abs(s.lat - currentLat) > 0.005)
       .sort((a, b) => b.score - a.score)[0];
     if (altSpot) {
       const sName = altSpot.name.replace(/^\[.*?\]\s*/, "");
@@ -2961,12 +2976,12 @@ async function computeTerrainHorizon(lat, lon, observerElev, azDeg) {
     document.getElementById("demProfileSvg").replaceChildren();
     return;
   }
-  const bucketAz = Math.round(azDeg / 2) * 2;
-  const cacheKey = `100km25_${lat.toFixed(3)}_${lon.toFixed(3)}_${bucketAz}`;
+  const bucketAz = ((Math.round(azDeg) % 360) + 360) % 360;
+  const cacheKey = `100km1_${lat.toFixed(3)}_${lon.toFixed(3)}_${bucketAz}`;
 
   const distancesKm = [];
-  for (let i = 1; i <= 16; i++) distancesKm.push(i * 1.25);
-  for (let j = 1; j <= 9; j++) distancesKm.push(20.0 + j * 8.88);
+  for (let d = 1; d <= 20; d += 1) distancesKm.push(d);
+  for (let d = 25; d <= 100; d += 5) distancesKm.push(d);
 
   const sampleCoords = distancesKm.map(d => projectDestination(lat, lon, azDeg, d));
   let elevations = new Array(distancesKm.length).fill(observerElev);
@@ -2975,7 +2990,7 @@ async function computeTerrainHorizon(lat, lon, observerElev, azDeg) {
   if (demCache.has(cacheKey)) {
     elevations = demCache.get(cacheKey);
     isOnlineDem = true;
-    statusTag.textContent = "⚡ 100km 快取";
+    statusTag.textContent = "⚡ 100km DEM 快取";
   } else {
     statusTag.textContent = "⏳ 計算中...";
     try {
@@ -2987,7 +3002,7 @@ async function computeTerrainHorizon(lat, lon, observerElev, azDeg) {
         demCache.set(cacheKey, elevations);
         savePersistentCache(STORAGE_KEY_DEM_CACHE, demCache, 30);
         isOnlineDem = true;
-        statusTag.textContent = "✅ 100km 實測";
+        statusTag.textContent = "✅ 100km DEM 模型";
       }
     } catch (e) {
       statusTag.textContent = "📴 離線 0° 基準";
@@ -3018,6 +3033,88 @@ async function computeTerrainHorizon(lat, lon, observerElev, azDeg) {
   renderDemAnalytics();
 }
 
+async function getTerrainHorizonForAz(lat, lon, observerElev, azDeg) {
+  if (![lat, lon, observerElev, azDeg].every(Number.isFinite)) return null;
+  const az = ((Math.round(azDeg) % 360) + 360) % 360;
+  const cacheKey = `100km1_${lat.toFixed(3)}_${lon.toFixed(3)}_${az}`;
+  const distancesKm = [];
+  for (let d = 1; d <= 20; d += 1) distancesKm.push(d);
+  for (let d = 25; d <= 100; d += 5) distancesKm.push(d);
+  let elevations = demCache.get(cacheKey);
+  if (!Array.isArray(elevations) || elevations.length !== distancesKm.length) {
+    if (demDirectionalInFlight.has(cacheKey)) return demDirectionalInFlight.get(cacheKey);
+    const task = (async () => {
+      const coords = distancesKm.map(d => projectDestination(lat, lon, az, d));
+      const lats = coords.map(c => c[0].toFixed(4)).join(",");
+      const lons = coords.map(c => c[1].toFixed(4)).join(",");
+      const json = await safeOpenMeteoFetch(`https://api.open-meteo.com/v1/elevation?latitude=${lats}&longitude=${lons}`, 6500);
+      if (!Array.isArray(json?.elevation) || json.elevation.length !== distancesKm.length || !json.elevation.every(Number.isFinite)) return null;
+      demCache.set(cacheKey, json.elevation);
+      savePersistentCache(STORAGE_KEY_DEM_CACHE, demCache, 30);
+      return json.elevation;
+    })().finally(() => demDirectionalInFlight.delete(cacheKey));
+    demDirectionalInFlight.set(cacheKey, task);
+    elevations = await task;
+  }
+  if (!Array.isArray(elevations)) return null;
+  const rEff = 6371000 * (4 / 3);
+  let maxAngleDeg = -90;
+  let ridgePoint = null;
+  for (let i = 0; i < distancesKm.length; i++) {
+    const distM = distancesKm[i] * 1000;
+    const drop = distM * distM / (2 * rEff);
+    const angle = Math.atan2((elevations[i] - observerElev) - drop, distM) * DEG;
+    if (angle > maxAngleDeg) {
+      maxAngleDeg = angle;
+      ridgePoint = { distKm: distancesKm[i], elev: Math.round(elevations[i]), angleDeg: angle };
+    }
+  }
+  return { azDeg: az, maxAngleDeg: Math.max(0, maxAngleDeg), rawMaxAngleDeg: maxAngleDeg, ridgePoint };
+}
+
+async function updateDirectionalDemAnalytics(lat, lon, elev, utcDate, dateStr, currentSun, currentGc) {
+  const baseRiseSet = findDailyCrossing(lat, lon, dateStr, getSunPosition, -0.833);
+  const riseAz = baseRiseSet.rise?.az ?? currentSun.az;
+  const setAz = baseRiseSet.set?.az ?? currentSun.az;
+  let profiles;
+  try {
+    profiles = await Promise.all([
+      getTerrainHorizonForAz(lat, lon, elev, currentSun.az),
+      getTerrainHorizonForAz(lat, lon, elev, currentGc.az),
+      getTerrainHorizonForAz(lat, lon, elev, riseAz),
+      getTerrainHorizonForAz(lat, lon, elev, setAz)
+    ]);
+  } catch (e) {
+    document.getElementById("effectiveSunText").textContent = "DEM 方向資料暫不可用";
+    document.getElementById("clearanceDeltaText").textContent = "地形服務暫時無法回應；未以相機朝向代替太陽／銀心方位。";
+    document.getElementById("heroRidgeClear").textContent = "—";
+    return;
+  }
+  const [sunNowHorizon, gcHorizon, riseHorizon, setHorizon] = profiles;
+  const minsNow = parseInt(document.getElementById("minuteSlider")?.value || "0", 10);
+  const hhNow = String(Math.floor(minsNow / 60)).padStart(2, "0");
+  const mmNow = String(minsNow % 60).padStart(2, "0");
+  const selectedMsNow = Date.parse(`${dateStr}T${hhNow}:${mmNow}:00+08:00`);
+  if (lat !== currentLat || lon !== currentLon || dateStr !== document.getElementById("datePicker")?.value || selectedMsNow !== utcDate.getTime()) return;
+  if (!sunNowHorizon || !gcHorizon || !riseHorizon || !setHorizon) {
+    document.getElementById("effectiveSunText").textContent = "DEM 方向資料暫不可用";
+    document.getElementById("clearanceDeltaText").textContent = "太陽／銀心方向地形資料不完整，未以相機朝向代替。";
+    document.getElementById("heroRidgeClear").textContent = "—";
+    return;
+  }
+  const riseEvents = findDailyCrossing(lat, lon, dateStr, getSunPosition, riseHorizon.maxAngleDeg > 0.05 ? riseHorizon.maxAngleDeg : -0.833);
+  const setEvents = findDailyCrossing(lat, lon, dateStr, getSunPosition, setHorizon.maxAngleDeg > 0.05 ? setHorizon.maxAngleDeg : -0.833);
+  const riseTime = riseEvents.rise?.time ?? "--:--";
+  const setTime = setEvents.set?.time ?? "--:--";
+  document.getElementById("effectiveSunText").textContent = `${riseTime} / ${setTime}`;
+  const sunClearance = currentSun.alt - sunNowHorizon.maxAngleDeg;
+  const gcClearance = currentGc.alt - gcHorizon.maxAngleDeg;
+  document.getElementById("clearanceDeltaText").innerHTML =
+    `依各自方位 DEM：<strong style="color:${sunClearance >= 0 ? "#34d399" : "#fb923c"};">太陽 ${sunClearance >= 0 ? "+" : ""}${sunClearance.toFixed(1)}°</strong> ｜ <strong style="color:${gcClearance >= 0 ? "#c084fc" : "#94a3b8"};">銀心 ${gcClearance >= 0 ? "+" : ""}${gcClearance.toFixed(1)}°</strong>`;
+  document.getElementById("heroRidgeClear").innerHTML =
+    `${riseTime} (<span style="color:${sunClearance >= 0 ? "#34d399" : "#fb923c"};">${sunClearance >= 0 ? "+" : ""}${sunClearance.toFixed(1)}°</span>)`;
+}
+
 function renderDemAnalytics() {
   if (!currentDemProfile) return;
   const dateStr = document.getElementById("datePicker").value;
@@ -3030,22 +3127,11 @@ function renderDemAnalytics() {
   const ridgePt = currentDemProfile.ridgePoint;
 
   document.getElementById("ridgeAngleText").textContent = (ridgePt && currentDemProfile.rawMaxAngleDeg > 0.05)
-    ? `+${ridgeAngle.toFixed(2)}° (@${ridgePt.distKm.toFixed(0)}km)` : `0.00° (無高聳遮蔽)`;
-
-  const effAlt = ridgeAngle > 0.05 ? Number(ridgeAngle.toFixed(2)) : -0.833;
-  let effSun = dailyAstroCache.effSunMap.get(effAlt);
-  if (!effSun) {
-    effSun = findDailyCrossing(currentLat, currentLon, dateStr, getSunPosition, effAlt);
-    dailyAstroCache.effSunMap.set(effAlt, effSun);
-  }
-  document.getElementById("effectiveSunText").textContent = `${effSun.rise ? effSun.rise.time : "--:--"} / ${effSun.set ? effSun.set.time : "--:--"}`;
-
-  const sunClearance = sun.alt - ridgeAngle;
-  const gcClearance = gc.alt - ridgeAngle;
-  document.getElementById("clearanceDeltaText").innerHTML =
-    `淨仰角差：<strong style="color:${sunClearance >= 0 ? "#34d399" : "#fb923c"};">太陽 ${sunClearance >= 0 ? "+" : ""}${sunClearance.toFixed(1)}°</strong> ｜ <strong style="color:${gcClearance >= 0 ? "#c084fc" : "#94a3b8"};">銀心 ${gcClearance >= 0 ? "+" : ""}${gcClearance.toFixed(1)}°</strong>`;
-  document.getElementById("heroRidgeClear").innerHTML =
-    `${effSun.rise ? effSun.rise.time : "--:--"} (<span style="color:${sunClearance >= 0 ? "#34d399" : "#fb923c"};">${sunClearance >= 0 ? "+" : ""}${sunClearance.toFixed(1)}°</span>)`;
+    ? `+${ridgeAngle.toFixed(2)}° (@${ridgePt.distKm.toFixed(0)}km)` : `0.00° (相機方向)`;
+  document.getElementById("effectiveSunText").textContent = "計算日出／日落方位地形…";
+  document.getElementById("clearanceDeltaText").textContent = "正在依太陽與銀心各自方位計算地形遮蔽…";
+  document.getElementById("heroRidgeClear").textContent = "計算中…";
+  updateDirectionalDemAnalytics(currentLat, currentLon, currentElev, utcDate, dateStr, sun, gc);
 
   const svg = document.getElementById("demProfileSvg");
   const pts = currentDemProfile.points;
@@ -3694,7 +3780,9 @@ const TDX_SECRET_KEY = "tw_ss_tdx_secret";
 const tdxCredentials = { id: "", secret: "" };
 try {
   tdxCredentials.id = localStorage.getItem(TDX_ID_KEY) || "";
-  tdxCredentials.secret = localStorage.getItem(TDX_SECRET_KEY) || "";
+  tdxCredentials.secret = sessionStorage.getItem(TDX_SECRET_KEY) || "";
+  // Remove any legacy persistent secret from local storage.
+  localStorage.removeItem(TDX_SECRET_KEY);
 } catch {}
 
 let tdxCameras = [];
@@ -3727,7 +3815,7 @@ function saveTdxSettings() {
   secretInput.value = "";
   try {
     localStorage.setItem(TDX_ID_KEY, id);
-    localStorage.setItem(TDX_SECRET_KEY, secret);
+    sessionStorage.setItem(TDX_SECRET_KEY, secret);
   } catch {
     showToast("瀏覽器無法儲存 TDX 金鑰，本次開啟仍可使用");
   }
@@ -3743,6 +3831,7 @@ function clearTdxSettings() {
   try {
     localStorage.removeItem(TDX_ID_KEY);
     localStorage.removeItem(TDX_SECRET_KEY);
+    sessionStorage.removeItem(TDX_SECRET_KEY);
   } catch {
     showToast("瀏覽器無法存取已儲存的 TDX 金鑰");
   }
