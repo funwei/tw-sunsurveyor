@@ -2630,6 +2630,8 @@ function updateCwaObservationSummary() {
     return;
   }
   if (!Array.isArray(cwaStationsCache)) {
+    const cwaStatus = document.getElementById("cwaStatusLabel")?.textContent || "";
+    if (cwaStatus.includes("CWA 連線失敗")) { el.textContent = `📡 鄰站實測暫不可用：${cwaStatus}`; return; }
     el.textContent = "📡 CWA 鄰站實測：載入中或尚無資料";
     return;
   }
@@ -2674,7 +2676,7 @@ function updateCwaObservationSummary() {
   const tempText = temp === null ? "—" : `${temp.toFixed(1)}°C`;
   const humidityText = humidity === null ? "—" : `${humidity.toFixed(0)}%`;
   const windText = wind === null ? "—" : `${(wind * 3.6).toFixed(1)} km/h`;
-  el.textContent = `📡 CWA 實測｜${name}（距 ${nearest.distanceKm.toFixed(1)} km）｜${timeText}｜${tempText}／濕度 ${humidityText}／風 ${windText}／當日累積雨量 ${rainText}`;
+  el.textContent = `📡 CWA 實測｜${name}（距 ${nearest.distanceKm.toFixed(1)} km）｜觀測 ${timeText}｜取得 ${new Date(cwaLastFetchTime).toLocaleString("zh-TW",{timeZone:"Asia/Taipei",hour12:false})}｜${tempText}／濕度 ${humidityText}／風 ${windText}／當日累積雨量 ${rainText}`;
 }
 
 function renderCwaNearestStations() {
@@ -2853,7 +2855,7 @@ async function fetchMetNorwayHourly(lat, lon) {
   const json = await res.json();
   const ts = json?.properties?.timeseries || [];
   const out = {
-    _source: "MET Norway",
+    _source: "MET Norway", _model: "MET Norway",
     time: [], temperature_2m: [], relative_humidity_2m: [], dew_point_2m: [],
     precipitation_probability: [], cloud_cover: [], cloud_cover_low: [],
     cloud_cover_mid: [], cloud_cover_high: [], visibility: [],
@@ -2895,7 +2897,7 @@ async function fetchHourlyWithFallback(lat, lon) {
         const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(3)}&longitude=${lon.toFixed(3)}&hourly=temperature_2m,relative_humidity_2m,dew_point_2m,precipitation_probability,cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,visibility,wind_speed_10m,wind_direction_10m,weather_code,wind_gusts_10m,precipitation&daily=weather_code&forecast_days=7&timezone=Asia%2FTaipei&models=ecmwf_ifs`;
         const json = await safeOpenMeteoFetch(url, 7500);
         if (json?.hourly?.time?.length > 0) {
-          json.hourly._source = "Open-Meteo"; json.hourly._daily=json.daily;
+          json.hourly._source = "Open-Meteo"; json.hourly._model = "ECMWF IFS"; json.hourly._gridLatitude = json.latitude; json.hourly._gridLongitude = json.longitude; json.hourly._daily=json.daily;
           wxCache.set(cacheKey, json.hourly);
           savePersistentCache(STORAGE_KEY_WX_CACHE, wxCache, 25);
           return json.hourly;
@@ -2938,8 +2940,8 @@ async function fetchWeatherForecast(lat, lon, forceRemote = false) {
       const batchJson = await safeOpenMeteoFetch(batchUrl, 8000);
       if (revision !== weatherRevision) return;
       if (Array.isArray(batchJson) && batchJson.length >= 2 && batchJson[0]?.hourly && batchJson[1]?.hourly) {
-        batchJson[0].hourly._source = "Open-Meteo"; batchJson[0].hourly._daily=batchJson[0].daily;
-        batchJson[1].hourly._source = "Open-Meteo"; batchJson[1].hourly._daily=batchJson[1].daily;
+        batchJson[0].hourly._source = "Open-Meteo"; batchJson[0].hourly._model = "ECMWF IFS"; batchJson[0].hourly._gridLatitude = batchJson[0].latitude; batchJson[0].hourly._gridLongitude = batchJson[0].longitude; batchJson[0].hourly._daily=batchJson[0].daily;
+        batchJson[1].hourly._source = "Open-Meteo"; batchJson[1].hourly._model = "ECMWF IFS"; batchJson[1].hourly._gridLatitude = batchJson[1].latitude; batchJson[1].hourly._gridLongitude = batchJson[1].longitude; batchJson[1].hourly._daily=batchJson[1].daily;
         wxCache.set(localKey, batchJson[0].hourly);
         wxCache.set(remKey, batchJson[1].hourly);
         savePersistentCache(STORAGE_KEY_WX_CACHE, wxCache, 25);
@@ -3465,7 +3467,7 @@ function sampleCachedWeatherPoint(lat, lon, stamp) {
       }
     }
     const timeIndex = sampleIndices[indices[0]];
-    return { values, stamp: timeIndex >= 0 ? field.hourly[indices[0]].time[timeIndex] : stamp, source: "區域 ECMWF 格點內插" };
+    return { values, stamp: timeIndex >= 0 ? field.hourly[indices[0]].time[timeIndex] : stamp, source: "區域 ECMWF 格點內插", model: "ECMWF IFS", retrievedAt: field.received, gridInterpolated: true };
   }
   return null;
 }
@@ -3501,7 +3503,7 @@ async function loadWeatherPointData(lat, lon, stamp) {
     return [key, Number.isFinite(raw) ? raw : null];
   }));
   const time = index >= 0 ? hourly.time[index] : stamp;
-  return { values, stamp: time, source: "ECMWF IFS・Open‑Meteo 格點預報" };
+  return { values, stamp: time, source: "Open‑Meteo 格點預報", model: "ECMWF IFS", retrievedAt: weatherPointCache.get(cacheKey)?.received || Date.now(), gridLatitude: data?.latitude, gridLongitude: data?.longitude, gridInterpolated: false };
 }
 
 async function showWeatherPointPopup(lat, lon, revision, retryAfterCooldown = true) {
@@ -3524,7 +3526,9 @@ async function showWeatherPointPopup(lat, lon, revision, retryAfterCooldown = tr
       ["降雨量 / 機率", `${fmt(value("precipitation"), " mm", 1)} / ${fmt(value("precipitation_probability"), "%")}`],
       ["風速 / 風向", `${fmt(value("wind_speed_10m"), " km/h", 1)} / ${fmt(value("wind_direction_10m"), "°")}`]
     ];
-    const content = `<div class="weather-point-card"><strong>📍 ${lat.toFixed(4)}°, ${lon.toFixed(4)}°</strong><div class="weather-point-time">${stamp}｜${point.source}</div><div class="weather-point-rows">${rows.map(([label, result]) => `<div><span>${label}</span><b>${result}</b></div>`).join("")}</div></div>`;
+    const sampledAt = Number.isFinite(point.retrievedAt) ? new Date(point.retrievedAt).toLocaleString("zh-TW", { timeZone: "Asia/Taipei", hour12: false }) : "取得時間缺值";
+    const gridLabel = Number.isFinite(point.gridLatitude) && Number.isFinite(point.gridLongitude) ? `｜模式格點 ${point.gridLatitude.toFixed(3)}, ${point.gridLongitude.toFixed(3)}` : "";
+    const content = `<div class="weather-point-card"><strong>📍 點選位置 ${lat.toFixed(4)}°, ${lon.toFixed(4)}°</strong><div class="weather-point-time">${stamp}（預報有效時間）｜${point.source}｜${point.model || "ECMWF IFS"}${gridLabel}<br>取得於 ${sampledAt}</div><div class="weather-point-rows">${rows.map(([label, result]) => `<div><span>${label}</span><b>${result}</b></div>`).join("")}</div></div>`;
     popup.setContent(content);
   } catch (error) {
     if (revision !== mapPickRevision || !map.hasLayer(popup)) return;
@@ -5996,8 +6000,9 @@ function showReading(){
  const rs=ensureDailyAstroCache(date).sunRS;
  const dailyBrief=dayBrief(w,date);
  const sunBelow=getSunPosition(currentLat,currentLon,new Date(date+'T'+hour+':00:00+08:00')).alt<0;
- rd('readingNow').innerHTML='<div class="readHero"><div class="readMeta">📍 '+escapeHtmlStr(currentLabel)+' · '+currentLat.toFixed(4)+'°N, '+currentLon.toFixed(4)+'°E</div><div>'+date+'　'+hour+':00 預報</div><div style="margin-top:10px">'+skyLabel(w?.weather_code?.[i],sunBelow)+'</div><strong>'+value('temperature_2m',i,'°C')+'</strong><div>降雨機率 '+value('precipitation_probability',i,'%')+'　濕度 '+value('relative_humidity_2m',i,'%')+'</div><div class="readMeta">'+(i<0?'該時段暫無資料':(w._source==='MET Norway'?'MET Norway':'Open-Meteo')+' · 台灣時間'+(w._received?' · 取得於 '+new Date(w._received).toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false}):''))+'</div><div id="cwaObservationSummary" class="readMeta" role="status"></div><div class="readMeta">降雨機率是預報值；實際雨量請看 CWA 鄰近測站實測。</div></div>'+
+ rd('readingNow').innerHTML='<div class="readHero"><div class="readMeta">📍 '+escapeHtmlStr(currentLabel)+' · '+currentLat.toFixed(4)+'°N, '+currentLon.toFixed(4)+'°E</div><div>'+date+'　'+hour+':00 預報</div><div style="margin-top:10px">'+skyLabel(w?.weather_code?.[i],sunBelow)+'</div><strong>'+value('temperature_2m',i,'°C')+'</strong><div>降雨機率 '+value('precipitation_probability',i,'%')+'　濕度 '+value('relative_humidity_2m',i,'%')+'</div><div class="readMeta">'+(i<0?'該時段暫無資料':(w._source==='MET Norway'?'MET Norway':'Open-Meteo · '+(w._model||'ECMWF IFS'))+' · 台灣時間'+(w._received?' · 取得於 '+new Date(w._received).toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false}):''))+'</div><div id="cwaObservationSummary" class="readMeta" role="status"></div><div class="readMeta">降雨機率是預報值；實際雨量請看 CWA 鄰近測站實測。</div></div>'+
  '<div id="homeLight"></div><div class="readCard">'+metric('低雲','cloud_cover_low','%')+metric('中雲','cloud_cover_mid','%')+metric('高雲','cloud_cover_high','%')+metric('風速','wind_speed_10m',' km/h')+metric('陣風','wind_gusts_10m',' km/h')+metric('風向','wind_direction_10m','°')+metric('小時降水量','precipitation',' mm')+metric('能見度','visibility',' m')+metric('露點'+(w?._source==='MET Norway'?'（推估）':''),'dew_point_2m','°C')+'</div>';
+ updateCwaObservationSummary();
  const slots=times.map((t,j)=>({t,j})).filter(x=>/^\d{4}-\d\d-\d\dT\d\d:00$/.test(x.t));
  const row=rd('hourRows');
  row.innerHTML=slots.filter(x=>x.t.startsWith(date)).map(({t,j})=>'<button class="readerBtn" aria-pressed="'+(j===i)+'" onclick="chooseHour(this.dataset.hour)" data-hour="'+t.slice(11)+'">'+t.slice(11)+'<br><b>'+value('temperature_2m',j,'°')+'</b><br>雨 '+value('precipitation_probability',j,'%')+'</button>').join('')||'暫無逐時預報';
