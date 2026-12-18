@@ -1214,7 +1214,7 @@ body.foldTime #foldBtn{bottom:calc(var(--dock) + 6px)}
     </div></details>
 <div class="readTools"><input type="date" aria-label="選擇日期" id="readDate" onchange="chooseDay(this.value)"><input type="time" aria-label="選擇時間" id="readTime" onchange="chooseHour(this.value)"></div>
 <section data-page="weather">
-<div id="readingNow"></div><div id="homeLight"></div><h2 class="readTitle">逐時預報</h2><div id="hourRows" class="readScroll"></div>
+<div id="readingNow"></div><h2 class="readTitle">逐時預報</h2><div id="hourRows" class="readScroll"></div>
 <h2 class="readTitle">未來七天</h2><div class="readMeta">點日期看詳情 · 圖示取當日最劇烈天氣，降雨機率取逐時最高值</div><div id="weekRows"></div>
 <button class="readerBtn" onclick="currentWxData=null;showReading();forceReloadWeather()">更新機位預報</button>
     <div class="section-title">
@@ -5886,7 +5886,7 @@ function showReading(){
  const dailyBrief=dayBrief(w,date);
  const sunBelow=getSunPosition(currentLat,currentLon,new Date(date+'T'+hour+':00:00+08:00')).alt<0;
  rd('readingNow').innerHTML='<div class="readHero"><div>'+date+'　'+hour+':00 預報</div><div style="margin-top:10px">'+skyLabel(w?.weather_code?.[i],sunBelow)+'</div><strong>'+value('temperature_2m',i,'°C')+'</strong><div>降雨機率 '+value('precipitation_probability',i,'%')+'　濕度 '+value('relative_humidity_2m',i,'%')+'</div><div class="readMeta">'+(i<0?'該時段暫無資料':(w._source==='MET Norway'?'MET Norway':'Open-Meteo')+' · 台灣時間'+(w._received?' · 取得於 '+new Date(w._received).toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false}):''))+'</div></div>'+
- '<div class="readCard">'+metric('低雲','cloud_cover_low','%')+metric('中雲','cloud_cover_mid','%')+metric('高雲','cloud_cover_high','%')+metric('風速','wind_speed_10m',' km/h')+metric('陣風','wind_gusts_10m',' km/h')+metric('風向','wind_direction_10m','°')+metric('小時降水量','precipitation',' mm')+metric('能見度','visibility',' m')+metric('露點'+(w?._source==='MET Norway'?'（推估）':''),'dew_point_2m','°C')+'</div>';
+ '<div id="homeLight"></div><div class="readCard">'+metric('低雲','cloud_cover_low','%')+metric('中雲','cloud_cover_mid','%')+metric('高雲','cloud_cover_high','%')+metric('風速','wind_speed_10m',' km/h')+metric('陣風','wind_gusts_10m',' km/h')+metric('風向','wind_direction_10m','°')+metric('小時降水量','precipitation',' mm')+metric('能見度','visibility',' m')+metric('露點'+(w?._source==='MET Norway'?'（推估）':''),'dew_point_2m','°C')+'</div>';
  const slots=times.map((t,j)=>({t,j})).filter(x=>/^\d{4}-\d\d-\d\dT\d\d:00$/.test(x.t));
  const row=rd('hourRows');
  row.innerHTML=slots.filter(x=>x.t.startsWith(date)).map(({t,j})=>'<button class="readerBtn" aria-pressed="'+(j===i)+'" onclick="chooseHour(this.dataset.hour)" data-hour="'+t.slice(11)+'">'+t.slice(11)+'<br><b>'+value('temperature_2m',j,'°')+'</b><br>雨 '+value('precipitation_probability',j,'%')+'</button>').join('')||'暫無逐時預報';
@@ -5903,7 +5903,7 @@ function showReading(){
  const hero=rd('readingNow').firstElementChild;
  hero.insertAdjacentHTML('beforeend','<div class="readPair"><span>日出 '+(rs.rise?.time||'—')+'</span><span>日落 '+(rs.set?.time||'—')+'</span></div><div class="readPair"><span>'+phase+'</span><span>照明 '+m.illum.toFixed(1)+'%</span></div><div class="readPair"><span>全日預估降水</span><span>'+dailyBrief.sum+'</span></div>');
  rd('homeLight').innerHTML=lightBrief(w,date,rs);
- hero.after(rd('homeLight'));
+
  rd('readMoon').innerHTML='<svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="38" fill="#070f1c" stroke="#56728f"/><path fill="#ffedc1" d="M40 2 A38 38 0 0 '+side+' 40 78 A'+r+' 38 0 0 '+(f>.5?side:1-side)+' 40 2"/></svg><b>'+phase+'</b><br>月面照明 '+m.illum.toFixed(1)+'%<div class="readMeta">依所選時間推算 · 明暗示意</div>';
 }
 try{readSize(localStorage.getItem('tw_read_size'))}catch{readSize('18')}
