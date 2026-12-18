@@ -1214,6 +1214,18 @@ body.foldTime #foldBtn{bottom:calc(var(--dock) + 6px)}
     </div></details>
 <div class="readTools"><input type="date" aria-label="選擇日期" id="readDate" onchange="chooseDay(this.value)"><input type="time" aria-label="選擇時間" id="readTime" onchange="chooseHour(this.value)"></div>
 <section data-page="weather">
+<details id="aimPanel">
+<summary class="readSummary" id="aimTitle">🎯 指定拍攝目標 ▾</summary>
+<form class="search-place-row" onsubmit="event.preventDefault();findAim()">
+<input type="search" id="aimQuery" aria-label="拍攝目標" placeholder="目標地名或緯度,經度" oninput="cancelAimSearch()" style="min-width:0;flex:1">
+<button type="submit">找目標</button></form>
+<div id="aimStatus" role="status" class="readMeta"></div>
+<div id="aimResults" class="search-results-dropdown" style="position:static;max-height:260px;overflow:auto"></div>
+<button type="button" class="readerBtn" onclick="pickAimOnMap()">在地圖點選目標</button>
+</details>
+<div id="aimCard" hidden class="readCard" style="margin-top:0">
+<div id="aimReport" style="white-space:pre-line"></div>
+<div class="readTools"><button id="aimView" class="readerBtn" onclick="viewAim()">看連線</button><button id="aimLock" class="readerBtn" onclick="lockCameraToTarget();viewAim()">鏡頭對準目標</button><button class="readerBtn" onclick="clearTarget()">清除目標</button></div></div>
 <div id="readingNow"></div><h2 class="readTitle">逐時預報</h2><div id="hourRows" class="readScroll"></div>
 <h2 class="readTitle">未來七天</h2><div class="readMeta">點日期看詳情 · 圖示取當日最劇烈天氣，降雨機率取逐時最高值</div><div id="weekRows"></div>
 <button class="readerBtn" onclick="currentWxData=null;showReading();forceReloadWeather()">更新機位預報</button>
@@ -3354,14 +3366,15 @@ function initLeafletMap() {
       return;
     }
     const mode = mapClickMode;
-    const elev = await fetchPointElevation(lat, lng);
+    const elev = mode === 'target' ? null : await fetchPointElevation(lat, lng,null);
     if (revision !== mapPickRevision) return;
     if (mode === "camera") {
       setLocation(lat, lng, elev, null, `自選機位 (${lat.toFixed(4)}, ${lng.toFixed(4)})`, false);
       showToast(`📍 已更新機位 (${lat.toFixed(4)}, ${lng.toFixed(4)} / ${elev}m)`);
     } else {
       setMapTarget(lat, lng, elev);
-      showToast(`🎯 已設定目標物 (${lat.toFixed(4)}, ${lng.toFixed(4)} / ${elev}m)`);
+      if(hasTargetBearing())viewAim();
+      showToast(`🎯 已設定目標物 (${lat.toFixed(4)}, ${lng.toFixed(4)} / ${formatSpotElevation(elev)})`);
     }
   });
 }
@@ -3488,7 +3501,62 @@ async function showWeatherPointPopup(lat, lon, revision, retryAfterCooldown = tr
   }
 }
 
-function setMapTarget(lat, lon, elev) {
+let aimName='',aimOptions=[],aimSeq=0,aimVersion=0;
+function cancelAimSearch(){
+ aimSeq++;aimOptions=[];rd('aimResults').style.display='none';rd('aimStatus').textContent='';
+}
+async function findAim(){
+ cancelAimSearch();
+ const seq=aimSeq,q=rd('aimQuery').value.trim(),parsed=readMapSearchInput(q);
+ if(parsed.point){applyAim({...parsed.point,title:parsed.title||q});return}
+ if(!parsed.query){rd('aimStatus').textContent='請輸入地名或緯度,經度';return}
+ rd('aimStatus').textContent='搜尋中…';
+ const list=await searchTaiwanCandidates(parsed.query);
+ if(seq!==aimSeq)return;
+ aimOptions=list;
+ rd('aimStatus').textContent=list.length?'點選一筆設為目標':'找不到目標，可改用地圖點選';
+ renderCandidateDropdown('aimResults',list,'selectAim','cancelAimSearch')
+}
+function selectAim(i){if(aimOptions[i])applyAim(aimOptions[i])}
+function aimMap(){
+ readTab('map');if(visualMode!=='map')switchVisualMode('map');
+ setMapContentMode('spot');rd('mapToolsDrawer').open=false;
+}
+function pickAimOnMap(){cancelAimSearch();aimMap();setStageHudCollapsed(false);setMapClickMode('target')}
+function viewAim(){
+ if(!hasTargetBearing())return;
+ layerPrefs.target=true;syncLayerCheckboxesUI();aimMap();setStageHudCollapsed(true);
+ requestAnimationFrame(()=>{
+ if(!map||!hasTargetBearing()||document.body.dataset.view!=='map')return;
+ map.invalidateSize({pan:false});
+ const y=Math.min(90,Math.floor(map.getSize().y*.22));
+ map.fitBounds([[currentLat,currentLon],[targetLat,targetLon]],{paddingTopLeft:[48,y],paddingBottomRight:[72,y],maxZoom:18,animate:false});
+ updateAll(true)
+ })
+}
+function applyAim(item){
+ cancelAimSearch();++mapPickRevision;
+ rd('aimPanel').open=false;rd('aimQuery').value='';
+ setMapTarget(item.lat,item.lon,item.elev??null,item.title);
+ if(hasTargetBearing())viewAim();else showToast('目標與機位重合，請重新選擇')
+}
+function reportAim(sun,alt){
+ rd('aimCard').hidden=!hasTarget;
+ rd('aimTitle').textContent=hasTarget?'🎯 目標 · '+aimName+' ▾':'🎯 指定拍攝目標 ▾';
+ if(!hasTarget)return;
+ const ok=hasTargetBearing();rd('aimLock').disabled=rd('aimView').disabled=!ok;
+ if(!ok){rd('aimReport').textContent='機位與目標重合，請換一個位置。';return}
+ const {az,distKm}=targetGeoMetrics;
+ const moon=getMoonPosition(currentLat,currentLon,new Date(rd('datePicker').value+'T'+rd('timeDisplay').textContent.slice(0,5)+':00+08:00'));
+ const deg=n=>(n>0?'+':'')+n.toFixed(1)+'°';
+ const offset=b=>'方位 '+deg((b.az-az+540)%360-180)+(Number.isFinite(alt)?'　仰角 '+deg(b.alt-alt):'');
+ rd('aimReport').textContent=[(distKm<1?Math.round(distKm*1000)+' m':distKm.toFixed(2)+' km')+'　方位 '+az.toFixed(1)+'°','地面仰角 '+(Number.isFinite(alt)?deg(alt):'待確認'),'太陽差　'+offset(sun),'月亮差　'+offset(moon)].join('\n')
+}
+function setMapTarget(lat, lon, elev, name='') {
+  const ver=++aimVersion;
+  aimName=name||lat.toFixed(5)+', '+lon.toFixed(5);
+  layerPrefs.target=true;syncLayerCheckboxesUI();
+  if(!Number.isFinite(elev))fetchPointElevation(lat,lon,null).then(v=>{if(ver===aimVersion&&hasTarget&&Number.isFinite(v)){targetElev=v;onFocalOrTargetChanged()}});
   targetLat = lat;
   targetLon = lon;
   targetElev = elev;
@@ -3532,10 +3600,10 @@ function updateMapOverlays(sun, moon, gc, sunRS) {
 
   if (showSpotLines && hasTarget && layerPrefs.target) {
     L.polyline([[currentLat, currentLon], [targetLat, targetLon]], {
-      color: "#090d16", weight: 4.5, opacity: 0.85, interactive: false
+      color: "#090d16", weight: 7, opacity: 0.85, interactive: false
     }).addTo(overlayGroup);
     L.polyline([[currentLat, currentLon], [targetLat, targetLon]], {
-      color: "#10b981", weight: 2.5, dashArray: "6,5", interactive: false
+      color: "#34f5ac", weight: 4, dashArray: "10,5", interactive: false
     }).addTo(overlayGroup);
   }
 
@@ -3763,6 +3831,7 @@ function closeCctvModal() {
 }
 
 function clearTarget() {
+  ++aimVersion;cancelAimSearch();rd("aimQuery").value="";
   ++mapPickRevision;
   hasTarget = false;
   targetLat = null;
@@ -4329,6 +4398,7 @@ function hasTargetBearing() {
 }
 
 function updateTargetMetrics(sun, astroData) {
+  reportAim(sun,astroData.effectiveTargetAlt);
   document.getElementById("clearTargetBtn").disabled = !hasTarget;
   document.getElementById("lockTargetBtn").disabled = !hasTargetBearing();
   if (!hasTarget) {
@@ -5382,11 +5452,11 @@ function closeMapSearchDropdown() {
 
 async function placeMapSearchResult(item, mode) {
   const revision = ++mapPickRevision;
-  const elev = item.elev ?? await fetchPointElevation(item.lat, item.lon, null);
+  const elev = item.elev ?? (mode === "target" ? null : await fetchPointElevation(item.lat, item.lon, null));
   if (revision !== mapPickRevision) return;
   if (mode === "target") {
-    setMapTarget(item.lat, item.lon, elev);
-    if (map) map.setView([item.lat, item.lon], Math.max(map.getZoom(), 12));
+    setMapTarget(item.lat, item.lon, elev,item.title);
+    viewAim();
     showToast(`已設定目標：${item.title}`);
   } else {
     setLocation(item.lat, item.lon, elev, item.az, item.title, true);
@@ -5876,7 +5946,7 @@ function showReading(){
  const key=[date,clock,currentLabel,now,currentLat,currentLon].join('/');
  if(oldReadKey===key&&w===oldReadData)return;
  oldReadKey=key;oldReadData=w;
- rd('whereRead').textContent=currentLabel+' ▾';
+ rd('whereRead').textContent='📍 機位 · '+currentLabel+' ▾';
  rd('readDate').value=date;rd('readTime').value=clock;
  rd('readRank').textContent=date+'　'+hour+' 時 · 80 公里內最近 12 處，依可用資料排名';
  const times=w?.time||[],i=times.indexOf(date+'T'+hour+':00');
