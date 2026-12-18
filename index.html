@@ -2473,12 +2473,57 @@ function computePhotographyScore(hourlyData, dateStr, hh, elev, remLow = null, s
 
 
 const spotWeekCache = new Map();
-let cwaWeekForecastCache = null;
-let cwaWeekForecastAt = 0;
-let cwaWeekForecastError = "";
-let cwaWeekForecastErrorAt = 0;
+// CWA 週預報按縣市取得，依行政界線定位，不以最近的鄉鎮公所代替。
+const countyNames = '宜蘭縣 桃園市 新竹縣 苗栗縣 彰化縣 南投縣 雲林縣 嘉義縣 屏東縣 台東縣 花蓮縣 澎湖縣 基隆市 新竹市 嘉義市 台北市 高雄市 新北市 台中市 台南市 連江縣 金門縣'.split(' ');
+const twName = v => String(v || '').trim().replaceAll('臺','台');
+const twStamp = ms => new Date(ms).toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false});
+const weeks = new Map(), districts = new Map(), cwaPending = new Map(), cwaFailures = new Map();
+let boundaryTask, cwaRetryAt = 0, compareTask, stationEpoch = 0, stationWarning = '';
+function resetCwaState(){
+  stationEpoch++;
+  for(const job of cwaPending.values()) job.controller.abort();
+  cwaPending.clear(); cwaFailures.clear(); weeks.clear();
+  cwaStationsCache=null; cwaLastFetchTime=0; stationWarning='';
+  document.getElementById('cwaStationsList').textContent='';
+  document.getElementById('cwaStatusLabel').textContent=cwaApiKey?'正在連線':'尚未設定 CWA 授權碼';
+  renderSpotComparePanel();
+}
+function decodeTowns(data){
+  const {scale,translate}=data.transform;
+  const arcs=data.arcs.map(points=>{
+    let x=0,y=0;
+    return points.map(([dx,dy])=>[(x+=dx)*scale[0]+translate[0],(y+=dy)*scale[1]+translate[1]]);
+  });
+  return data.objects.towns.geometries.map(g=>{
+    const polys=(g.type==='Polygon'?[g.arcs]:g.arcs).map(poly=>poly.map(ring=>
+      ring.flatMap(i=>i<0?arcs[~i].slice().reverse():arcs[i])));
+    return {county:twName(g.properties.COUNTYNAME),town:twName(g.properties.TOWNNAME),polys};
+  });
+}
+function insideRing(ring,x,y){
+  let inside=false;
+  for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+    const [a,b]=ring[i], [c,d]=ring[j];
+    if((b>y)!==(d>y) && x<(c-a)*(y-b)/(d-b)+a) inside=!inside;
+  }
+  return inside;
+}
+async function resolveTown(spot){
+  const key=compareSpotKey(spot);
+  if(districts.has(key)) return districts.get(key);
+  if(!boundaryTask) boundaryTask=fetch('https://cdn.jsdelivr.net/npm/taiwan-atlas@2021.9.20/towns-10t.json',
+    {signal:AbortSignal.timeout(12000),referrerPolicy:'no-referrer'})
+    .then(r=>r.json()).then(decodeTowns).catch(()=>{boundaryTask=null;throw Error('行政界線下載失敗')});
+  const towns=await boundaryTask;
+  const matches=towns.filter(t=>t.polys.some(p=>p.reduce((v,r)=>v!==insideRing(r,spot.lon,spot.lat),false)));
+  const d=matches[0], idx=countyNames.indexOf(d?.county);
+  if(matches.length!==1||idx<0) throw Error('座標無法確認鄉鎮');
+  const result={county:d.county,town:d.town,id:'F-D0047-'+String(idx*4+3).padStart(3,'0')};
+  districts.set(key,result);
+  return result;
+}
 let spotCompareRequestSerial = 0;
-let spotCompareBusy = false;
+
 const SPOT_WEEK_CACHE_LIMIT = 12;
 const SPOT_WEEK_CACHE_TTL = 30 * 60 * 1000;
 
@@ -2490,7 +2535,7 @@ function allCompareSpots() {
 }
 
 function compareSpotKey(spot) {
-  return spot.lat.toFixed(3) + "_" + spot.lon.toFixed(3);
+  return spot.lat + "_" + spot.lon;
 }
 
 function initializeCompareDate() {
@@ -2599,7 +2644,7 @@ function renderSpotComparePanel() {
   allCompareSpots().forEach(spot => {
     const cached = spotWeekCache.get(compareSpotKey(spot));
     if (!cached || !date) return;
-    const evaluation = evaluateSpotCompare(spot, cached.hourly, date, period);
+    const evaluation = evaluateSpotCompare(spot,Date.now()-cached.receivedAt<SPOT_WEEK_CACHE_TTL?cached.hourly:null,date,period);
     rows.push({ spot, cached, evaluation });
   });
   const typeKey = radarFilterMode === "sea" ? "seaScore" : "fireScore";
@@ -2630,19 +2675,13 @@ function renderComparedSpotCards(rows, date, period) {
   return rows.map(({ spot, cached, evaluation }, index) => {
     const value = evaluation[metric];
     const score = Number.isFinite(value) ? '<span class="spot-compare-score">' + value + '/100 條件分數</span>' : '<span class="spot-compare-score">— 不評分</span>';
-    const cwa = getCwaTownshipForSpot(spot);
-    const cwaLine = cwa ? renderCwaPeriodSummary(spot, date, period) : cwaWeekForecastError
-      ? 'CWA 鄉鎮預報：資料取得失敗（' + escapeHtmlStr(cwaWeekForecastError) + '）'
-      : !cwaApiKey ? 'CWA 鄉鎮預報：尚未設定 CWA 授權碼'
-      : 'CWA 鄉鎮預報：尚無法對應此機位鄉鎮，未以其他地點代替';
-    return '<article class="spot-compare-card"><h4>' + escapeHtmlStr(spot.name) + '</h4><p>' + score +
+    const cwaLine=renderCwaPeriodSummary(spot,date,period);
+    return '<article class="spot-compare-card"><h4>'+escapeHtmlStr(spot.name)+'</h4><small>'+spot.lat.toFixed(4)+', '+spot.lon.toFixed(4)+' · 海拔 '+(Number.isFinite(spot.elev)?spot.elev+' m':'暫無資料')+'</small><p>'+score+
       (Number.isFinite(evaluation.fireScore) && radarFilterMode === "sea" ? '<span class="spot-compare-score">火燒雲 ' + evaluation.fireScore + '</span>' : "") +
       '</p><p>' + escapeHtmlStr(evaluation.summary || "該時段無足夠資料") + '</p><p>' + cwaLine + '</p>' +
-      '<p class="spot-compare-meta">Open‑Meteo ECMWF IFS · 有效日期 ' + date + ' · 逐時 API 序列（模式遠期原生時距會降低） · 取得 ' +
-      new Date(cached.receivedAt).toLocaleString("zh-TW", { timeZone: "Asia/Taipei", hour12: false }) +
-      ' · 模式格點 ' + (Number.isFinite(cached.latitude) ? cached.latitude.toFixed(3) + ', ' + cached.longitude.toFixed(3) : "未提供") +
-      (cwaWeekForecastAt ? ' · CWA 全台週預報取得 ' + new Date(cwaWeekForecastAt).toLocaleString("zh-TW", { timeZone: "Asia/Taipei", hour12: false }) : '') +
-      '</p></article>';
+      '<p class="spot-compare-meta">Open‑Meteo ECMWF IFS · '+date+' · 逐時序列（遠期原生時距可能較長） · '+
+      (cached.receivedAt?'取得 '+twStamp(cached.receivedAt)+(Date.now()-cached.receivedAt>=SPOT_WEEK_CACHE_TTL?' · 快取過期':''):'暫無資料')+
+      (Number.isFinite(cached.latitude)&&Number.isFinite(cached.longitude)?' · 模式格點 '+cached.latitude.toFixed(3)+', '+cached.longitude.toFixed(3):'')+'</p></article>';
   }).join("");
 }
 
@@ -2679,44 +2718,13 @@ function evaluateSpotCompare(spot, hourly, date, period) {
   return { fireScore, seaScore, summary: "評估窗 " + fmtMinToHHMM(event.min - 60) + "–" + fmtMinToHHMM(event.min + 60) + "（台灣時間）；" + parts.join(" · ") + "。依 " + samples.length + " 個逐時樣本。" };
 }
 
-function findCwaForecastLocation(spot) {
-  if (!cwaWeekForecastCache) return null;
-  const list = cwaWeekForecastCache.locations || [];
-  const match = spot.name.match(/^\[([^\]]+)\]/);
-  const prefix = match ? match[1] : "";
-  const town = prefix.replace(/^(臺北|台北|新北|桃園|新竹市|新竹縣|新竹|嘉義|苗栗|臺中|台中|彰化|南投|雲林|嘉義市|嘉義縣|臺南|台南|高雄|屏東|宜蘭|花蓮|臺東|台東|基隆|澎湖|金門|連江)/, "");
-  const normalize = v => String(v || "").replace(/[臺台]/g, "台").replace(/[縣市區鄉鎮]/g, "");
-  if (town) {
-    const key = normalize(town);
-    const exact = list.find(x => normalize(x.locationName) === key || normalize(x.locationName).includes(key));
-    if (exact) return exact;
-  }
-  const coords = x => {
-    const lat = Number(x.lat ?? x.latitude ?? x.GeoInfo?.Coordinates?.find?.(c => /WGS84/i.test(c.CoordinateName || c.CoordinateSystem || ""))?.StationLatitude);
-    const lon = Number(x.lon ?? x.lng ?? x.longitude ?? x.GeoInfo?.Coordinates?.find?.(c => /WGS84/i.test(c.CoordinateName || c.CoordinateSystem || ""))?.StationLongitude);
-    return Number.isFinite(lat) && Number.isFinite(lon) ? [lat, lon] : null;
-  };
-  const candidates = list.map(x => ({ x, p: coords(x) })).filter(v => v.p);
-  if (candidates.length) {
-    candidates.sort((a, b) => computeGeodesicMetrics(spot.lat, spot.lon, null, a.p[0], a.p[1], null).distKm - computeGeodesicMetrics(spot.lat, spot.lon, null, b.p[0], b.p[1], null).distKm);
-    return candidates[0].x;
-  }
-  return null;
+function getCwaElement(location, keys) {
+  return (location.WeatherElement || location.weatherElement || []).find(e=>keys.includes(e.ElementName || e.elementName));
 }
-
-function getCwaTownshipForSpot(spot) {
-  return findCwaForecastLocation(spot);
-}
-
-function getCwaElement(location, keywords) {
-  const elements = location?.weatherElement || location?.WeatherElement || [];
-  return elements.find(e => keywords.some(k => String(e.elementName || e.ElementName || e.description || "").includes(k))) || null;
-}
-
-
 const spotCompareMessages = new Map();
 
-async function loadCompareOpenMeteo(spot, force = false) {
+
+async function loadCompareOpenMeteo(spot, force = false, signal) {
   const key = compareSpotKey(spot);
   const cached = spotWeekCache.get(key);
   if (!force && cached && Date.now() - cached.receivedAt < SPOT_WEEK_CACHE_TTL) return cached;
@@ -2724,11 +2732,13 @@ async function loadCompareOpenMeteo(spot, force = false) {
   const url = "https://api.open-meteo.com/v1/forecast?latitude=" + spot.lat.toFixed(4) +
     "&longitude=" + spot.lon.toFixed(4) + "&hourly=" + vars +
     "&forecast_days=7&timezone=Asia%2FTaipei&models=ecmwf_ifs";
-  const json = await safeOpenMeteoFetch(url, 10000);
+  const json = await safeOpenMeteoFetch(url, 10000,signal);
+  signal?.throwIfAborted();
   if (!json?.hourly || !Array.isArray(json.hourly.time)) throw new Error("Open‑Meteo 回應缺少逐時預報");
   const result = { hourly: json.hourly, receivedAt: Date.now(), latitude: json.latitude, longitude: json.longitude, timezone: json.timezone };
   result.hourly._source = "Open-Meteo";
   result.hourly._model = "ECMWF IFS";
+  result.hourly._received=result.receivedAt;
   result.hourly._gridLatitude = json.latitude;
   result.hourly._gridLongitude = json.longitude;
   spotWeekCache.delete(key);
@@ -2737,32 +2747,38 @@ async function loadCompareOpenMeteo(spot, force = false) {
   return result;
 }
 
-async function loadCwaWeekForecast() {
-  if (!cwaApiKey) throw new Error("尚未設定 CWA 授權碼");
-  if (cwaWeekForecastCache && Date.now() - cwaWeekForecastAt < 6 * 60 * 60 * 1000) return cwaWeekForecastCache;
-  if (cwaWeekForecastError && Date.now() - cwaWeekForecastErrorAt < 60 * 1000) throw new Error(cwaWeekForecastError);
-  try {
-    const locations = await fetchCwaDataset("F-D0047-093");
-    const data = { locations, datasetInfo: locations._datasetInfo };
-    cwaWeekForecastCache = data;
-    cwaWeekForecastAt = Date.now();
-    cwaWeekForecastError = "";
-    return data;
-  } catch (err) {
-    cwaWeekForecastError = String(err?.message || err);
-    cwaWeekForecastErrorAt = Date.now();
-    throw err;
-  }
+function nextCwaIssue(ms){
+  const cycle=21600000, offset=19800000;
+  return (Math.floor((ms-offset)/cycle)+1)*cycle+offset;
 }
-
+async function loadCwaWeekForecast(spot,signal){
+  const epoch=stationEpoch;
+  const district=await resolveTown(spot);
+  if(signal.aborted||epoch!==stationEpoch)return;
+  const {id,county,town}=district;
+  for(const [other,job] of cwaPending)if(other.startsWith('F-')&&other!==id)job.controller.abort();
+  let entry=weeks.get(id);
+  if(!entry||Date.now()>=entry.expires){
+    const list=await fetchCwaDataset(id);
+    if(signal.aborted||epoch!==stationEpoch)return;
+    const received=Date.now();
+    entry={list,received,expires:nextCwaIssue(received)};
+    weeks.set(id,entry);
+  }
+  if(!entry.list.some(l=>l.county===county&&l.locationName===town))throw Error('縣市或鄉鎮未匹配');
+  return entry;
+}
 async function inspectCompareSpot(refVal, force = false) {
   const spot = compareSpotByRef(refVal);
   if (!spot) return;
   const date = document.getElementById("compareDate")?.value;
   const period = document.getElementById("comparePeriod")?.value || "dawn";
   if (!date) { showToast("⚠️ 請先選擇預報日期"); return; }
-  if (spotCompareBusy) { showToast("⏳ 另一個機位正在載入，請稍候"); return; }
-  spotCompareBusy = true;
+  if(compareTask?.ref===refVal)return;
+  if(compareTask){compareTask.controller.abort();spotCompareMessages.delete(compareTask.ref);}
+  const controller=new AbortController();
+  compareTask={ref:refVal,controller};
+  const key=compareSpotKey(spot);
   const serial = ++spotCompareRequestSerial;
   try {
   if (isMobileViewport()) switchMobileTab("data");
@@ -2783,25 +2799,34 @@ async function inspectCompareSpot(refVal, force = false) {
     setLocation(spot.lat, spot.lon, spot.elev, spot.az ?? 90, spot.name, true, true);
     updateAll(true);
   }
-    const openMeteoPromise = loadCompareOpenMeteo(spot, force);
-    const cwaPromise = cwaApiKey ? loadCwaWeekForecast().catch(err => { cwaWeekForecastError = String(err?.message || err); return null; }) : Promise.resolve(null);
-    const [weather, cwa] = await Promise.all([openMeteoPromise, cwaPromise]);
-    if (serial !== spotCompareRequestSerial) return;
-    if (event) {
+    const [om,cwa]=await Promise.allSettled([loadCompareOpenMeteo(spot,force,controller.signal),
+      cwaApiKey?loadCwaWeekForecast(spot,controller.signal):null]);
+    if(serial!==spotCompareRequestSerial||controller.signal.aborted)return;
+    spotWeekErrors.delete(key);
+    if(cwa.status==='rejected')spotWeekErrors.set(key,cwa.reason.message);
+    const weather=om.value;
+    if(!weather){
+      if(!spotWeekCache.has(key))spotWeekCache.set(key,{receivedAt:0});
+      while(spotWeekCache.size>SPOT_WEEK_CACHE_LIMIT)spotWeekCache.delete(spotWeekCache.keys().next().value);
+      spotCompareMessages.set(refVal,'ECMWF 暫無資料 · '+om.reason.message);
+      renderSpotComparePanel();
+      return;
+    }
+    if(event&&currentLat===spot.lat&&currentLon===spot.lon){
       currentWxData = weather.hourly;
       remoteWxData = null;
       renderHourlyWeather();
       updateAll(true);
     }
     spotCompareMessages.delete(refVal);
-    renderSpotComparePanel();
+
     if (cwaApiKey && !cwa) showToast("⚠️ CWA 週預報暫時無法取得；Open‑Meteo 已分開顯示");
   } catch (err) {
     if (serial !== spotCompareRequestSerial) return;
     spotCompareMessages.set(refVal, "資料載入失敗：" + String(err?.message || err) + "。未使用其他機位資料替代。");
     renderSpotComparePanel();
   } finally {
-    spotCompareBusy = false;
+    if(serial===spotCompareRequestSerial)compareTask=null;
   }
 }
 
@@ -2814,10 +2839,10 @@ function parseCwaTaiwanTime(value) {
 
 function getCwaPeriod(location, spot, date, period) {
   const elements = location?.weatherElement || location?.WeatherElement || [];
-  const sampleElement = elements.find(e => (e.time || e.Time)?.length);
-  const times = sampleElement?.time || sampleElement?.Time || [];
+  const times = elements.flatMap(e=>e.Time||e.time||[]).filter(t=>
+    parseCwaTaiwanTime(t.EndTime||t.endTime)-parseCwaTaiwanTime(t.StartTime||t.startTime)===43200000);
   const crossings = findDailyCrossing(spot.lat, spot.lon, date, getSunPosition, -0.833);
-  const event = period === "dusk" ? crossings.set : crossings.rise;
+  const event = typeof period==='number'?{min:period}:period === "dusk" ? crossings.set : crossings.rise;
   if (!event) return null;
   const eventMs = Date.parse(date + "T00:00:00+08:00") + event.min * 60000;
   return times.find(t => {
@@ -2827,35 +2852,62 @@ function getCwaPeriod(location, spot, date, period) {
   }) || null;
 }
 
-function cwaValue(location, keys, time) {
-  const element = getCwaElement(location, keys);
-  const times = element?.time || element?.Time || [];
-  const match = times.find(t => (t.startTime || t.StartTime) === (time?.startTime || time?.StartTime));
-  const values = match?.elementValue || match?.ElementValue || [];
-  const first = Array.isArray(values) ? values[0] : values;
-  const value = first?.value ?? first?.Value;
-  const unit = first?.measures ?? first?.Measures ?? "";
-  return value === undefined || value === null || value === "" ? null : String(value) + (unit ? " " + unit : "");
+function cwaValue(location,keys,slot,field,unit='',min=-50,max=60){
+  const el=getCwaElement(location,keys);
+  const t=(el?.Time||el?.time||[]).find(x=>['StartTime','EndTime'].every(k=>{
+    const alt=k[0].toLowerCase()+k.slice(1);
+    return parseCwaTaiwanTime(x[k]||x[alt])===parseCwaTaiwanTime(slot[k]||slot[alt]);
+  }));
+  const values=t?.ElementValue||t?.elementValue;
+  const first=Array.isArray(values)?values[0]:values;
+  const raw=first?.[field]??first?.value??first?.Value;
+  const v=String(raw??'').trim();
+  if(!v||['-','--','-99','-999','-9999','X'].includes(v))return '暫無資料';
+  if(!unit)return escapeHtmlStr(v);
+  return Number.isFinite(+v)&&+v>=min&&+v<=max?Number(v)+unit:'暫無資料';
 }
+function renderCwaPeriodSummary(spot,date,period){
+  if(!cwaApiKey)return 'CWA 鄉鎮預報｜尚未設定授權碼';
+  const d=districts.get(compareSpotKey(spot)), entry=weeks.get(d?.id);
+  const loc=entry?.list.find(l=>l.county===d.county&&l.locationName===d.town);
+  const title='CWA 鄉鎮預報｜'+(d?escapeHtmlStr(d.county+d.town)+' · '+d.id:'');
+  const error=spotWeekErrors.get(compareSpotKey(spot));
+  if(!loc)return title+' · '+escapeHtmlStr(error||'暫無資料');
+  const prefix=title+' · 取得 '+twStamp(entry.received)+'（台灣時間）';
+  if(Date.now()>=entry.expires)return prefix+' · 快取過期，請重新查詢 '+escapeHtmlStr(error||'');
+  const slot=getCwaPeriod(loc,spot,date,period);
+  if(!slot)return prefix+' · 此晨昏時段暫無資料';
+  const val=(...args)=>cwaValue(loc,args[0],slot,...args.slice(1));
+  const format=x=>twStamp(parseCwaTaiwanTime(x));
+  return prefix+'<br>12 小時 · '+format(slot.StartTime||slot.startTime)+' 至 '+format(slot.EndTime||slot.endTime)+
+    '<br>'+val(['天氣現象'],'Weather')+' · 平均溫度 '+val(['平均溫度','溫度'],'Temperature','°C')+
+    ' · 平均濕度 '+val(['平均相對濕度','相對濕度'],'RelativeHumidity','%',0,100)+
+    ' · 12 小時降雨機率 '+val(['12小時降雨機率','降雨機率'],'ProbabilityOfPrecipitation','%',0,100)+
+    ' · 風向 '+val(['風向'],'WindDirection')+' · 風速 '+val(['風速','最大風速'],'WindSpeed',' m/s',0,150)+
+    '<br>鄉鎮代表預報，山區與行政界線附近可能有落差。';
+}
+const spotWeekErrors=new Map();
 
-function renderCwaPeriodSummary(spot, date, period) {
-  const location = getCwaTownshipForSpot(spot);
-  if (!location) return !cwaApiKey ? "CWA 鄉鎮預報：尚未設定授權碼" : "CWA 鄉鎮預報：無法對應到該機位的鄉鎮，未使用其他鄉鎮代替";
-  const slot = getCwaPeriod(location, spot, date, period);
-  if (!slot) return "CWA 鄉鎮預報（" + escapeHtmlStr(location.locationName || "對應鄉鎮") + "）：該晨昏時段沒有涵蓋預報區間";
-  const periodLabel = (slot.startTime || slot.StartTime || "").replace("T", " ").replace("+08:00", "") + " 至 " +
-    (slot.endTime || slot.EndTime || "").replace("T", " ").replace("+08:00", "");
-  const temp = cwaValue(location, ["平均溫度"], slot);
-  const rh = cwaValue(location, ["平均相對濕度"], slot);
-  const pop = cwaValue(location, ["12小時降雨機率", "降雨機率"], slot);
-  const sky = cwaValue(location, ["天氣現象"], slot);
-  const wind = cwaValue(location, ["風向"], slot);
-  const windSpeed = cwaValue(location, ["最大風速"], slot);
-  return "CWA 鄉鎮 " + escapeHtmlStr(location.locationName || "") + " · 12 小時 " + escapeHtmlStr(periodLabel) +
-    " · 平均溫度 " + escapeHtmlStr(temp || "—") + " · 濕度 " + escapeHtmlStr(rh || "—") +
-    " · 降雨機率 " + escapeHtmlStr(pop || "—") + " · " + escapeHtmlStr(sky || "天氣現象無資料") +
-    (wind || windSpeed ? " · 風 " + escapeHtmlStr([wind, windSpeed].filter(Boolean).join(" ")) : "") +
-    ". 此為鄉鎮代表預報，不是機位實測或雲層分層資料。";
+let townViewTask;
+function updateTownNow(date,clock){
+  const node=document.getElementById('townWeekNow');
+  if(!node)return;
+  if(!cwaApiKey){node.textContent='';return;}
+  const spot={lat:currentLat,lon:currentLon}, key=compareSpotKey(spot);
+  if(townViewTask?.key!==key){
+    townViewTask?.controller.abort();
+    townViewTask={key,controller:new AbortController()};
+  }
+  const {signal}=townViewTask.controller;
+  const [h,m]=clock.split(':').map(Number);
+  node.style.display='block';
+  node.style.marginBlock='10px';
+  node.textContent='CWA 鄉鎮預報載入中…';
+  loadCwaWeekForecast(spot,signal).then(()=>{
+    if(!signal.aborted&&node.isConnected)node.innerHTML=renderCwaPeriodSummary(spot,date,h*60+m);
+  }).catch(err=>{
+    if(!signal.aborted&&node.isConnected)node.textContent='CWA 鄉鎮預報 · 暫無資料（'+err.message+'）';
+  });
 }
 function normalizeCwaKey(raw) {
   const s = (raw || "").trim();
@@ -2868,47 +2920,67 @@ function saveCwaKey() {
   if (!val) { showToast("⚠️ 請輸入有效的 CWA 授權碼"); return; }
   document.getElementById("cwaKeyInput").value = val;
   cwaApiKey = val;
+  resetCwaState();
   try { localStorage.setItem(STORAGE_KEY_CWA_API, cwaApiKey); } catch (e) {}
   closeModal("settingsModal");
   showToast("🔑 已儲存 CWA 授權碼，正在同步全台測站...");
   refreshCwaObservations(true);
+  updateTownNow(document.getElementById('datePicker').value,document.getElementById('timeDisplay').textContent.slice(0,5));
 }
 
 function clearCwaKey() {
   cwaApiKey = "";
-  cwaStationsCache = null;
+  resetCwaState();
   try { localStorage.removeItem(STORAGE_KEY_CWA_API); } catch (e) {}
   document.getElementById("cwaKeyInput").value = "";
   renderCwaNearestStations();
   updateCwaObservationSummary();
+  if(document.getElementById('townWeekNow'))document.getElementById('townWeekNow').textContent='';
   showToast("🗑️ 已清除本機 CWA 授權碼");
 }
 
-async function fetchCwaDataset(datasetId) {
-  const cleanKey = normalizeCwaKey(cwaApiKey);
-  if (!cleanKey) throw new Error("尚未設定 CWA 授權碼");
-  const url = `https://opendata.cwa.gov.tw/api/v1/rest/datastore/${datasetId}?Authorization=${encodeURIComponent(cleanKey)}&format=JSON`;
-  const controller = new AbortController();
-  const tid = setTimeout(() => controller.abort(), 14000);
-  try {
-    const res = await fetch(url, { signal: controller.signal });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const json = await res.json();
-    const records = json?.records || {};
-    const groups = records.locations || records.Locations || [];
-    const nested = Array.isArray(groups) ? groups.flatMap(g => g.location || g.Location || []) : [];
-    const list = records.Station || records.station || records.location || nested;
-    if (!Array.isArray(list)) throw new Error("CWA 回傳格式中沒有可用測站／鄉鎮資料");
-    list._datasetInfo = records.datasetInfo || records.datasetinfo || null;
-    return list;
-  } catch (err) {
-    if (err?.name === "AbortError") throw new Error("CWA 連線逾時");
-    throw err;
-  } finally {
-    clearTimeout(tid);
-  }
+function fetchCwaDataset(id){
+  if(cwaPending.has(id)) return cwaPending.get(id).promise;
+  const controller=new AbortController();
+  const promise=requestCwa(id,controller).finally(()=>{
+    if(cwaPending.get(id)?.controller===controller)cwaPending.delete(id);
+  });
+  cwaPending.set(id,{controller,promise});
+  return promise;
 }
-
+async function requestCwa(id,controller){
+  const key=normalizeCwaKey(cwaApiKey);
+  if(!key)throw Error('尚未設定 CWA 授權碼');
+  if(Date.now()<cwaRetryAt)throw Error('HTTP 429 限流，請於 '+twStamp(cwaRetryAt)+' 後重試');
+  const previous=cwaFailures.get(id);
+  if(previous?.until>Date.now())throw Error(previous.reason);
+  const timeout=setTimeout(()=>controller.abort('timeout'),15000);
+  try{
+    const response=await fetch('https://opendata.cwa.gov.tw/api/v1/rest/datastore/'+id+'?Authorization='+encodeURIComponent(key)+'&format=JSON',
+      {signal:controller.signal,cache:'no-store',referrerPolicy:'no-referrer'});
+    if(response.status===429){
+      const wait=response.headers.get('Retry-After');
+      cwaRetryAt=Math.max(cwaRetryAt,Date.now()+60000,Number.isFinite(+wait)?Date.now()+1000*Number(wait):Date.parse(wait)||0);
+      throw Error('HTTP 429 限流至 '+twStamp(cwaRetryAt));
+    }
+    if(!response.ok)throw Error('HTTP '+response.status+([401,403].includes(response.status)?' 授權被拒':' 服務錯誤'));
+    const json=await response.json();
+    if(String(json?.success)==='false')throw Error('CWA 拒絕查詢');
+    const rec=json?.records, groups=rec?.Locations||rec?.locations;
+    const list=id.startsWith('O-')?rec?.Station||rec?.station:
+      Array.isArray(groups)?groups.flatMap(g=>(g.Location||g.location||[]).map(l=>({...l,county:twName(g.LocationsName||g.locationsName),locationName:twName(l.LocationName||l.locationName)}))):null;
+    if(!Array.isArray(list))throw Error('CWA 格式不符');
+    if(!list.length)throw Error('暫無資料');
+    cwaFailures.delete(id);
+    return list;
+  }catch(err){
+    if(controller.signal.aborted&&controller.signal.reason!=='timeout')throw Error('已取消');
+    const reason=controller.signal.aborted?'連線逾時':err instanceof SyntaxError?'JSON 解析失敗':
+      err instanceof TypeError?'網路或跨域連線失敗':err.message;
+    cwaFailures.set(id,{reason,until:Date.now()+30000});
+    throw Error(reason);
+  }finally{clearTimeout(timeout)}
+}
 async function refreshCwaObservations(force = false) {
   const statusEl = document.getElementById("cwaStatusLabel");
   if (!cwaApiKey) {
@@ -2922,19 +2994,21 @@ async function refreshCwaObservations(force = false) {
     renderCwaNearestStations();
     return;
   }
-  statusEl.textContent = "⏳ 正在連線中央氣象署抓取測站實測...";
-  try {
-    const [autoStations, bureauStations] = await Promise.all([
-      fetchCwaDataset("O-A0001-001").catch(() => []),
-      fetchCwaDataset("O-A0003-001").catch(() => [])
-    ]);
-    const combined = [...bureauStations, ...autoStations];
-    if (combined.length === 0) throw new Error("無法取得測站資料");
-    cwaStationsCache = combined;
-    cwaLastFetchTime = now;
+  const epoch=stationEpoch;
+  statusEl.textContent='正在更新 CWA 鄰站實測';
+  const results=await Promise.allSettled(['O-A0001-001','O-A0003-001'].map(fetchCwaDataset));
+  if(epoch!==stationEpoch)return;
+  const combined=results.flatMap(r=>r.value||[]);
+  stationWarning=results.filter(r=>r.status==='rejected').map(r=>r.reason.message).join('、');
+  if(combined.length){
+    cwaStationsCache=combined;
+    cwaLastFetchTime=Date.now();
     renderCwaNearestStations();
-  } catch (err) {
-    statusEl.innerHTML = `<span style="color:#fb923c;">⚠️ CWA 連線失敗：${err.message}</span>`;
+  }else{
+    cwaStationsCache=null;
+    statusEl.textContent='CWA 連線失敗 · '+stationWarning;
+    document.getElementById('cwaStationsList').textContent='';
+    updateCwaObservationSummary();
   }
 }
 
@@ -2962,7 +3036,7 @@ function updateCwaObservationSummary() {
     const elevValue = Number.parseFloat(station.GeoInfo?.StationAltitude);
     const elev = isValidNum(elevValue, -100, 5000) ? elevValue : null;
     const distanceKm = computeGeodesicMetrics(currentLat, currentLon, currentElev, lat, lon, elev).distKm;
-    candidates.push({ station, distanceKm });
+    candidates.push({ station, distanceKm, elev });
   }
   candidates.sort((a, b) => a.distanceKm - b.distanceKm);
   const nearest = candidates[0];
@@ -2992,7 +3066,7 @@ function updateCwaObservationSummary() {
   const tempText = temp === null ? "—" : `${temp.toFixed(1)}°C`;
   const humidityText = humidity === null ? "—" : `${humidity.toFixed(0)}%`;
   const windText = wind === null ? "—" : `${(wind * 3.6).toFixed(1)} km/h`;
-  el.textContent = `📡 CWA 實測｜${name}（距 ${nearest.distanceKm.toFixed(1)} km）｜觀測 ${timeText}｜取得 ${new Date(cwaLastFetchTime).toLocaleString("zh-TW",{timeZone:"Asia/Taipei",hour12:false})}｜${tempText}／濕度 ${humidityText}／風 ${windText}／當日累積雨量 ${rainText}`;
+  el.textContent = `📡 CWA 鄰站實測（觀測時間見下）｜海拔 ${nearest.elev??"暫無資料"} m · ${Date.now()-cwaLastFetchTime>=300000?"快取過期 · ":""}${name}（距 ${nearest.distanceKm.toFixed(1)} km）｜觀測 ${timeText}｜取得 ${new Date(cwaLastFetchTime).toLocaleString("zh-TW",{timeZone:"Asia/Taipei",hour12:false})}｜${tempText}／濕度 ${humidityText}／風 ${windText}／當日累積雨量 ${rainText}`;
 }
 
 function renderCwaNearestStations() {
@@ -3009,15 +3083,16 @@ function renderCwaNearestStations() {
     const sLat = parseFloat(wgs.StationLatitude);
     const sLon = parseFloat(wgs.StationLongitude);
     const sElevRaw = parseFloat(st.GeoInfo.StationAltitude);
-    const sElev = isValidNum(sElevRaw, -100, 5000) ? sElevRaw : 0;
+    const sElev = isValidNum(sElevRaw, -100, 5000) ? sElevRaw : null;
     if (!isValidNum(sLat, -90, 90) || !isValidNum(sLon, -180, 180)) continue;
     const geo = computeGeodesicMetrics(currentLat, currentLon, currentElev, sLat, sLon, sElev);
-    scored.push({ st, distKm: geo.distKm, elev: Math.round(sElev), score: geo.distKm + (currentElev === null ? 0 : Math.abs(sElev - currentElev) / 250.0) });
+    scored.push({ st, distKm: geo.distKm, elev: sElev??"暫無資料", score: geo.distKm + (currentElev === null || sElev === null ? 0 : Math.abs(sElev - currentElev) / 250.0) });
   }
   scored.sort((a, b) => a.score - b.score);
   const top2 = scored.slice(0, 2);
 
   statusEl.innerHTML = `<span style="color:#34d399;">✅ 已連線 CWA 即時觀測（${currentElev === null ? "依距離" : "距離＋海拔加權"}）</span>`;
+  if(stationWarning)statusEl.textContent+=' · 部分測站暫缺 '+stationWarning;
   listEl.innerHTML = top2.map(item => {
     const st = item.st;
     const obsTime = st.ObsTime?.DateTime ? st.ObsTime.DateTime.slice(11, 16) : "--:--";
@@ -3031,7 +3106,7 @@ function renderCwaNearestStations() {
     return `
       <div class="cwa-station-row">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:2px;">
-          <strong style="color:#60a5fa;">📍 ${st.StationName}站 (${item.elev}m)</strong>
+          <strong style="color:#60a5fa;">📍 ${escapeHtmlStr(st.StationName)}站 (${item.elev}m)</strong>
           <span style="color:#94a3b8;font-size:12px;">距 ${item.distKm.toFixed(1)}km ｜ ${obsTime}</span>
         </div>
         <div>氣溫 <strong>${temp}</strong> ｜ 濕度 <strong>${rh}</strong> ｜ 風速 ${windSpd}</div>
@@ -3145,9 +3220,11 @@ function forceReloadWeather() {
   fetchWeatherForecast(currentLat, currentLon, true);
 }
 
-async function safeOpenMeteoFetch(url, timeoutMs = 7000) {
+async function safeOpenMeteoFetch(url, timeoutMs = 7000, signal) {
   if (Date.now() < openMeteoCooldownUntil) throw new Error("Open-Meteo 限流冷卻中");
   const controller = new AbortController();
+  if(signal?.aborted)throw Error('已取消');
+  signal?.addEventListener('abort',()=>controller.abort(),{once:true});
   const tid = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const res = await fetch(url, { signal: controller.signal });
@@ -4689,6 +4766,10 @@ function formatSpotElevation(elev) {
 }
 
 function setLocation(lat, lon, elev, az, labelName, panMap, skipForecast = false) {
+  if(!skipForecast&&compareTask){
+    compareTask.controller.abort();spotCompareMessages.delete(compareTask.ref);
+    compareTask=null;++spotCompareRequestSerial;
+  }
   if (lat !== currentLat || lon !== currentLon) {
     currentWxData = null;
     remoteWxData = null;
@@ -4716,6 +4797,7 @@ function setLocation(lat, lon, elev, az, labelName, panMap, skipForecast = false
     fetchWeatherForecast(currentLat, currentLon, true);
     refreshCwaObservations(false);
   } else {
+    refreshCwaObservations(false);
     currentWxData = null;
     remoteWxData = null;
     renderCwaNearestStations();
@@ -6329,9 +6411,10 @@ function showReading(){
  const rs=ensureDailyAstroCache(date).sunRS;
  const dailyBrief=dayBrief(w,date);
  const sunBelow=getSunPosition(currentLat,currentLon,new Date(date+'T'+hour+':00:00+08:00')).alt<0;
- rd('readingNow').innerHTML='<div class="readHero"><div class="readMeta">📍 '+escapeHtmlStr(currentLabel)+' · '+currentLat.toFixed(4)+'°N, '+currentLon.toFixed(4)+'°E</div><div>'+date+'　'+hour+':00 預報</div><div style="margin-top:10px">'+skyLabel(w?.weather_code?.[i],sunBelow)+'</div><strong>'+value('temperature_2m',i,'°C')+'</strong><div>降雨機率 '+value('precipitation_probability',i,'%')+'　濕度 '+value('relative_humidity_2m',i,'%')+'</div><div class="readMeta">'+(i<0?'該時段暫無資料':(w._source==='MET Norway'?'MET Norway':'Open-Meteo · '+(w._model||'ECMWF IFS'))+' · 台灣時間'+(w._received?' · 取得於 '+new Date(w._received).toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false}):''))+'</div><div id="cwaObservationSummary" class="readMeta" role="status"></div><div class="readMeta">降雨機率是預報值；實際雨量請看 CWA 鄰近測站實測。</div></div>'+
+ rd('readingNow').innerHTML='<div class="readHero"><div class="readMeta">📍 '+escapeHtmlStr(currentLabel)+' · '+currentLat.toFixed(4)+'°N, '+currentLon.toFixed(4)+'°E · 海拔 '+(Number.isFinite(currentElev)?currentElev+' m':'暫無資料')+'</div><div>'+date+'　'+hour+':00 預報</div><div style="margin-top:10px">'+skyLabel(w?.weather_code?.[i],sunBelow)+'</div><strong>'+value('temperature_2m',i,'°C')+'</strong><div>降雨機率 '+value('precipitation_probability',i,'%')+'　濕度 '+value('relative_humidity_2m',i,'%')+'</div><div class="readMeta">'+(i<0?'該時段暫無資料':(w._source==='MET Norway'?'MET Norway':'Open-Meteo · '+(w._model||'ECMWF IFS'))+' · 台灣時間'+(w._received?' · 取得於 '+new Date(w._received).toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false}):''))+'</div><div id="cwaObservationSummary" class="readMeta" role="status"></div><div class="readMeta"><span id="townWeekNow"></span>降雨機率是預報值；實際雨量請看 CWA 鄰近測站實測。</div></div>'+
  '<div id="homeLight"></div><div class="readCard">'+metric('低雲','cloud_cover_low','%')+metric('中雲','cloud_cover_mid','%')+metric('高雲','cloud_cover_high','%')+metric('風速','wind_speed_10m',' km/h')+metric('陣風','wind_gusts_10m',' km/h')+metric('風向','wind_direction_10m','°')+metric('小時降水量','precipitation',' mm')+metric('能見度','visibility',' m')+metric('露點'+(w?._source==='MET Norway'?'（推估）':''),'dew_point_2m','°C')+'</div>';
  updateCwaObservationSummary();
+ updateTownNow(date,clock);
  const slots=times.map((t,j)=>({t,j})).filter(x=>/^\d{4}-\d\d-\d\dT\d\d:00$/.test(x.t));
  const row=rd('hourRows');
  row.innerHTML=slots.filter(x=>x.t.startsWith(date)).map(({t,j})=>'<button class="readerBtn" aria-pressed="'+(j===i)+'" onclick="chooseHour(this.dataset.hour)" data-hour="'+t.slice(11)+'">'+t.slice(11)+'<br><b>'+value('temperature_2m',j,'°')+'</b><br>雨 '+value('precipitation_probability',j,'%')+'</button>').join('')||'暫無逐時預報';
