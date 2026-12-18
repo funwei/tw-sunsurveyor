@@ -5408,11 +5408,11 @@ function fireCloudVerdict(samples) {
   const midLow = samples[2][0];
   const high = samples.slice(1).map(sample => sample[2]).filter(Number.isFinite);
   if (![localLow, nearLow, midLow].every(Number.isFinite) || high.length < 2) return "雲量樣本不足，暫不判讀";
-  if (localLow >= 65 || nearLow >= 70 || midLow >= 75) return "機會偏低｜近端或光路低雲偏多";
+  if (localLow >= 65 || nearLow >= 70 || midLow >= 75) return "火燒雲潛勢偏低｜近端或光路低雲偏多";
   if (localLow <= 40 && nearLow <= 45 && midLow <= 55 && high.some(value => value >= 25 && value <= 85)) {
     return "條件較有利｜近端低雲少，遠方有適量高雲";
   }
-  if (high.every(value => value < 20)) return "機會偏低｜太陽方向高雲少";
+  if (high.every(value => value < 20)) return "火燒雲潛勢偏低｜太陽方向高雲少";
   return "條件混合｜可搭配衛星雲圖判讀";
 }
 
