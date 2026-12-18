@@ -3787,20 +3787,18 @@ function sampleCachedWeatherPoint(lat, lon, stamp) {
 }
 
 async function loadWeatherPointData(lat, lon, stamp) {
-  const regional = sampleCachedWeatherPoint(lat, lon, stamp);
-  if (regional && WEATHER_POINT_FIELDS.some(key => Number.isFinite(regional.values[key]))) return regional;
-
-  // ECMWF's native grid is several kilometres wide; reuse requests within the same small cell.
-  const gridLat = Math.round(lat * 20) / 20;
-  const gridLon = Math.round(lon * 20) / 20;
-  const cacheKey = `${gridLat.toFixed(2)},${gridLon.toFixed(2)}`;
+  // Query the exact clicked coordinates. The response also returns the model grid-cell
+  // coordinates; never interpolate a few regional samples and present them as this point.
+  const gridLat = Number(lat);
+  const gridLon = Number(lon);
+  const cacheKey = `${gridLat.toFixed(5)},${gridLon.toFixed(5)}`;
   const cached = weatherPointCache.get(cacheKey);
   let data = cached && Date.now() - cached.received < WIND_FIELD_TTL ? cached.data : null;
   if (!data) {
     let pending = weatherPointRequests.get(cacheKey);
     if (!pending) {
       const params = new URLSearchParams({
-        latitude: gridLat.toFixed(2), longitude: gridLon.toFixed(2),
+        latitude: gridLat.toFixed(5), longitude: gridLon.toFixed(5),
         hourly: WEATHER_POINT_FIELDS.join(","), forecast_days: "7", timezone: "Asia/Taipei", models: "ecmwf_ifs"
       });
       pending = safeOpenMeteoFetch(`https://api.open-meteo.com/v1/forecast?${params}`, 10000)
@@ -3817,7 +3815,7 @@ async function loadWeatherPointData(lat, lon, stamp) {
     return [key, Number.isFinite(raw) ? raw : null];
   }));
   const time = index >= 0 ? hourly.time[index] : stamp;
-  return { values, stamp: time, source: "Open‑Meteo 格點預報", model: "ECMWF IFS", retrievedAt: weatherPointCache.get(cacheKey)?.received || Date.now(), gridLatitude: data?.latitude, gridLongitude: data?.longitude, gridInterpolated: false };
+  return { values, stamp: time, source: "Open‑Meteo ECMWF IFS 單點 API", model: "ECMWF IFS HRES 約 9 km", retrievedAt: weatherPointCache.get(cacheKey)?.received || Date.now(), gridLatitude: data?.latitude, gridLongitude: data?.longitude, gridInterpolated: false };
 }
 
 async function showWeatherPointPopup(lat, lon, revision, retryAfterCooldown = true) {
