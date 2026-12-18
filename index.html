@@ -2570,6 +2570,7 @@ function clearCwaKey() {
   try { localStorage.removeItem(STORAGE_KEY_CWA_API); } catch (e) {}
   document.getElementById("cwaKeyInput").value = "";
   renderCwaNearestStations();
+  updateCwaObservationSummary();
   showToast("🗑️ 已清除本機 CWA 授權碼");
 }
 
@@ -2597,6 +2598,7 @@ async function refreshCwaObservations(force = false) {
   if (!cwaApiKey) {
     statusEl.innerHTML = `尚未設定 CWA 授權碼（<a href="javascript:void(0)" onclick="openSettingsModal()" style="color:#38bdf8;text-decoration:underline;">點此設定授權碼</a>）`;
     document.getElementById("cwaStationsList").innerHTML = "";
+    updateCwaObservationSummary();
     return;
   }
   const now = Date.now();
@@ -2620,9 +2622,65 @@ async function refreshCwaObservations(force = false) {
   }
 }
 
+function updateCwaObservationSummary() {
+  const el = document.getElementById("cwaObservationSummary");
+  if (!el) return;
+  if (!cwaApiKey) {
+    el.textContent = "📡 CWA 鄰站實測：尚未設定免費授權碼（右上「設定」可輸入）";
+    return;
+  }
+  if (!Array.isArray(cwaStationsCache)) {
+    el.textContent = "📡 CWA 鄰站實測：載入中或尚無資料";
+    return;
+  }
+  const candidates = [];
+  for (const station of cwaStationsCache) {
+    const coords = station.GeoInfo?.Coordinates;
+    if (!Array.isArray(coords)) continue;
+    const wgs = coords.find(c => c.CoordinateName === "WGS84") || coords[coords.length - 1];
+    const lat = Number.parseFloat(wgs?.StationLatitude);
+    const lon = Number.parseFloat(wgs?.StationLongitude);
+    if (!isValidNum(lat, -90, 90) || !isValidNum(lon, -180, 180)) continue;
+    const elevValue = Number.parseFloat(station.GeoInfo?.StationAltitude);
+    const elev = isValidNum(elevValue, -100, 5000) ? elevValue : null;
+    const distanceKm = computeGeodesicMetrics(currentLat, currentLon, currentElev, lat, lon, elev).distKm;
+    candidates.push({ station, distanceKm });
+  }
+  candidates.sort((a, b) => a.distanceKm - b.distanceKm);
+  const nearest = candidates[0];
+  if (!nearest) {
+    el.textContent = "📡 CWA 鄰站實測：目前沒有可用的鄰近站資料";
+    return;
+  }
+  const station = nearest.station;
+  const wx = station.WeatherElement || {};
+  const asNumber = (value, min, max) => {
+    const n = typeof value === "number" ? value : Number.parseFloat(value);
+    return isValidNum(n, min, max) ? n : null;
+  };
+  const temp = asNumber(wx.AirTemperature, -50, 60);
+  const humidity = asNumber(wx.RelativeHumidity, 0, 100);
+  const wind = asNumber(wx.WindSpeed, 0, 200);
+  const rawRain = wx.Now?.Precipitation ?? wx.Precipitation;
+  const rainNumber = asNumber(rawRain, 0, 2000);
+  const rainText = String(rawRain ?? "").trim().toUpperCase() === "T"
+    ? "微量"
+    : Number.parseFloat(rawRain) === -98
+      ? "連續 6 小時無降水"
+      : rainNumber === null ? "—（缺值）" : `${rainNumber.toFixed(1)} mm`;
+  const time = station.ObsTime?.DateTime || station.ObsTime?.dateTime || "";
+  const timeText = time ? time.replace("T", " ").slice(0, 16) : "時間缺值";
+  const name = typeof station.StationName === "string" ? station.StationName : station.StationName?.Name || "最近測站";
+  const tempText = temp === null ? "—" : `${temp.toFixed(1)}°C`;
+  const humidityText = humidity === null ? "—" : `${humidity.toFixed(0)}%`;
+  const windText = wind === null ? "—" : `${(wind * 3.6).toFixed(1)} km/h`;
+  el.textContent = `📡 CWA 實測｜${name}（距 ${nearest.distanceKm.toFixed(1)} km）｜${timeText}｜${tempText}／濕度 ${humidityText}／風 ${windText}／當日累積雨量 ${rainText}`;
+}
+
 function renderCwaNearestStations() {
   const statusEl = document.getElementById("cwaStatusLabel");
   const listEl = document.getElementById("cwaStationsList");
+  updateCwaObservationSummary();
   if (!cwaApiKey || !cwaStationsCache) return;
 
   const scored = [];
@@ -5938,7 +5996,7 @@ function showReading(){
  const rs=ensureDailyAstroCache(date).sunRS;
  const dailyBrief=dayBrief(w,date);
  const sunBelow=getSunPosition(currentLat,currentLon,new Date(date+'T'+hour+':00:00+08:00')).alt<0;
- rd('readingNow').innerHTML='<div class="readHero"><div>'+date+'　'+hour+':00 預報</div><div style="margin-top:10px">'+skyLabel(w?.weather_code?.[i],sunBelow)+'</div><strong>'+value('temperature_2m',i,'°C')+'</strong><div>降雨機率 '+value('precipitation_probability',i,'%')+'　濕度 '+value('relative_humidity_2m',i,'%')+'</div><div class="readMeta">'+(i<0?'該時段暫無資料':(w._source==='MET Norway'?'MET Norway':'Open-Meteo')+' · 台灣時間'+(w._received?' · 取得於 '+new Date(w._received).toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false}):''))+'</div></div>'+
+ rd('readingNow').innerHTML='<div class="readHero"><div class="readMeta">📍 '+escapeHtmlStr(currentLabel)+' · '+currentLat.toFixed(4)+'°N, '+currentLon.toFixed(4)+'°E</div><div>'+date+'　'+hour+':00 預報</div><div style="margin-top:10px">'+skyLabel(w?.weather_code?.[i],sunBelow)+'</div><strong>'+value('temperature_2m',i,'°C')+'</strong><div>降雨機率 '+value('precipitation_probability',i,'%')+'　濕度 '+value('relative_humidity_2m',i,'%')+'</div><div class="readMeta">'+(i<0?'該時段暫無資料':(w._source==='MET Norway'?'MET Norway':'Open-Meteo')+' · 台灣時間'+(w._received?' · 取得於 '+new Date(w._received).toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false}):''))+'</div><div id="cwaObservationSummary" class="readMeta" role="status"></div><div class="readMeta">降雨機率是預報值；實際雨量請看 CWA 鄰近測站實測。</div></div>'+
  '<div id="homeLight"></div><div class="readCard">'+metric('低雲','cloud_cover_low','%')+metric('中雲','cloud_cover_mid','%')+metric('高雲','cloud_cover_high','%')+metric('風速','wind_speed_10m',' km/h')+metric('陣風','wind_gusts_10m',' km/h')+metric('風向','wind_direction_10m','°')+metric('小時降水量','precipitation',' mm')+metric('能見度','visibility',' m')+metric('露點'+(w?._source==='MET Norway'?'（推估）':''),'dew_point_2m','°C')+'</div>';
  const slots=times.map((t,j)=>({t,j})).filter(x=>/^\d{4}-\d\d-\d\dT\d\d:00$/.test(x.t));
  const row=rd('hourRows');
