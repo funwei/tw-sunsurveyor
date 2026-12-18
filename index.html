@@ -543,6 +543,22 @@
     .hero-item-val { font-size: 13.5px; font-weight: 800; margin-top: 2px; color: #f8fafc; }
 
     /* 今日出景雷達（Spot Finder Top 3 推薦） */
+        .spot-compare-controls{display:grid;grid-template-columns:minmax(0,1fr) minmax(118px,.8fr);gap:7px;margin:8px 0}
+    .spot-compare-controls input,.spot-compare-controls select{min-width:0;width:100%;min-height:38px}
+    .spot-compare-actions{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:8px}
+    .spot-compare-actions .btn-tool{flex:1}
+    .spot-compare-list{max-height:235px;overflow:auto;border-top:1px solid #26354d;padding-top:6px}
+    .spot-compare-row{display:flex;align-items:center;gap:8px;width:100%;text-align:left;background:#111b2d;border:1px solid #2b3b55;border-radius:9px;color:#e2e8f0;padding:8px 9px;margin:4px 0;min-height:42px;cursor:pointer}
+    .spot-compare-row:hover,.spot-compare-row:focus-visible{border-color:#38bdf8;outline:none}
+    .spot-compare-row small{display:block;color:#94a3b8;font-size:11px;margin-top:2px}
+    .spot-compare-results{margin-top:8px}
+    .spot-compare-card{border:1px solid #34445f;border-radius:10px;padding:9px;margin:7px 0;background:#101a2b}
+    .spot-compare-card h4{font-size:13px;margin:0 0 6px;color:#f1f5f9}
+    .spot-compare-card p{font-size:11px;line-height:1.5;color:#cbd5e1;margin:4px 0}
+    .spot-compare-score{display:inline-block;border-radius:7px;background:#12314a;color:#7dd3fc;padding:4px 7px;font-weight:800;margin-right:5px}
+    .spot-compare-meta{font-size:10.5px!important;color:#94a3b8!important}
+    .spot-compare-legend{font-size:10.5px;line-height:1.5;color:#94a3b8;margin:7px 0}
+    @media(max-width:520px){.spot-compare-controls{grid-template-columns:1fr}.spot-compare-list{max-height:190px}.spot-compare-actions .btn-tool{min-height:42px}}
     .radar-finder-card {
       background: rgba(15, 23, 42, 0.95);
       border: 1px solid #334155;
@@ -1374,20 +1390,29 @@ body.foldTime #foldBtn{bottom:calc(var(--dock) + 6px)}
           <div class="hero-item-val" style="color:#facc15;" id="heroTargetAlign">—</div>
         </div>
       </div>
-    </div><div id="readRank" class="readMeta"></div>    <div class="section-title">
-      <span>🧭 機位排名</span>
-      <button class="btn-tool" style="min-height:30px;padding:0 8px;font-size:12px;" onclick="runSpotFinderRadar(true)">🔄 重新掃描</button>
-    </div>
+    </div><div id="readRank" class="readMeta"></div>    <div class="section-title"><span>🗺️ 台灣一週追景比較</span></div>
     <div class="radar-finder-card">
+      <div class="spot-compare-legend">地圖列出所有內建與收藏機位。點選機位才會載入該點預報；載入後可逐點累積比較，避免背景批次掃描。</div>
+      <div class="spot-compare-controls">
+        <input id="spotCompareSearch" type="search" placeholder="搜尋縣市、機位名稱" aria-label="搜尋比較機位" oninput="renderSpotComparePanel()">
+        <input id="compareDate" type="date" aria-label="追景日期" onchange="renderSpotComparePanel()">
+      </div>
       <div class="filter-chips-row" id="radarFilterChips">
-        <button class="filter-chip active" data-filter="all" onclick="setRadarFilter('all')">🏆 綜合最高分</button>
-        <button class="filter-chip" data-filter="fire" onclick="setRadarFilter('fire')">🔥 找火燒雲</button>
-        <button class="filter-chip" data-filter="sea" onclick="setRadarFilter('sea')">🌊 找雲海/琉璃光</button>
-        <button class="filter-chip" data-filter="astro" onclick="setRadarFilter('astro')">🌌 找純淨銀河</button>
+        <button class="filter-chip active" data-filter="fire" onclick="setRadarFilter('fire')">🔥 火燒雲條件</button>
+        <button class="filter-chip" data-filter="sea" onclick="setRadarFilter('sea')">🌊 雲海條件</button>
       </div>
-      <div id="topSpotsListContainer">
-        <div style="font-size:12.5px;color:#94a3b8;padding:4px 0;">⏳ 正在批次掃描周邊 80km 機位出景分數...</div>
+      <div class="spot-compare-actions">
+        <button class="btn-tool" type="button" onclick="openTaiwanSpotCompare()">🗺️ 全台機位地圖</button>
+        <select id="comparePeriod" aria-label="拍攝時段" onchange="renderSpotComparePanel()">
+          <option value="dawn">🌅 日出晨光</option><option value="dusk">🌇 日落夕光</option>
+        </select>
       </div>
+      <div id="spotCompareMeta" class="spot-compare-legend">尚未查詢機位資料。</div>
+      <div id="spotCompareSpotList" class="spot-compare-list" aria-label="台灣攝影機位"></div>
+      <div id="topSpotsListContainer" class="spot-compare-results">
+        <div style="font-size:12px;color:#94a3b8;padding:7px 0;">選擇日期與晨／昏，再點一個機位開始查詢。</div>
+      </div>
+      <div class="spot-compare-legend">分數是規則型拍攝條件指標，非發生機率且未經實拍回測。Open‑Meteo ECMWF 為模式預報；CWA 鄉鎮預報為逐 12 小時，兩者分欄呈現、不互相補值。代表點與地形差異、遠期模式不確定性仍存在。</div>
     </div>
 <details><summary class="readSummary">鏡頭、目標與煙火風向</summary>    <div class="section-title">
       <span>📷 鏡頭焦段與朝向</span>
@@ -2008,7 +2033,7 @@ function saveLayerPrefs() {
 }
 
 let astroThemeMode = "day";
-let radarFilterMode = "all";
+let radarFilterMode = "fire";
 let spotRadarScores = [];
 
 function persistCustomSpots() {
@@ -2439,114 +2464,392 @@ function computePhotographyScore(hourlyData, dateStr, hh, elev, remLow = null, s
   return { score: mainScore, fireScore, seaScore, astroScore, tag, verdict, color, isFog, dataValid: true };
 }
 
+
+const spotWeekCache = new Map();
+let cwaWeekForecastCache = null;
+let cwaWeekForecastAt = 0;
+let cwaWeekForecastError = "";
+let cwaWeekForecastErrorAt = 0;
+let spotCompareRequestSerial = 0;
+let spotCompareBusy = false;
+const SPOT_WEEK_CACHE_LIMIT = 12;
+const SPOT_WEEK_CACHE_TTL = 30 * 60 * 1000;
+
+function allCompareSpots() {
+  return [
+    ...TAIWAN_SPOTS.map((spot, i) => ({ ...spot, refVal: "builtin:" + i, isCustom: false })),
+    ...customSpots.map((spot, i) => ({ ...spot, refVal: "custom:" + i, isCustom: true }))
+  ].filter(s => Number.isFinite(s.lat) && Number.isFinite(s.lon));
+}
+
+function compareSpotKey(spot) {
+  return spot.lat.toFixed(3) + "_" + spot.lon.toFixed(3);
+}
+
+function initializeCompareDate() {
+  const input = document.getElementById("compareDate");
+  if (!input || input.value) return;
+  const now = new Date();
+  const local = new Date(now.getTime() + 8 * 60 * 60 * 1000);
+  const date = local.toISOString().slice(0, 10);
+  input.value = date;
+  input.min = date;
+  const max = new Date(local.getTime() + 6 * 86400000).toISOString().slice(0, 10);
+  input.max = max;
+}
+
+function renderTopSpotsList() { renderSpotComparePanel(); }
+function runSpotFinderRadar(forceToast = false) { renderSpotComparePanel(); }
+function jumpToRadarSpot(refVal) { inspectCompareSpot(refVal); }
+
 function setRadarFilter(mode) {
-  radarFilterMode = mode;
+  radarFilterMode = mode === "sea" ? "sea" : "fire";
   document.querySelectorAll("#radarFilterChips .filter-chip").forEach(btn => {
-    btn.classList.toggle("active", btn.getAttribute("data-filter") === mode);
+    btn.classList.toggle("active", btn.getAttribute("data-filter") === radarFilterMode);
   });
-  renderTopSpotsList();
-  updateAll(true);
+  renderSpotComparePanel();
 }
 
-async function runSpotFinderRadar(forceToast = false) {
-  clearTimeout(radarTimer);
-  const runId=++radarSerial;
-  if(forceToast)wxCache.clear();
-  if (forceToast) showToast("🧭 正在掃描周邊 80km 機位出景分數...");
-
-  const allSpots = [
-    ...customSpots.map((s, i) => ({ ...s, refVal: `custom:${i}`, isCustom: true })),
-    ...TAIWAN_SPOTS.map((s, i) => ({ ...s, refVal: `builtin:${i}`, isCustom: false }))
-  ];
-
-  const candidates = allSpots.map(s => ({
-    ...s, distKm: computeGeodesicMetrics(currentLat, currentLon, currentElev, s.lat, s.lon, s.elev).distKm
-  })).filter(s => Number.isFinite(s.distKm) && s.distKm <= 80)
-    .sort((a, b) => a.distKm - b.distKm)
-    .slice(0, 12);
-
-  const uncached = candidates.filter(s => !wxCache.has(`${s.lat.toFixed(2)}_${s.lon.toFixed(2)}`));
-  if (uncached.length > 0 && Date.now() >= openMeteoCooldownUntil && isBrowserOnline) {
-    try {
-      const lats = uncached.map(s => s.lat.toFixed(3)).join(",");
-      const lons = uncached.map(s => s.lon.toFixed(3)).join(",");
-      const url = `https://api.open-meteo.com/v1/forecast?latitude=${lats}&longitude=${lons}&hourly=temperature_2m,relative_humidity_2m,dew_point_2m,precipitation_probability,cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,visibility,wind_speed_10m,wind_direction_10m,weather_code,wind_gusts_10m,precipitation&daily=weather_code&forecast_days=7&timezone=Asia%2FTaipei&models=ecmwf_ifs`;
-      const json = await safeOpenMeteoFetch(url, 8500);
-      const arr = Array.isArray(json) ? json : (json?.hourly ? [json] : []);
-      arr.forEach((item, idx) => {
-        if (item?.hourly && uncached[idx]) {
-          item.hourly._source = "Open-Meteo"; item.hourly._daily=item.daily;
-          wxCache.set(`${uncached[idx].lat.toFixed(2)}_${uncached[idx].lon.toFixed(2)}`, item.hourly);
-        }
-      });
-      savePersistentCache(STORAGE_KEY_WX_CACHE, wxCache, 25);
-    } catch (e) {}
-  }
-
-  const dateStr = document.getElementById("datePicker").value;
-  const mins = parseInt(document.getElementById("minuteSlider").value, 10);
-  const hh = String(Math.floor(mins / 60)).padStart(2, "0");
-  const mm = String(mins % 60).padStart(2, "0");
-  const selectedDate = new Date(Date.parse(`${dateStr}T${hh}:${mm}:00+08:00`));
-
-  if(runId!==radarSerial || !radarStamp.startsWith(dateStr+"/"+hh+"/"+currentLat+"/"+currentLon+"/")) return;
-  spotRadarScores = candidates.map(s => {
-    const hData = wxCache.get(`${s.lat.toFixed(2)}_${s.lon.toFixed(2)}`);
-    const sun = getSunPosition(s.lat, s.lon, selectedDate);
-    const moon = getMoonPosition(s.lat, s.lon, selectedDate);
-    const gc = getGalacticCenterPosition(s.lat, s.lon, selectedDate);
-    const evalRes = computePhotographyScore(hData, dateStr, hh, s.elev, null, sun.alt, moon.illum, moon.alt, gc.alt);
-    return { ...s, ...evalRes };
+function openTaiwanSpotCompare() {
+  if (!map || !spotCompareMarkerGroup) return;
+  const spots = allCompareSpots();
+  spotCompareMarkerGroup.clearLayers();
+  spotCompareMarkerByRef.clear();
+  spotCompareMarkersVisible = true;
+  const points = [];
+  const compareDate = document.getElementById("compareDate")?.value || "";
+  const comparePeriod = document.getElementById("comparePeriod")?.value || "dawn";
+  const scoreKey = radarFilterMode === "sea" ? "seaScore" : "fireScore";
+  spots.forEach(spot => {
+    const saved = spotWeekCache.get(compareSpotKey(spot));
+    const ref = spot.refVal;
+    const evaluation = saved && compareDate ? evaluateSpotCompare(spot, saved.hourly, compareDate, comparePeriod) : null;
+    const score = Number.isFinite(evaluation?.[scoreKey]) ? evaluation[scoreKey] : null;
+    const fill = score === null ? "#334155" : score >= 75 ? "#059669" : score >= 45 ? "#d97706" : "#dc2626";
+    const marker = L.circleMarker([spot.lat, spot.lon], {
+      radius: 5, color: score === null ? "#cbd5e1" : fill, weight: 1.5,
+      fillColor: fill, fillOpacity: 0.92
+    });
+    const scoreLabel = score === null ? (saved ? "該時段缺值／不評分" : "尚未查詢") : (radarFilterMode === "sea" ? "雲海" : "火燒雲") + "條件分數 " + score + "/100";
+    marker.bindTooltip(escapeHtmlStr(spot.name + " · " + scoreLabel), { direction: "top", opacity: 0.95 });
+    marker.on("click", ev => {
+      if (ev.originalEvent) L.DomEvent.stopPropagation(ev.originalEvent);
+      inspectCompareSpot(ref);
+    });
+    marker.addTo(spotCompareMarkerGroup);
+    spotCompareMarkerByRef.set(ref, marker);
+    points.push([spot.lat, spot.lon]);
   });
-
-  renderTopSpotsList();
-  updateAll(false);
+  if (points.length) map.fitBounds(points, { padding: [34, 34], maxZoom: 8 });
+  if (isMobileViewport()) switchMobileTab("map");
+  requestAnimationFrame(() => map.invalidateSize());
+  showToast("🗺️ 已顯示全台機位；點標記逐點查詢");
 }
 
-function renderTopSpotsList() {
-  const container = document.getElementById("topSpotsListContainer");
-  if (!container) return;
-  const scoreKey = radarFilterMode === "fire" ? "fireScore" : radarFilterMode === "sea" ? "seaScore" : radarFilterMode === "astro" ? "astroScore" : "score";
-  const sorted = spotRadarScores.filter(s => s.dataValid && Number.isFinite(s[scoreKey]))
-    .sort((a, b) => b[scoreKey] - a[scoreKey]);
-  if (!sorted.length) {
-    container.innerHTML = `<div style="padding:12px;color:#fbbf24;font-size:12px;line-height:1.6;">目前沒有足夠完整的逐時氣象資料可供排名。缺少分層雲量或其他必要欄位的機位會暫時排除，不以預設分數充數。</div>`;
+function refreshCompareMarkerStyles() {
+  if (!spotCompareMarkerByRef.size) return;
+  const date = document.getElementById("compareDate")?.value || "";
+  const period = document.getElementById("comparePeriod")?.value || "dawn";
+  const key = radarFilterMode === "sea" ? "seaScore" : "fireScore";
+  spotCompareMarkerByRef.forEach((marker, ref) => {
+    const spot = compareSpotByRef(ref);
+    const cached = spot ? spotWeekCache.get(compareSpotKey(spot)) : null;
+    const evaluation = spot && cached && date ? evaluateSpotCompare(spot, cached.hourly, date, period) : null;
+    const score = Number.isFinite(evaluation?.[key]) ? evaluation[key] : null;
+    const fill = score === null ? "#334155" : score >= 75 ? "#059669" : score >= 45 ? "#d97706" : "#dc2626";
+    marker.setStyle({ color: score === null ? "#cbd5e1" : fill, fillColor: fill });
+    if (spot) marker.setTooltipContent(escapeHtmlStr(spot.name + " · " + (score === null ? (cached ? "該時段缺值／不評分" : "尚未查詢") : (radarFilterMode === "sea" ? "雲海" : "火燒雲") + "條件分數 " + score + "/100")));
+  });
+}
+
+function compareSpotByRef(refVal) {
+  return allCompareSpots().find(s => s.refVal === refVal) || null;
+}
+
+function renderSpotComparePanel() {
+  initializeCompareDate();
+  refreshCompareMarkerStyles();
+  const list = document.getElementById("spotCompareSpotList");
+  const results = document.getElementById("topSpotsListContainer");
+  const meta = document.getElementById("spotCompareMeta");
+  if (!list || !results || !meta) return;
+
+  const query = (document.getElementById("spotCompareSearch")?.value || "").trim().toLowerCase();
+  const spots = allCompareSpots().filter(s => !query || s.name.toLowerCase().includes(query));
+  list.innerHTML = spots.map(s => {
+    const cached = spotWeekCache.has(compareSpotKey(s));
+    const status = spotCompareMessages.get(s.refVal);
+    return '<button class="spot-compare-row" type="button" onclick="inspectCompareSpot(\'' + s.refVal + '\')"><span>' +
+      (cached ? "✅" : "📍") + '</span><span style="min-width:0;flex:1">' + escapeHtmlStr(s.name) +
+      '<small>' + s.lat.toFixed(4) + ', ' + s.lon.toFixed(4) + (Number.isFinite(s.elev) ? " · " + s.elev + "m" : "") +
+      (status ? " · " + escapeHtmlStr(status) : cached ? " · 已查詢" : " · 點選載入") + '</small></span></button>';
+  }).join("") || '<div class="spot-compare-legend">找不到符合的機位。</div>';
+
+  const date = document.getElementById("compareDate")?.value || "";
+  const period = document.getElementById("comparePeriod")?.value || "dawn";
+  const periodName = period === "dusk" ? "日落夕光" : "日出晨光";
+  const rows = [];
+  allCompareSpots().forEach(spot => {
+    const cached = spotWeekCache.get(compareSpotKey(spot));
+    if (!cached || !date) return;
+    const evaluation = evaluateSpotCompare(spot, cached.hourly, date, period);
+    rows.push({ spot, cached, evaluation });
+  });
+  const typeKey = radarFilterMode === "sea" ? "seaScore" : "fireScore";
+  const scored = rows.filter(r => Number.isFinite(r.evaluation[typeKey]))
+    .sort((a, b) => b.evaluation[typeKey] - a.evaluation[typeKey]);
+  const displayRows = rows.slice().sort((a, b) =>
+    (Number.isFinite(b.evaluation[typeKey]) ? b.evaluation[typeKey] : -1) -
+    (Number.isFinite(a.evaluation[typeKey]) ? a.evaluation[typeKey] : -1));
+  const metricName = radarFilterMode === "sea" ? "雲海條件分數" : "火燒雲條件分數";
+  meta.textContent = '全台 ' + allCompareSpots().length + ' 個機位 · 已逐點查詢 ' + rows.length +
+    ' 個 · ' + date + ' ' + periodName + ' · ECMWF IFS 模式資料';
+  if (!rows.length) {
+    results.innerHTML = '<div class="spot-compare-card"><p>尚未查詢機位。請從上方清單或全台地圖逐點選擇；每次只請求一個地點。</p></div>';
     return;
   }
-  const top3 = sorted.slice(0, 3);
-  container.innerHTML = top3.map((item, idx) => {
-    const dispScore = radarFilterMode === "fire" ? item.fireScore
-      : radarFilterMode === "sea" ? item.seaScore
-      : radarFilterMode === "astro" ? item.astroScore : item.score;
-    const bgBadge = dispScore >= 75 ? "rgba(16,185,129,0.2)" : (dispScore >= 45 ? "rgba(245,158,11,0.2)" : "rgba(239,68,68,0.2)");
-    const txtColor = dispScore >= 75 ? "#34d399" : (dispScore >= 45 ? "#fbbf24" : "#f87171");
-    const shortTitle = item.name.replace(/^\[.*?\]\s*/, "");
+  if (!scored.length) {
+    results.innerHTML = '<div class="spot-compare-card"><h4>' + metricName + '</h4><p>目前所選日期／時段沒有足夠的有效預報欄位，或已超出資料範圍；不評分。可更換日期、晨昏或題材。</p></div>' +
+      renderComparedSpotCards(rows, date, period);
+    return;
+  }
+  results.innerHTML = '<div class="spot-compare-legend"><b>' + metricName + '</b> · ' +
+    (radarFilterMode === "sea" ? "海拔低於 600m 不計雲海分；露點差只作雲底高度代理。" : "以日出／日落附近雲層、降雨欄位計算。") +
+    ' 這是規則型條件分數，不是機率，未經實拍回測。</div>' + renderComparedSpotCards(displayRows, date, period);
+}
 
-    return `
-      <div class="top-spot-item" onclick="jumpToRadarSpot('${item.refVal}')">
-        <div style="min-width:0;flex:1;">
-          <div style="font-size:13px;font-weight:800;color:#f1f5f9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
-            #${idx + 1} ${escapeHtmlStr(shortTitle)} <span style="font-size:11px;color:#94a3b8;font-weight:600;">(${item.distKm.toFixed(0)}km)</span>
-          </div>
-          <div style="font-size:11.5px;color:${txtColor};margin-top:2px;">${escapeHtmlStr(item.tag)}</div>
-        </div>
-        <div class="top-spot-score" style="background:${bgBadge};color:${txtColor};border:1px solid ${txtColor};">
-          ${dispScore ?? "—"}
-        </div>
-      </div>
-    `;
+function renderComparedSpotCards(rows, date, period) {
+  const metric = radarFilterMode === "sea" ? "seaScore" : "fireScore";
+  return rows.map(({ spot, cached, evaluation }, index) => {
+    const value = evaluation[metric];
+    const score = Number.isFinite(value) ? '<span class="spot-compare-score">' + value + '/100 條件分數</span>' : '<span class="spot-compare-score">— 不評分</span>';
+    const cwa = getCwaTownshipForSpot(spot);
+    const cwaLine = cwa ? renderCwaPeriodSummary(spot, date, period) : cwaWeekForecastError
+      ? 'CWA 鄉鎮預報：資料取得失敗（' + escapeHtmlStr(cwaWeekForecastError) + '）'
+      : !cwaApiKey ? 'CWA 鄉鎮預報：尚未設定 CWA 授權碼'
+      : 'CWA 鄉鎮預報：尚無法對應此機位鄉鎮，未以其他地點代替';
+    return '<article class="spot-compare-card"><h4>' + escapeHtmlStr(spot.name) + '</h4><p>' + score +
+      (Number.isFinite(evaluation.fireScore) && radarFilterMode === "sea" ? '<span class="spot-compare-score">火燒雲 ' + evaluation.fireScore + '</span>' : "") +
+      '</p><p>' + escapeHtmlStr(evaluation.summary || "該時段無足夠資料") + '</p><p>' + cwaLine + '</p>' +
+      '<p class="spot-compare-meta">Open‑Meteo ECMWF IFS · 有效日期 ' + date + ' · 逐時 API 序列（模式遠期原生時距會降低） · 取得 ' +
+      new Date(cached.receivedAt).toLocaleString("zh-TW", { timeZone: "Asia/Taipei", hour12: false }) +
+      ' · 模式格點 ' + (Number.isFinite(cached.latitude) ? cached.latitude.toFixed(3) + ', ' + cached.longitude.toFixed(3) : "未提供") +
+      (cwaWeekForecastAt ? ' · CWA 全台週預報取得 ' + new Date(cwaWeekForecastAt).toLocaleString("zh-TW", { timeZone: "Asia/Taipei", hour12: false }) : '') +
+      '</p></article>';
   }).join("");
 }
 
-function jumpToRadarSpot(refVal) {
-  const sel = document.getElementById("spotSelect");
-  if (sel) {
-    sel.value = refVal;
-    selectSpotFromDropdown();
-    readTab("map");
+function evaluateSpotCompare(spot, hourly, date, period) {
+  const empty = { fireScore: null, seaScore: null, summary: "" };
+  if (!hourly || !Array.isArray(hourly.time)) return empty;
+  const crossings = findDailyCrossing(spot.lat, spot.lon, date, getSunPosition, -0.833);
+  const event = period === "dusk" ? crossings.set : crossings.rise;
+  if (!event) return { ...empty, summary: "當日無法計算日出／日落時刻。" };
+  const samples = [];
+  hourly.time.forEach((stamp, i) => {
+    if (!stamp.startsWith(date + "T")) return;
+    const hh = Number(stamp.slice(11, 13));
+    const minute = hh * 60;
+    if (Math.abs(minute - event.min) > 60) return;
+    const dt = new Date(date + "T" + String(hh).padStart(2, "0") + ":00:00+08:00");
+    const sun = getSunPosition(spot.lat, spot.lon, dt);
+    const m = getMoonPosition(spot.lat, spot.lon, dt);
+    const gc = getGalacticCenterPosition(spot.lat, spot.lon, dt);
+    const one = {};
+    Object.keys(hourly).forEach(k => { if (Array.isArray(hourly[k])) one[k] = hourly[k]; });
+    one.time = hourly.time;
+    const score = computePhotographyScore(one, date, String(hh).padStart(2, "0"), spot.elev, null, sun.alt, m.illum, m.alt, gc.alt);
+    if (score.dataValid) samples.push({ score, i, hh });
+  });
+  if (!samples.length) return { ...empty, summary: "晨昏時段逐時資料不足或超出預報範圍，不評分。" };
+  const mean = key => Math.round(samples.reduce((sum, x) => sum + x.score[key], 0) / samples.length);
+  const fireScore = mean("fireScore");
+  const seaScore = Number.isFinite(spot.elev) && spot.elev >= 600 ? mean("seaScore") : null;
+  const representative = samples[Math.floor(samples.length / 2)];
+  const at = key => Number.isFinite(hourly[key]?.[representative.i]) ? hourly[key][representative.i] : null;
+  const parts = ["高雲 " + (at("cloud_cover_high") ?? "—") + "%", "中雲 " + (at("cloud_cover_mid") ?? "—") + "%", "低雲 " + (at("cloud_cover_low") ?? "—") + "%", "降雨機率 " + (at("precipitation_probability") ?? "—") + "%"];
+  if (at("dew_point_2m") !== null && at("temperature_2m") !== null) parts.push("露點差 " + (at("temperature_2m") - at("dew_point_2m")).toFixed(1) + "°C");
+  return { fireScore, seaScore, summary: "評估窗 " + fmtMinToHHMM(event.min - 60) + "–" + fmtMinToHHMM(event.min + 60) + "（台灣時間）；" + parts.join(" · ") + "。依 " + samples.length + " 個逐時樣本。" };
+}
+
+function findCwaForecastLocation(spot) {
+  if (!cwaWeekForecastCache) return null;
+  const list = cwaWeekForecastCache.locations || [];
+  const match = spot.name.match(/^\[([^\]]+)\]/);
+  const prefix = match ? match[1] : "";
+  const town = prefix.replace(/^(臺北|台北|新北|桃園|新竹市|新竹縣|新竹|嘉義|苗栗|臺中|台中|彰化|南投|雲林|嘉義市|嘉義縣|臺南|台南|高雄|屏東|宜蘭|花蓮|臺東|台東|基隆|澎湖|金門|連江)/, "");
+  const normalize = v => String(v || "").replace(/[臺台]/g, "台").replace(/[縣市區鄉鎮]/g, "");
+  if (town) {
+    const key = normalize(town);
+    const exact = list.find(x => normalize(x.locationName) === key || normalize(x.locationName).includes(key));
+    if (exact) return exact;
+  }
+  const coords = x => {
+    const lat = Number(x.lat ?? x.latitude ?? x.GeoInfo?.Coordinates?.find?.(c => /WGS84/i.test(c.CoordinateName || c.CoordinateSystem || ""))?.StationLatitude);
+    const lon = Number(x.lon ?? x.lng ?? x.longitude ?? x.GeoInfo?.Coordinates?.find?.(c => /WGS84/i.test(c.CoordinateName || c.CoordinateSystem || ""))?.StationLongitude);
+    return Number.isFinite(lat) && Number.isFinite(lon) ? [lat, lon] : null;
+  };
+  const candidates = list.map(x => ({ x, p: coords(x) })).filter(v => v.p);
+  if (candidates.length) {
+    candidates.sort((a, b) => computeGeodesicMetrics(spot.lat, spot.lon, null, a.p[0], a.p[1], null).distKm - computeGeodesicMetrics(spot.lat, spot.lon, null, b.p[0], b.p[1], null).distKm);
+    return candidates[0].x;
+  }
+  return null;
+}
+
+function getCwaTownshipForSpot(spot) {
+  return findCwaForecastLocation(spot);
+}
+
+function getCwaElement(location, keywords) {
+  const elements = location?.weatherElement || location?.WeatherElement || [];
+  return elements.find(e => keywords.some(k => String(e.elementName || e.ElementName || e.description || "").includes(k))) || null;
+}
+
+
+const spotCompareMessages = new Map();
+
+async function loadCompareOpenMeteo(spot, force = false) {
+  const key = compareSpotKey(spot);
+  const cached = spotWeekCache.get(key);
+  if (!force && cached && Date.now() - cached.receivedAt < SPOT_WEEK_CACHE_TTL) return cached;
+  const vars = "temperature_2m,relative_humidity_2m,dew_point_2m,precipitation_probability,cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,visibility,wind_speed_10m,wind_direction_10m,weather_code,wind_gusts_10m,precipitation";
+  const url = "https://api.open-meteo.com/v1/forecast?latitude=" + spot.lat.toFixed(4) +
+    "&longitude=" + spot.lon.toFixed(4) + "&hourly=" + vars +
+    "&forecast_days=7&timezone=Asia%2FTaipei&models=ecmwf_ifs";
+  const json = await safeOpenMeteoFetch(url, 10000);
+  if (!json?.hourly || !Array.isArray(json.hourly.time)) throw new Error("Open‑Meteo 回應缺少逐時預報");
+  const result = { hourly: json.hourly, receivedAt: Date.now(), latitude: json.latitude, longitude: json.longitude, timezone: json.timezone };
+  result.hourly._source = "Open-Meteo";
+  result.hourly._model = "ECMWF IFS";
+  result.hourly._gridLatitude = json.latitude;
+  result.hourly._gridLongitude = json.longitude;
+  spotWeekCache.delete(key);
+  spotWeekCache.set(key, result);
+  while (spotWeekCache.size > SPOT_WEEK_CACHE_LIMIT) spotWeekCache.delete(spotWeekCache.keys().next().value);
+  return result;
+}
+
+async function loadCwaWeekForecast() {
+  if (!cwaApiKey) throw new Error("尚未設定 CWA 授權碼");
+  if (cwaWeekForecastCache && Date.now() - cwaWeekForecastAt < 6 * 60 * 60 * 1000) return cwaWeekForecastCache;
+  if (cwaWeekForecastError && Date.now() - cwaWeekForecastErrorAt < 60 * 1000) throw new Error(cwaWeekForecastError);
+  try {
+    const locations = await fetchCwaDataset("F-D0047-093");
+    const data = { locations, datasetInfo: locations._datasetInfo };
+    cwaWeekForecastCache = data;
+    cwaWeekForecastAt = Date.now();
+    cwaWeekForecastError = "";
+    return data;
+  } catch (err) {
+    cwaWeekForecastError = String(err?.message || err);
+    cwaWeekForecastErrorAt = Date.now();
+    throw err;
   }
 }
 
+async function inspectCompareSpot(refVal, force = false) {
+  const spot = compareSpotByRef(refVal);
+  if (!spot) return;
+  const date = document.getElementById("compareDate")?.value;
+  const period = document.getElementById("comparePeriod")?.value || "dawn";
+  if (!date) { showToast("⚠️ 請先選擇預報日期"); return; }
+  if (spotCompareBusy) { showToast("⏳ 另一個機位正在載入，請稍候"); return; }
+  spotCompareBusy = true;
+  const serial = ++spotCompareRequestSerial;
+  try {
+  if (isMobileViewport()) switchMobileTab("data");
+  spotCompareMessages.set(spot.refVal, "載入中");
+  renderSpotComparePanel();
+
+  const crossings = findDailyCrossing(spot.lat, spot.lon, date, getSunPosition, -0.833);
+  const event = period === "dusk" ? crossings.set : crossings.rise;
+  if (event) {
+    document.getElementById("datePicker").value = date;
+    document.getElementById("minuteSlider").value = event.min;
+    const spotSelect = document.getElementById("spotSelect");
+    if (spotSelect) {
+      spotSelect.value = refVal;
+      document.getElementById("updateSpotBtn").disabled = !spot.isCustom;
+      document.getElementById("deleteSpotBtn").disabled = !spot.isCustom;
+    }
+    setLocation(spot.lat, spot.lon, spot.elev, spot.az ?? 90, spot.name, true, true);
+    updateAll(true);
+  }
+    const openMeteoPromise = loadCompareOpenMeteo(spot, force);
+    const cwaPromise = cwaApiKey ? loadCwaWeekForecast().catch(err => { cwaWeekForecastError = String(err?.message || err); return null; }) : Promise.resolve(null);
+    const [weather, cwa] = await Promise.all([openMeteoPromise, cwaPromise]);
+    if (serial !== spotCompareRequestSerial) return;
+    if (event) {
+      currentWxData = weather.hourly;
+      remoteWxData = null;
+      renderHourlyWeather();
+      updateAll(true);
+    }
+    spotCompareMessages.delete(refVal);
+    renderSpotComparePanel();
+    if (cwaApiKey && !cwa) showToast("⚠️ CWA 週預報暫時無法取得；Open‑Meteo 已分開顯示");
+  } catch (err) {
+    if (serial !== spotCompareRequestSerial) return;
+    spotCompareMessages.set(refVal, "資料載入失敗：" + String(err?.message || err) + "。未使用其他機位資料替代。");
+    renderSpotComparePanel();
+  } finally {
+    spotCompareBusy = false;
+  }
+}
+
+function parseCwaTaiwanTime(value) {
+  const raw = String(value || "").trim();
+  if (!raw) return NaN;
+  const normalized = raw.includes("T") ? raw : raw.replace(" ", "T");
+  return Date.parse(/[zZ]|[+-]\d\d:\d\d$/.test(normalized) ? normalized : normalized + "+08:00");
+}
+
+function getCwaPeriod(location, spot, date, period) {
+  const elements = location?.weatherElement || location?.WeatherElement || [];
+  const sampleElement = elements.find(e => (e.time || e.Time)?.length);
+  const times = sampleElement?.time || sampleElement?.Time || [];
+  const crossings = findDailyCrossing(spot.lat, spot.lon, date, getSunPosition, -0.833);
+  const event = period === "dusk" ? crossings.set : crossings.rise;
+  if (!event) return null;
+  const eventMs = Date.parse(date + "T00:00:00+08:00") + event.min * 60000;
+  return times.find(t => {
+    const start = parseCwaTaiwanTime(t.startTime || t.StartTime || "");
+    const end = parseCwaTaiwanTime(t.endTime || t.EndTime || "");
+    return Number.isFinite(start) && Number.isFinite(end) && eventMs >= start && eventMs < end;
+  }) || null;
+}
+
+function cwaValue(location, keys, time) {
+  const element = getCwaElement(location, keys);
+  const times = element?.time || element?.Time || [];
+  const match = times.find(t => (t.startTime || t.StartTime) === (time?.startTime || time?.StartTime));
+  const values = match?.elementValue || match?.ElementValue || [];
+  const first = Array.isArray(values) ? values[0] : values;
+  const value = first?.value ?? first?.Value;
+  const unit = first?.measures ?? first?.Measures ?? "";
+  return value === undefined || value === null || value === "" ? null : String(value) + (unit ? " " + unit : "");
+}
+
+function renderCwaPeriodSummary(spot, date, period) {
+  const location = getCwaTownshipForSpot(spot);
+  if (!location) return !cwaApiKey ? "CWA 鄉鎮預報：尚未設定授權碼" : "CWA 鄉鎮預報：無法對應到該機位的鄉鎮，未使用其他鄉鎮代替";
+  const slot = getCwaPeriod(location, spot, date, period);
+  if (!slot) return "CWA 鄉鎮預報（" + escapeHtmlStr(location.locationName || "對應鄉鎮") + "）：該晨昏時段沒有涵蓋預報區間";
+  const periodLabel = (slot.startTime || slot.StartTime || "").replace("T", " ").replace("+08:00", "") + " 至 " +
+    (slot.endTime || slot.EndTime || "").replace("T", " ").replace("+08:00", "");
+  const temp = cwaValue(location, ["平均溫度"], slot);
+  const rh = cwaValue(location, ["平均相對濕度"], slot);
+  const pop = cwaValue(location, ["12小時降雨機率", "降雨機率"], slot);
+  const sky = cwaValue(location, ["天氣現象"], slot);
+  const wind = cwaValue(location, ["風向"], slot);
+  const windSpeed = cwaValue(location, ["最大風速"], slot);
+  return "CWA 鄉鎮 " + escapeHtmlStr(location.locationName || "") + " · 12 小時 " + escapeHtmlStr(periodLabel) +
+    " · 平均溫度 " + escapeHtmlStr(temp || "—") + " · 濕度 " + escapeHtmlStr(rh || "—") +
+    " · 降雨機率 " + escapeHtmlStr(pop || "—") + " · " + escapeHtmlStr(sky || "天氣現象無資料") +
+    (wind || windSpeed ? " · 風 " + escapeHtmlStr([wind, windSpeed].filter(Boolean).join(" ")) : "") +
+    ". 此為鄉鎮代表預報，不是機位實測或雲層分層資料。";
+}
 function normalizeCwaKey(raw) {
   const s = (raw || "").trim();
   const m = s.match(/(CW[AB]-[A-Za-z0-9-]{20,})/i);
@@ -2576,20 +2879,26 @@ function clearCwaKey() {
 
 async function fetchCwaDataset(datasetId) {
   const cleanKey = normalizeCwaKey(cwaApiKey);
+  if (!cleanKey) throw new Error("尚未設定 CWA 授權碼");
   const url = `https://opendata.cwa.gov.tw/api/v1/rest/datastore/${datasetId}?Authorization=${encodeURIComponent(cleanKey)}&format=JSON`;
   const controller = new AbortController();
   const tid = setTimeout(() => controller.abort(), 14000);
   try {
     const res = await fetch(url, { signal: controller.signal });
-    clearTimeout(tid);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const json = await res.json();
-    const stations = json?.records?.Station || json?.records?.location;
-    if (!Array.isArray(stations)) throw new Error("授權碼無效或格式錯誤");
-    return stations;
+    const records = json?.records || {};
+    const groups = records.locations || records.Locations || [];
+    const nested = Array.isArray(groups) ? groups.flatMap(g => g.location || g.Location || []) : [];
+    const list = records.Station || records.station || records.location || nested;
+    if (!Array.isArray(list)) throw new Error("CWA 回傳格式中沒有可用測站／鄉鎮資料");
+    list._datasetInfo = records.datasetInfo || records.datasetinfo || null;
+    return list;
   } catch (err) {
-    clearTimeout(tid);
+    if (err?.name === "AbortError") throw new Error("CWA 連線逾時");
     throw err;
+  } finally {
+    clearTimeout(tid);
   }
 }
 
@@ -3323,6 +3632,8 @@ function getProAstroSvg(type, moonIllum = 50, isWaxing = true) {
 
 let smokeLayerGroup = null;
 let map = null, activeBaseLayer = null, observerMarker = null, targetMarker = null, overlayGroup = null, spotsHeatGroup = null, cctvLayerGroup = null, cwaRadarOverlay = null;
+let spotCompareMarkerGroup = null, spotCompareMarkersVisible = false;
+const spotCompareMarkerByRef = new Map();
 const STORAGE_KEY_BASEMAP = "tw_sunsurveyor_basemap_v1";
 
 const BASE_TILE_LAYERS = {
@@ -3378,6 +3689,7 @@ function initLeafletMap() {
   switchBaseMap(savedBase);
 
   spotsHeatGroup = L.layerGroup().addTo(map);
+  spotCompareMarkerGroup = L.layerGroup().addTo(map);
   cctvLayerGroup = L.layerGroup().addTo(map);
   overlayGroup = L.layerGroup().addTo(map);
   smokeLayerGroup = L.layerGroup().addTo(map);
@@ -4370,7 +4682,7 @@ function formatSpotElevation(elev) {
   return Number.isFinite(elev) ? `海拔 ${elev}m` : "海拔未取得";
 }
 
-function setLocation(lat, lon, elev, az, labelName, panMap) {
+function setLocation(lat, lon, elev, az, labelName, panMap, skipForecast = false) {
   if (lat !== currentLat || lon !== currentLon) {
     currentWxData = null;
     remoteWxData = null;
@@ -4394,8 +4706,14 @@ function setLocation(lat, lon, elev, az, labelName, panMap) {
   updateDataModeBanner();
   updateAll(true);
   computeTerrainHorizon(currentLat, currentLon, currentElev, parseInt(document.getElementById("camAzSlider").value, 10));
-  fetchWeatherForecast(currentLat, currentLon, true);
-  refreshCwaObservations(false);
+  if (!skipForecast) {
+    fetchWeatherForecast(currentLat, currentLon, true);
+    refreshCwaObservations(false);
+  } else {
+    currentWxData = null;
+    remoteWxData = null;
+    renderCwaNearestStations();
+  }
 }
 
 function setNowTime() {
@@ -5982,18 +6300,14 @@ function lightBrief(w,date,rs){
 function showReading(){
  const date=rd('datePicker').value,clock=rd('timeDisplay').textContent.slice(0,5),hour=clock.slice(0,2);
  if(!date||!document.body.dataset.view)return;
- const stamp=[date,hour,currentLat,currentLon,astroThemeMode].join('/');
- if(radarStamp!==stamp){
- radarStamp=stamp;radarSerial++;clearTimeout(radarTimer);spotRadarScores=[];rd('topSpotsListContainer').textContent='正在更新所選時段…';
- radarTimer=setTimeout(()=>runSpotFinderRadar(false),450)
- }
+ renderSpotComparePanel();
  const w=currentWxData,now=new Date(Date.now()+28800000).toISOString().slice(0,10);
  const key=[date,clock,currentLabel,now,currentLat,currentLon].join('/');
  if(oldReadKey===key&&w===oldReadData)return;
  oldReadKey=key;oldReadData=w;
  rd('whereRead').textContent='📍 機位 · '+currentLabel+' ▾';
  rd('readDate').value=date;rd('readTime').value=clock;
- rd('readRank').textContent=date+'　'+hour+' 時 · 80 公里內最近 12 處，依可用資料排名';
+ rd('readRank').textContent='台灣機位逐點查詢 · 不執行背景批次掃描';
  const times=w?.time||[],i=times.indexOf(date+'T'+hour+':00');
  const value=(k,j,u)=>Number.isFinite(w?.[k]?.[j])?Number(w[k][j].toFixed(1))+u:'—';
  const metric=(label,k,u)=>'<div class="readPair"><span>'+label+'</span><b>'+value(k,i,u)+'</b></div>';
