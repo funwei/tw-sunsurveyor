@@ -66,7 +66,7 @@ const good={hour:3,low:0,mid:10,high:20,rain:0,wind:5,sun:-25,moon:-10,illuminat
 function harness(){
   const assets={"/index.html":["text/html","private app"],"/js/ui.js":["text/javascript","asset"]};
   const saved=new Map(),calls={upstream:0,quota:0,ai:0,cache:0,limit:0};
-  const state={quota:204,limit:true,upstreamStatus:200,body:{success:"true",records:{Station:[{StationId:"test"}]}}};
+  const state={quota:204,limit:true,upstreamStatus:200,dataset:"O-A0001-001",body:{success:"true",records:{Station:[{StationId:"test"}]}}};
   const mw=privateWorker(assets);
   globalThis.caches={default:{
     match:async(key)=>{calls.cache++;return saved.get(key.url)?.clone()},
@@ -74,7 +74,7 @@ function harness(){
   }};
   globalThis.fetch=async(target,options)=>{
     calls.upstream++;
-    assert.equal(String(target),"https://opendata.cwa.gov.tw/api/v1/rest/datastore/O-A0001-001?format=JSON");
+    assert.equal(String(target),"https://opendata.cwa.gov.tw/api/v1/rest/datastore/"+state.dataset+"?format=JSON");
     assert.equal(new Headers(options.headers).get("Authorization"),secret);
     assert.equal(options.redirect,"error");
     assert.ok(!String(target).includes(secret));
@@ -161,4 +161,17 @@ test("private build includes only explicitly referenced public assets and privat
   assert.ok(Object.keys(assets).length>=25);
   assert.ok(Object.keys(assets).every(p=>p==="/index.html"||/^\/(js|css)\//.test(p)));
   assert.ok(!Object.hasOwn(assets,"/worker/private-api.mjs"));
+});
+
+test("tide dataset allow-listed with shared quota, official nested fields and no arbitrary query",async()=>{
+  const h=harness();h.state.dataset="F-A0021-001";
+  h.state.body={success:"true",records:{TideForecasts:{Location:[{LocationId:"01010101",LocationName:"示意",Latitude:25.12,Longitude:121.4,TimePeriods:{Daily:[]}}]}}};
+  assert.equal((await h.send("/api/cwa/F-A0021-001")).status,502);
+  h.state.body.records.TideForecasts.Location[0].TimePeriods.Daily=[{Date:"2026-12-20",TideRange:"中",Time:[{DateTime:"2026-12-20T06:14:00+08:00",Tide:"乾潮",TideHeights:{AboveLocalMSL:-10,AboveChartDatum:0}}]}];
+  const r=await h.send("/api/cwa/F-A0021-001");assert.equal(r.status,200);
+  assert.equal((await r.json()).records.TideForecasts.Location[0].LocationId,"01010101");
+  assert.equal((await h.send("/api/cwa/F-A0021-001")).status,200);
+  assert.equal(h.calls.upstream,2);assert.equal(h.calls.quota,3);
+  assert.equal((await h.send("/api/cwa/F-A0021-001?locationName=foo")).status,400);
+  assert.equal((await h.send("/api/cwa/F-C0036-001")).status,404);
 });
