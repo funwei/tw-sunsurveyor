@@ -83,6 +83,13 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
       if(privateFixture && u.hostname === "test.invalid" && path.startsWith("/api/")) {
         privateRequests.push({path,search:u.search,method:r.request().method()});
         if(path==="/api/brief") return r.fulfill({status:429,json:{code:"daily_quota"}});
+        if(path==="/api/cwa/F-A0021-001") return r.fulfill({json:{success:"true",records:{TideForecasts:{Location:[{
+          LocationId:"01010101",LocationName:"測試海岸",Latitude:"25.12",Longitude:"121.40",
+          TimePeriods:{Daily:[{Date:day(0),TideRange:"中",Time:[
+            {DateTime:day(0)+"T06:14:00+08:00",Tide:"乾潮",TideHeights:{AboveLocalMSL:-10,AboveChartDatum:0,AboveTWVD:null}},
+            {DateTime:day(0)+"T12:34:00+08:00",Tide:"滿潮",TideHeights:{AboveLocalMSL:120,AboveChartDatum:230,AboveTWVD:101}}
+          ]}]}
+        }]}}}});
       }
       if(privateFixture && (u.hostname==="opendata.cwa.gov.tw"||u.hostname.endsWith(".workers.dev"))) {
         privateDirectRequests.push(u.hostname);return r.abort();
@@ -494,6 +501,29 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
     assert.deepEqual(privateDirectRequests,[]);
     assert.deepEqual(errors,[]);
     console.log("PASS: private mobile mode and same-origin CWA/AI without client keys");
+    assert.ok(!privateRequests.some(r=>r.path==="/api/cwa/F-A0021-001"),"tide must not fetch in background");
+    await p.evaluate(async()=>{
+      planner.selectSpot(25.12,121.4,5,"測試海岸");
+      planner.selectTime(new Date(Date.now()+28800000).toISOString().slice(0,10),360);
+      document.getElementById("tidePanel").open=true;
+      await loadTideForecast();
+      const out=document.getElementById("tideResults");
+      if(!out.textContent.includes("06:14")||!out.textContent.includes("-10 cm")||!out.textContent.includes("不是所選時刻的潮高"))throw Error("Tide result");
+      document.getElementById("tideDatum").value="chart";renderTidePanel();
+      if(!out.textContent.includes("0 cm")||out.textContent.includes("-10 cm"))throw Error("Tide datum");
+      document.getElementById("tideDatum").value="twvd";renderTidePanel();
+      if(!out.textContent.includes("暫無資料"))throw Error("Tide missing datum");
+      const changed=new Date(Date.now()+28800000+86400000).toISOString().slice(0,10);
+      planner.selectTime(changed,360);renderTidePanel();
+      if(!out.textContent.includes("該日無有效")||out.textContent.includes("06:14"))throw Error("Tide date coverage");
+      planner.selectSpot(25.12,121.4,700,"測試山區");renderTidePanel();
+      if(!document.getElementById("tideStatus").textContent.includes("高海拔")||out.textContent!=="")throw Error("Tide elevation guard");
+      if(out.scrollWidth>out.clientWidth+1)throw Error("Tide overflow");
+    });
+    assert.equal(privateRequests.filter(r=>r.path==="/api/cwa/F-A0021-001").length,1);
+    assert.deepEqual(privateDirectRequests,[]);
+    assert.deepEqual(errors,[]);
+    console.log("PASS: on-demand tide, reference datum, missing date and mountain guard");
     await p.close();
   } finally {
     await b.close();
