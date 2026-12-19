@@ -142,3 +142,6 @@ require("node:child_process").execFileSync(process.execPath,["--test","tests/tid
 require("node:child_process").execFileSync(process.execPath,["--test","tests/cctv.test.cjs"],{stdio:"inherit"});
 
 require("node:child_process").execFileSync(process.execPath,["--test","tests/weather-network.test.cjs"],{stdio:"inherit"});
+
+// Light-path direction, complete distance samples and valid cloud ranges.
+require("node:child_process").execFileSync(process.execPath,["--test","tests/light-path.test.cjs"],{stdio:"inherit"});
