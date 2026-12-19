@@ -9,11 +9,11 @@
 #ol-layout {display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:10px;margin:8px 0}
 #ol-map{min-height:480px;height:62dvh;isolation:isolate;background:#19354a;border-radius:12px}
 #ol-side{min-width:0}
-#ol-card{background:#163146;border-radius:12px;padding:10px}
+#ol-card{background:#163146;border-radius:12px;padding:10px;overflow-wrap:anywhere}
 #ol-card button{margin:6px 4px 0 0}
 #outlook #ol-search{width:100%;margin:8px 0}
 #ol-list {max-height:36dvh;overflow:auto}
-#outlook #ol-list button{display:block;width:100%;font-size:15px;text-align:left;margin:4px 0}
+#outlook #ol-list button{display:block;width:100%;font-size:15px;text-align:left;margin:4px 0;overflow-wrap:anywhere}
 #ol-list strong{float:right;margin-left:5px}
 #outlook .ol-fire{color:#ffb16d}
 #outlook .ol-sea{color:#83ddff}
