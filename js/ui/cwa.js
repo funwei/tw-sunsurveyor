@@ -142,7 +142,7 @@ async function refreshCwaObservations(force = false) {
   statusEl.textContent = "正在更新 CWA 鄰站實測";
   const results = await loadStationReports();
   if (epoch !== stationEpoch) return;
-  const combined = results.flatMap((r) => r.value || []);
+  const combined = combineCwaStationReports(results);
   stationWarning = results
     .filter((r) => r.status === "rejected")
     .map((r) => r.reason.message)
@@ -153,7 +153,7 @@ async function refreshCwaObservations(force = false) {
     renderCwaNearestStations();
   } else {
     cwaStationsCache = null;
-    statusEl.textContent = "CWA 連線失敗 · " + stationWarning;
+    statusEl.textContent = stationWarning ? "CWA 連線失敗或暫無有效測站 · " + stationWarning : "CWA 暫無有效測站";
     document.getElementById("cwaStationsList").textContent = "";
     updateCwaObservationSummary();
   }
@@ -168,7 +168,7 @@ function updateCwaObservationSummary() {
   }
   if (!Array.isArray(cwaStationsCache)) {
     const cwaStatus = document.getElementById("cwaStatusLabel")?.textContent || "";
-    if (cwaStatus.includes("CWA 連線失敗")) {
+    if (cwaStatus.includes("CWA 連線失敗") || cwaStatus.includes("暫無有效測站")) {
       el.textContent = `📡 鄰站實測暫不可用：${cwaStatus}`;
       return;
     }
@@ -223,8 +223,7 @@ function updateCwaObservationSummary() {
           ? "—（缺值）"
           : `${rainNumber.toFixed(1)} mm`;
   const time = station.ObsTime?.DateTime || station.ObsTime?.dateTime || "";
-  const age=Math.floor((Date.now()-parseCwaTaiwanTime(time))/60000);
-  const ageText=Number.isFinite(age)&&age>=0?"距今 "+age+" 分鐘":"觀測時間待確認";
+  const ageText=cwaObservationAgeText(station);
   const difference=Number.isFinite(nearest.elev)&&Number.isFinite(planner.spot.elev)?" · 與機位高差 "+Math.round(Math.abs(nearest.elev-planner.spot.elev))+" m":"";
   const timeText = time ? time.replace("T", " ").slice(0, 16) : "時間缺值";
   const name =
@@ -273,7 +272,7 @@ function renderCwaNearestStations() {
   scored.sort((a, b) => a.score - b.score);
   const top2 = scored.slice(0, 2);
 
-  statusEl.innerHTML = `<span style="color:#34d399;">✅ 已連線 CWA 即時觀測（${planner.spot.elev === null ? "依距離" : "距離＋海拔加權"}）</span>`;
+  statusEl.innerHTML = `<span style="color:#34d399;">✅ 已取得 CWA 觀測（${planner.spot.elev === null ? "依距離" : "距離＋海拔加權"}）</span>`;
   if (stationWarning) statusEl.textContent += " · 部分測站暫缺 " + stationWarning;
   listEl.innerHTML = top2
     .map((item) => {
@@ -288,9 +287,9 @@ function renderCwaNearestStations() {
       const windSpd = isValidNum(windSpdVal, 0, 200) ? `${(windSpdVal * 3.6).toFixed(1)} km/h` : "--";
       return `
       <div class="cwa-station-row">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:2px;">
+        <div style="display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-items:center;margin-bottom:2px;">
           <strong style="color:#60a5fa;">📍 ${escapeHtmlStr(st.StationName)}站 (${item.elev}m)</strong>
-          <span style="color:#94a3b8;font-size:12px;">距 ${item.distKm.toFixed(1)}km ｜ ${obsTime}</span>
+          <span style="color:#94a3b8;font-size:12px;">距 ${item.distKm.toFixed(1)}km ｜ ${obsTime}（${cwaObservationAgeText(st)}）</span>
         </div>
         <div>氣溫 <strong>${temp}</strong> ｜ 濕度 <strong>${rh}</strong> ｜ 風速 ${windSpd}</div>
       </div>
