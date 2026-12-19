@@ -80,6 +80,7 @@ function showReading(){
  '<div id="cloudSeaBadge" class="readCard cloud-sea-card" role="status" hidden></div><div id="homeLight"></div><div class="readCard">'+metric('低雲','cloud_cover_low','%')+metric('中雲','cloud_cover_mid','%')+metric('高雲','cloud_cover_high','%')+metric('風速','wind_speed_10m',' km/h')+metric('陣風','wind_gusts_10m',' km/h')+'<div class="readPair"><span>風向（來向）</span><b>'+windDirectionText(w?.wind_direction_10m?.[i],w?.wind_speed_10m?.[i])+'</b></div>'+metric('小時降水量','precipitation',' mm')+metric('能見度','visibility',' m')+metric('露點'+(w?._source==='MET Norway'?'（推估）':''),'dew_point_2m','°C')+'</div>';
  updateCwaObservationSummary();
  updateTownNow(date,clock);
+ renderTidePanel();
  const slots=times.map((t,j)=>({t,j})).filter(x=>/^\d{4}-\d\d-\d\dT\d\d:00$/.test(x.t));
  const row=rd('hourRows');
  row.innerHTML=slots.filter(x=>x.t.startsWith(date)).map(({t,j})=>'<button class="readerBtn" aria-pressed="'+(j===i)+'" onclick="chooseHour(this.dataset.hour)" data-hour="'+t.slice(11)+'">'+t.slice(11)+'<br><b>'+value('temperature_2m',j,'°')+'</b><br>雨 '+value('precipitation_probability',j,'%')+'</button>').join('')||'暫無逐時預報';
@@ -103,11 +104,12 @@ function showReading(){
 // Recheck time gates without fetching data in the background.
 function refreshReadingTime(){
  if(document.hidden)return;
- if(!currentWxData){updateCwaObservationSummary();return}
+ if(!currentWxData){updateCwaObservationSummary();if(typeof renderTidePanel==="function")renderTidePanel();return}
  if(!freshForecast(currentWxData) || (remoteWxData && !freshForecast(remoteWxData)))renderHourlyWeather();
  const target=rd("homeLight");
  if(target)target.innerHTML=lightBrief(currentWxData,planner.date,ensureDailyAstroCache(planner.date).sunRS);
  updateCwaObservationSummary();
+ if(typeof renderTidePanel==="function")renderTidePanel();
  renderMoonlessCalendar();
 }
 document.addEventListener("visibilitychange",refreshReadingTime);
