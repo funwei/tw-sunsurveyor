@@ -160,6 +160,7 @@ async function refreshCwaObservations(force = false) {
 }
 
 function updateCwaObservationSummary() {
+  renderCloudSeaBadge();
   const el = document.getElementById("cwaObservationSummary");
   if (!el) return;
   if (!cwaApiKey) {
@@ -296,4 +297,43 @@ function renderCwaNearestStations() {
     `;
     })
     .join("");
+}
+
+function renderCloudSeaBadge(){
+  const el=document.getElementById("cloudSeaBadge");
+  if(!el)return;
+  const result=evaluateCloudSeaStatus({spot:planner.spot,stations:cwaStationsCache,forecast:currentWxData,date:planner.date,minutes:planner.minutes});
+  el.hidden=!result;
+  if(!result){el.textContent="";return}
+  const {high,low,model,profile}=result;
+  el.dataset.level=result.level;
+  const row=(label,st,expected)=>label+"｜"+(st?
+    st.name+" "+Math.round(st.altitude)+" m（距機位 "+st.distance.toFixed(1)+" km） · 濕度 "+(st.rh===null?"—":Math.round(st.rh)+"%")+" · 氣溫 "+(st.temp===null?"—":st.temp+"°C")+
+    " · "+(st.obsMs!=null?new Date(st.obsMs).toLocaleString("zh-TW",{timeZone:"Asia/Taipei",hour12:false}):"時間缺值")+
+    " · "+(Number.isFinite(st.age)?Math.floor(st.age)+" 分鐘前":"觀測時間待確認")+(st.age>60?" · 不採用":"")+
+    (st.weather?" · "+st.weather:"")+(st.visibility&&st.visibility!=="-99"?" · 能見度原值 "+st.visibility:"")+
+    (st.wind!==null?" · "+windDirectionText(st.direction,st.wind*3.6):"")
+    :expected+" 暫無有效測站");
+  const lines=[result.reason];
+  if(profile){
+    lines.push(row("高處",high,profile.high.map(s=>s[1]).join("／")),row("較低處",low,profile.low.map(s=>s[1]).join("／")));
+    if(result.relief!==null)lines.push("站間高差 "+Math.round(result.relief)+" m");
+    const ages=[high?.age,low?.age].filter(a=>Number.isFinite(a)&&a>30);
+    if(ages.length)lines.push("測站觀測已延遲 "+Math.floor(Math.max(...ages))+" 分鐘，山區起霧可能未反映。");
+    if(!model&&result.nearNow&&high?.age<=60&&high.spread!==null)lines.push("高處站溫濕度推估露點差 "+high.spread.toFixed(1)+"°C · LCL 約 "+Math.round(125*high.spread)+" m（相對測站，非實測雲底或雲頂）");
+  }
+  if(model){
+    const pct=v=>v===null?"—":v+"%";
+    lines.push("所選整點模式 · 低／中／高雲 "+[model.low,model.mid,model.high].map(pct).join("／")+
+      " · 能見度 "+(model.visibility===null?"—":Math.round(model.visibility)+" m"));
+    if(model.lcl!==null)lines.push("模式露點差 "+model.spread.toFixed(1)+"°C · LCL 約 "+Math.round(model.lcl)+" m（相對機位，非實測雲底或雲頂）");
+    else lines.push("模式露點缺值，無法估算 LCL");
+  }else lines.push("所選整點 Open-Meteo 資料不足或已過期，暫無 LCL 推估");
+  if(profile)lines.push(profile.note);
+  lines.push(result.caution);
+  const title=document.createElement("b"),body=document.createElement("div");
+  title.textContent="雲海／白牆 · "+result.status;
+  body.className="readMeta cloud-sea-details";
+  body.textContent="資料信心："+result.confidence+"\n"+lines.join("\n");
+  el.replaceChildren(title,body);
 }
