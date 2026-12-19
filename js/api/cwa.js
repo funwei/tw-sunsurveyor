@@ -94,7 +94,7 @@ async function loadCwaWeekForecast(spot, signal) {
   if (signal.aborted || epoch !== stationEpoch) return;
   const { id, county, town } = district;
   for (const [other, job] of cwaPending)
-    if (other.startsWith("F-") && other !== id) job.controller.abort();
+    if (other.startsWith("F-D0047-") && other !== id) job.controller.abort();
   let entry = weeks.get(id);
   if (!entry || Date.now() >= entry.expires) {
     const list = await fetchCwaDataset(id);
@@ -196,10 +196,11 @@ async function requestCwa(id, controller) {
           (privateMode ? " 私人服務暫無法取得資料" : " 服務錯誤")),
       );
     const json = await response.json();
-    if (String(json?.success) === "false") throw Error("CWA 拒絕查詢");
+    if (String(json?.success) === "false" ||
+        id===TIDE_DATASET && !(json?.success===true||json?.success==="true")) throw Error("CWA 拒絕查詢");
     const rec = json?.records,
       groups = rec?.Locations || rec?.locations;
-    const list = id.startsWith("O-")
+    const list = id === TIDE_DATASET ? normalizeTideDataset(rec) : id.startsWith("O-")
       ? rec?.Station || rec?.station
       : Array.isArray(groups)
         ? groups.flatMap((g) =>
