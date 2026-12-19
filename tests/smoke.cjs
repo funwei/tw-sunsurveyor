@@ -70,3 +70,6 @@ run('hours.relative_humidity_2m.fill(60);hours.cloud_cover_high.fill(45);hours.c
 assert.equal(run('weekPhotoHours(point,{...hours,_received:now},"fireScore",now).length'),1);
 assert.equal(run('weekPhotoHours(point,{...hours,_received:now},"fireScore",now+1800000).length'),0);
 console.log("PASS: framing, angle wrap, seven-day ranking");
+
+// Worker tests use local mock AI/cache/rate-limit services, never paid API calls.
+require("node:child_process").execFileSync(process.execPath,["--test","tests/worker-brief.test.mjs"],{stdio:"inherit"});
