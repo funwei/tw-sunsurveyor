@@ -1,0 +1,84 @@
+// Deliberately no localStorage, cookies, uploads, API, analytics or background capture.
+let validationRows=[];
+const validationLabels={dawn:"晨光",dusk:"夕光",night:"銀河",fire:"火燒雲",sea:"雲海",astro:"銀河",
+  "seen":"觀察到","not-seen":"未觀察到","uncertain":"無法確認"};
+const validationSources={"om-summary":"Open-Meteo 全台摘要","om-point":"Open-Meteo 單點預報"};
+function validationCaptureMessage(input){
+  const record=validationCapture(input);
+  if(!record)return "未保存：僅接受預設機位、有效且未開始的預報時段。";
+  try{validationRows=validationMerge(validationRows,[record]);renderValidationJournal();return "已暫存；請到拍攝條件的私密出景紀錄匯出檔案。"}
+  catch(e){return e.message}
+}
+function recordOutlookValidation(row){
+  const risk=/有霧或結露風險|降雨風險/.test(row.reason||"");
+  if(row.reason&&!risk)return "未保存：目前不是有效評分或已確認的氣象風險。";
+  return validationCaptureMessage({spot:compareSpotKey(row.spot),date:row.date,minute:row.min,period:row.part,
+    source:row.source,received:row.received,fire:row.fire,sea:row.sea,astro:null,risk:risk?"weather":"none"});
+}
+function recordNightValidation(){
+  const status=document.getElementById("validationNightStatus");
+  const {spot,date,minutes}=planner,w=currentWxData;
+  const hh=Math.floor(minutes/60)*60;
+  // Only the exact selected, still-future hour from the existing moonless window.
+  const scores=moonlessForecastHours(spot,date,{start:hh,end:hh},w);
+  const score=scores.find(x=>x.min===hh);
+  const samePoint=w&&(wxCache.get(weatherPointKey(spot.lat,spot.lon))===w||spotWeekCache.get(compareSpotKey(spot))?.hourly===w);
+  if(!samePoint||!validationSpot(compareSpotKey(spot))||w?._source!=="Open-Meteo"||!score){
+    status.textContent="未保存：請選預設機位，且未來整點須符合無月光銀河條件並有有效預報。";return;
+  }
+  status.textContent=validationCaptureMessage({spot:compareSpotKey(spot),date,minute:hh,period:"night",source:"om-point",
+    received:w._received,fire:null,sea:null,astro:score.score,risk:score.fog?"fog":"none"});
+}
+function renderValidationJournal(){
+  const panel=document.getElementById("validationPanel");
+  if(!panel?.open)return;
+  const root=document.getElementById("validationRows"),count=document.getElementById("validationCount");
+  const observed=validationRows.filter(r=>Object.values(r.observations).some(Boolean)).length;
+  count.textContent=validationRows.length+" 筆預報 · "+observed+" 筆已填觀測（非命中率）";
+  document.getElementById("validationExport").disabled=!validationRows.length;
+  root.replaceChildren();
+  const make=(tag,txt)=>{const n=document.createElement(tag);n.textContent=txt;return n};
+  for(const r of validationRows){
+    const card=make("div","");card.className="validation-entry";
+    card.append(make("strong",validationSpot(r.spot).name+" · "+validationLabels[r.period]),
+      make("div",r.date+" "+fmtMinToHHMM(r.minute)+"（台灣時間）"),
+      make("small",validationSources[r.source]+" · 取得 "+twStamp(r.received)+" · 保存 "+twStamp(r.saved)));
+    const scores=[["fire",r.fire],["sea",r.sea],["astro",r.astro]].filter(([,v])=>v!==null).map(([k,v])=>validationLabels[k]+" "+v+" 分").join("／");
+    card.append(make("div",r.risk==="weather"?"氣象風險，不排名":scores+(r.risk==="fog"?" · 霧或結露風險，不推薦":"")));
+    const ended=Date.now()>=validationWindow(r.date,r.minute,r.period).end;
+    if(!ended)card.append(make("small","時段結束後才可登記觀測。"));
+    for(const kind of validationKinds(r)){
+      const label=make("label",validationLabels[kind]+"　");
+      const select=document.createElement("select");
+      select.append(new Option("尚未核對",""),...VALIDATION_OUTCOMES.map(s=>new Option(validationLabels[s],s)));
+      select.value=r.observations[kind]?.state||"";
+      select.options[0].disabled=true;select.disabled=!ended;
+      select.onchange=()=>{
+        const next=validationObserve(r,kind,select.value);
+        if(next){validationRows=validationRows.map(x=>x===r?next:x);renderValidationJournal()}
+      };
+      label.append(select);card.append(label);
+    }
+    const remove=make("button","移除此筆暫存");remove.type="button";remove.className="btn-tool";
+    remove.onclick=()=>{validationRows=validationRows.filter(x=>x!==r);renderValidationJournal()};
+    card.append(remove);root.append(card);
+  }
+}
+function exportValidationJournal(){
+  if(!validationRows.length)return;
+  const url=URL.createObjectURL(new Blob([validationStringify(validationRows)],{type:"application/json"}));
+  const a=document.createElement("a");a.href=url;a.download="tw-sunsurveyor-validation.json";a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+  document.getElementById("validationStatus").textContent="已要求下載；請妥善保存本機檔案。";
+}
+async function importValidationJournal(input){
+  const f=input.files?.[0],status=document.getElementById("validationStatus");
+  if(!f)return;
+  input.value="";
+  try{
+    if(f.size>VALIDATION_BYTES)throw Error("檔案過大");
+    const next=validationMerge(validationRows,validationParse(await f.text()));
+    validationRows=next;renderValidationJournal();
+    status.textContent="已載入本機檔案；未傳送任何資料。";
+  }catch(e){status.textContent="匯入失敗："+e.message}
+}
