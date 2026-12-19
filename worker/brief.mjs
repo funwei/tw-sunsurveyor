@@ -57,12 +57,16 @@ export default {
     const {input,status}=await readInput(req);
     if (status) return reply(status);
     try {
+      // Every valid POST counts, even a cache hit. OPTIONS and rejected
+      // input do not consume the rate limit. This is only a per-IP,
+      // per-location approximate limit, not authorization or a global quota.
+      const {success}=await env.LIMIT.limit({key:req.headers.get("CF-Connecting-IP")||"unknown"});
+      if (success===false) return reply(429);
+      if (success!==true) return reply(503);
       // Version the cache independently of the publicly consumed response shape.
       const key=new Request(origin+"/tw-sunsurveyor/brief-v5?"+new URLSearchParams(input));
       const cached=await caches.default.match(key);
       if (cached) return reply(200,await cached.json());
-      const {success}=await env.LIMIT.limit({key:req.headers.get("CF-Connecting-IP")||"unknown"});
-      if (!success) return reply(429);
       const themes={wait:"暫緩出發，先看最新雲況"};
       if (input.sun>=-6) themes.landscape="一般風景，可留意雲層變化";
       if (Math.abs(input.sun)<=8) themes.twilight="晨昏光景，需確認地平線雲層";
