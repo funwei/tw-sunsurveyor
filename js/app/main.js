@@ -985,7 +985,7 @@ function updateAll(forceAllPanels = false) {
   }
 
   const mobile = isMobileViewport();
-  const isMapTabActive = (!mobile && !document.body.dataset.view) || document.body.classList.contains("mobile-tab-map");
+  const isMapTabActive = !!document.body.dataset.view || !mobile || document.body.classList.contains("mobile-tab-map");
   const isDataTabActive = !!document.body.dataset.view || !mobile || document.body.classList.contains("mobile-tab-data");
 
   if (forceAllPanels || isDataTabActive) {
