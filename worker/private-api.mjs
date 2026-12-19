@@ -3,7 +3,7 @@
 import { handleBrief } from "./brief.mjs";
 import { reservePrivateQuota,utcQuotaRetryAfter } from "./quota.mjs";
 
-const cwaIds = new Set(["O-A0001-001","O-A0003-001",
+const cwaIds = new Set(["O-A0001-001","O-A0003-001","F-A0021-001",
   ...Array.from({length:22},(_,i)=>"F-D0047-"+String(i*4+3).padStart(3,"0"))]);
 const publicData = new Set(["/data/photo-outlook.json","/data/thb-cameras.json"]);
 const publicRoot = "https://funwei.github.io/tw-sunsurveyor";
@@ -55,6 +55,21 @@ async function boundedText(response, maxBytes) {
   } finally {read.releaseLock()}
 }
 
+// Reject empty (or unsupported) tide datasets before caching. The browser
+// additionally checks coordinates, dates, conflicts and datum heights.
+function tideHasEvents(records) {
+  const array=v=>Array.isArray(v)?v:v&&typeof v==="object"?[v]:[];
+  const prop=(o,k)=>o?.[k]??o?.[k[0].toLowerCase()+k.slice(1)];
+  const rows=Array.isArray(records)?records:array(prop(records,"TideForecasts")??records)
+    .flatMap(g=>array(prop(g,"Location")));
+  const validEvent=e=>["滿潮","乾潮"].includes(prop(e,"Tide"))&&
+    typeof prop(e,"DateTime")==="string"&&/^\d{4}-\d\d-\d\dT\d\d:\d\d(?::\d\d)?\+08:00$/.test(prop(e,"DateTime"));
+  return rows.some(l=>typeof prop(l,"LocationId")==="string"&&/^\d{8}$/.test(prop(l,"LocationId"))&&
+    prop(l,"Latitude")!=null&&prop(l,"Longitude")!=null&&
+    (validEvent(l)||array(prop(l,"TimePeriods")).flatMap(p=>array(prop(p,"Daily")))
+      .some(d=>array(prop(d,"Time")).some(validEvent))));
+}
+
 async function serveCwa(req,env,id,account) {
   const key=env.CWA_API_KEY;
   if(typeof key!=="string" || !/^CW[AB]-[A-Za-z0-9-]{20,100}$/.test(key)) return deny(503);
@@ -84,13 +99,14 @@ async function serveCwa(req,env,id,account) {
     const raw=await boundedText(upstream,12*1024*1024);
     const data=JSON.parse(raw), records=data?.records;
     const rows=id.startsWith("O-")?records?.Station??records?.station:records?.Locations??records?.locations;
-    if(!(data?.success===true||data?.success==="true")||!Array.isArray(rows)||!rows.length) return deny(502);
+    const nonempty=id==="F-A0021-001"?tideHasEvents(records):Array.isArray(rows)&&rows.length>0;
+    if(!(data?.success===true||data?.success==="true")||!nonempty) return deny(502);
     const body=JSON.stringify({success:"true",records});
     // The service should never echo the credential, even in a malformed payload.
     if(body.includes(key))return deny(502);
     const safeHeaders={"Content-Type":"application/json"};
     try {
-      await caches.default.put(cacheKey,new Response(body,{headers:{...safeHeaders,"Cache-Control":"public,max-age=300"}}));
+      await caches.default.put(cacheKey,new Response(body,{headers:{...safeHeaders,"Cache-Control":id==="F-A0021-001"?"public,max-age=3600":"public,max-age=300"}}));
     } catch {}
     return new Response(body,{headers:{...safeHeaders,...responseHeaders}});
   } catch { return deny(503); }
