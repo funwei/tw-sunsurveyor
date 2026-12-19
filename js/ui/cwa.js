@@ -12,12 +12,12 @@ function resetCwaState() {
   cwaLastFetchTime = 0;
   stationWarning = "";
   document.getElementById("cwaStationsList").textContent = "";
-  document.getElementById("cwaStatusLabel").textContent = cwaApiKey ? "正在連線" : "尚未設定 CWA 授權碼";
+  document.getElementById("cwaStatusLabel").textContent = cwaAvailable() ? "正在連線" : "尚未設定 CWA 授權碼";
   renderSpotComparePanel();
 }
 
 function renderCwaPeriodSummary(spot, date, period) {
-  if (!cwaApiKey) return "CWA 鄉鎮預報｜尚未設定授權碼";
+  if (!cwaAvailable()) return "CWA 鄉鎮預報｜尚未設定授權碼";
   const d = districts.get(compareSpotKey(spot)),
     entry = weeks.get(d?.id);
   const loc = entry?.list.find((l) => l.county === d.county && l.locationName === d.town);
@@ -66,7 +66,7 @@ let townViewTask;
 function updateTownNow(date, clock) {
   const node = document.getElementById("townWeekNow");
   if (!node) return;
-  if (!cwaApiKey) {
+  if (!cwaAvailable()) {
     node.textContent = "";
     return;
   }
@@ -95,6 +95,7 @@ function updateTownNow(date, clock) {
 }
 
 function saveCwaKey() {
+  if(privateMode)return;
   const val = normalizeCwaKey(document.getElementById("cwaKeyInput").value);
   if (!val) {
     showToast("⚠️ 請輸入有效的 CWA 授權碼");
@@ -113,6 +114,7 @@ function saveCwaKey() {
 }
 
 function clearCwaKey() {
+  if(privateMode)return;
   cwaApiKey = "";
   resetCwaState();
   try {
@@ -127,7 +129,7 @@ function clearCwaKey() {
 
 async function refreshCwaObservations(force = false) {
   const statusEl = document.getElementById("cwaStatusLabel");
-  if (!cwaApiKey) {
+  if (!cwaAvailable()) {
     statusEl.innerHTML = `尚未設定 CWA 授權碼（<a href="javascript:void(0)" onclick="openSettingsModal()" style="color:#38bdf8;text-decoration:underline;">點此設定授權碼</a>）`;
     document.getElementById("cwaStationsList").innerHTML = "";
     updateCwaObservationSummary();
@@ -163,7 +165,7 @@ function updateCwaObservationSummary() {
   renderCloudSeaBadge();
   const el = document.getElementById("cwaObservationSummary");
   if (!el) return;
-  if (!cwaApiKey) {
+  if (!cwaAvailable()) {
     el.textContent = "📡 CWA 鄰站實測：尚未設定免費授權碼（右上「設定」可輸入）";
     return;
   }
@@ -241,7 +243,7 @@ function renderCwaNearestStations() {
   const statusEl = document.getElementById("cwaStatusLabel");
   const listEl = document.getElementById("cwaStationsList");
   updateCwaObservationSummary();
-  if (!cwaApiKey || !cwaStationsCache) return;
+  if (!cwaAvailable() || !cwaStationsCache) return;
 
   const scored = [];
   for (const st of cwaStationsCache) {
