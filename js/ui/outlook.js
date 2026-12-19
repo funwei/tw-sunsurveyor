@@ -44,12 +44,9 @@
       if(index>=0)sample=point.periods[index*2+Number(part==="dusk")];
       received=snapshot.received;
     }
-    const past=Number.isFinite(sample?.min)&&Date.parse(date+"T00:00:00+08:00")+(sample.min+60)*60000<Date.now();
-    const reason=past?"時段已過":sample?.warning||(!sample?"尚無有效預報":!Number.isFinite(sample.fire)?"逐時資料不足":"");
-    const fire=reason?null:sample.fire;
-    const sea=reason||!Number.isFinite(sample.sea)?null:sample.sea;
+    const {min,fire,sea,reason}=assessOutlookPeriod(sample,date);
     const rank=mode.value==="both"?Math.max(fire??-1,sea??-1):(mode.value==="sea"?sea:fire)??-1;
-    return {spot,elev,received,date,part,min:sample?.min,fire,sea,rank,reason};
+    return {spot,elev,received,date,part,min,fire,sea,rank,reason};
   }
 
   function scores(r,both=false){
