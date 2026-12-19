@@ -1214,6 +1214,7 @@ body.foldTime #foldBtn{bottom:calc(var(--dock) + 6px)}
       </div>
     </div>
 <div class="readTools"><label for="readSize">字級</label><select id="readSize" onchange="readSize(this.value)"><option value="16">標準 16</option><option value="18" selected>大字 18</option><option value="20">特大 20</option></select><button class="readerBtn" onclick="setNowTime()">現在</button></div>
+<div id="gpsNotice" hidden role="status" style="font-size:16px;line-height:1.6;color:#fbbf24"><span></span> <button hidden class="readerBtn" onclick="smartLocateUser()">重新定位</button></div>
 <details id="readPlace"><summary class="readSummary" id="whereRead">選擇機位</summary>    <div class="section-title">
       <span>🏔️ 拍攝機位選擇</span>
       <span id="customSpotCountTag" style="font-size:12.5px;color:#fbbf24;">已收藏 0 處</span>
@@ -1571,7 +1572,7 @@ body.foldTime #foldBtn{bottom:calc(var(--dock) + 6px)}
     <!-- 右側單手懸浮工具列（FAB Stack） -->
     <div class="fab-stack" id="mapFabStack">
       <button class="fab-btn" id="btnLayerDrawer" onclick="toggleLayerPopover(event)" title="圖層與天體開關">🗂️</button>
-      <button class="fab-btn" id="btnFabLocate" onclick="smartLocateUser()" title="三段式智慧定位">📍</button>
+      <button class="fab-btn" id="btnFabLocate" onclick="smartLocateUser()" title="使用目前位置">📍</button>
       <button class="fab-btn active" id="btnFabFov" onclick="quickToggleLayer('fov')" title="顯示/隱藏鏡頭 FOV">📷</button>
       <button class="fab-btn" id="btnFabCctv" onclick="quickToggleLayer('cctv')" title="即時監視器圖層">📹</button>
     </div>
@@ -2174,55 +2175,55 @@ function navigateToSpot() {
   window.location.href = url;
 }
 
+let locationAttempt = 0;
 async function smartLocateUser() {
-  const btnTop = document.getElementById("btnLocateTop");
-  const btnFab = document.getElementById("btnFabLocate");
-  if (btnTop) btnTop.textContent = "⏳ 定位中";
-  if (btnFab) btnFab.textContent = "⏳";
-
-  const getGeo = (opts) => new Promise((resolve, reject) => {
-    if (!navigator.geolocation) return reject(new Error("瀏覽器不支援定位"));
-    navigator.geolocation.getCurrentPosition(resolve, reject, opts);
+  const ticket=++locationAttempt, revision=mapPickRevision, initial=planner.spot;
+  const current=()=>ticket===locationAttempt && revision===mapPickRevision && initial===planner.spot;
+  const notice=document.getElementById("gpsNotice");
+  const message=notice.querySelector("span"),retry=notice.querySelector("button");
+  notice.hidden=false; retry.hidden=true;
+  message.textContent="正在取得目前位置，請允許瀏覽器定位。";
+  const getGeo=opts=>new Promise((resolve,reject)=>{
+    if(!navigator.geolocation) return reject(new Error("unsupported"));
+    navigator.geolocation.getCurrentPosition(resolve,reject,opts);
   });
-
-  try {
-    let lat, lon, elev = null, label = "", toastMsg = "";
-    try {
-      const pos = await getGeo({ enableHighAccuracy: true, timeout: 5000, maximumAge: 10000 });
-      lat = pos.coords.latitude;
-      lon = pos.coords.longitude;
-      if (pos.coords.altitude) elev = Math.round(pos.coords.altitude);
-      label = `GPS 定位 (${lat.toFixed(4)}, ${lon.toFixed(4)})`;
-      toastMsg = "✅ 已取得精準 GPS 位置";
-    } catch (e1) {
-      try {
-        const pos = await getGeo({ enableHighAccuracy: false, timeout: 5000, maximumAge: 60000 });
-        lat = pos.coords.latitude;
-        lon = pos.coords.longitude;
-        label = `網路定位 (${lat.toFixed(4)}, ${lon.toFixed(4)})`;
-        toastMsg = "✅ 已取得網路位置（PC 建議拖曳紅點微調）";
-      } catch (e2) {
-        const res = await fetch("https://ipapi.co/json/");
-        const data = await res.json();
-        if (data && isValidNum(data.latitude, -90, 90) && isValidNum(data.longitude, -180, 180)) {
-          lat = data.latitude;
-          lon = data.longitude;
-          label = `IP 概略位置 (${data.city || "台灣"})`;
-          toastMsg = `🌐 已切換為網路概略位置（${data.city || "台灣"}），請拖曳紅點微調`;
-        } else {
-          throw new Error("無法取得網路位置");
-        }
-      }
+  try{
+    let pos;
+    try{pos=await getGeo({enableHighAccuracy:true,timeout:8000,maximumAge:0})}
+    catch(err){
+      if(!current()||err.code===1||!navigator.geolocation) throw err;
+      pos=await getGeo({enableHighAccuracy:false,timeout:5000,maximumAge:15000});
     }
-
-    if (elev === null) elev = await fetchPointElevation(lat, lon);
-    setLocation(lat, lon, elev, null, label, true);
-    showToast(toastMsg);
-  } catch (err) {
-    showToast("⚠️ 目前無法自動偵測位置，請直接點擊地圖設定機位");
-  } finally {
-    if (btnTop) btnTop.textContent = "📍 定位";
-    if (btnFab) btnFab.textContent = "📍";
+    if(!current())return;
+    const {latitude:lat,longitude:lon,altitude,accuracy}=pos.coords;
+    if(!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180)throw Error("invalid");
+    const label="目前位置"+(Number.isFinite(accuracy)?"（精度約 "+Math.ceil(accuracy)+" 公尺）":"");
+    const elev=Number.isFinite(altitude)?Math.round(altitude):null;
+    const select=document.getElementById("spotSelect");
+    select.querySelector('option[value="current"]')?.remove();
+    select.add(new Option(label,"current"),0);
+    select.value="current";
+    document.getElementById("updateSpotBtn").disabled=true;
+    document.getElementById("deleteSpotBtn").disabled=true;
+    notice.hidden=true;
+    setLocation(lat,lon,elev,null,label,true);
+    showToast("📍 "+label);
+    if(elev===null){
+      const rev=mapPickRevision, saved=planner.spot;
+      const height=await fetchPointElevation(lat,lon,null);
+      if(ticket===locationAttempt&&rev===mapPickRevision&&saved===planner.spot&&Number.isFinite(height))
+        setLocation(lat,lon,height,null,label,false);
+    }
+  }catch(err){
+    if(!current())return;
+    const reason=err.code===1?"未允許定位":err.code===3?"定位逾時":"無法取得位置";
+    const fallback=initial.label.startsWith("預設機位 · ");
+    message.textContent=reason+(fallback?"，下方是預設機位，並非你的所在地。":"，保留原機位。");
+    if(fallback && !currentWxData)fetchWeatherForecast(initial.lat,initial.lon,true);
+    retry.hidden=false;
+    showToast(reason+"，可手動選擇機位");
+  }finally{
+    if(ticket===locationAttempt&&!current())notice.hidden=true;
   }
 }
 
@@ -4143,6 +4144,7 @@ function rebuildSpotSelect(selectedVal) {
 async function selectSpotFromDropdown() {
   const select = document.getElementById("spotSelect");
   const value = select.value;
+  if(value==="current"){smartLocateUser();return;}
   const isCustom = value.startsWith("custom:");
   document.getElementById("updateSpotBtn").disabled = !isCustom;
   document.getElementById("deleteSpotBtn").disabled = !isCustom;
@@ -4497,6 +4499,7 @@ function showReading(){
  const key=[date,clock,planner.spot.label,now,planner.spot.lat,planner.spot.lon].join('/');
  if(oldReadKey===key&&w===oldReadData)return;
  oldReadKey=key;oldReadData=w;
+ if(planner.spot!==window.lastDisplayedSpot){rd('gpsNotice').hidden=true;window.lastDisplayedSpot=planner.spot;}
  rd('whereRead').textContent='📍 機位 · '+planner.spot.label+' ▾';
  rd('readDate').value=date;rd('readTime').value=clock;
  rd('readRank').textContent='台灣機位逐點查詢 · 不執行背景批次掃描';
@@ -4532,10 +4535,19 @@ function showReading(){
 try{readSize(localStorage.getItem('tw_read_size'))}catch{readSize('18')}
 initLeafletMap();
 syncLayerCheckboxesUI();
-rebuildSpotSelect(customSpots.length > 0 ? "custom:0" : "builtin:0");
+const mobileStart=isMobileViewport() || window.matchMedia("(pointer: coarse)").matches;
+rebuildSpotSelect(!mobileStart && customSpots.length > 0 ? "custom:0" : "builtin:0");
+if(mobileStart){
+  const first=TAIWAN_SPOTS[0];
+  planner.selectSpot(first.lat,first.lon,first.elev,"預設機位 · "+first.name);
+  const picker=rd("spotSelect");
+  picker.add(new Option("尚未指定機位","",true,true),0);
+  picker.options[0].disabled=true;
+}
 setNowTime();
-selectSpotFromDropdown();
+if(!mobileStart)selectSpotFromDropdown();
 readTab("weather");
+if(mobileStart){showReading();smartLocateUser();}
 </script>
 </body>
 </html>
