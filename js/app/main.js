@@ -372,7 +372,7 @@ function renderHourlyWeather() {
   document.getElementById("afterglowWindowText").textContent = `晨 ${mornStr} ｜ 晚 ${eveStr}`;
 
   const at=currentWxData?.time?.indexOf(planner.date+'T'+planner.clock.slice(0,2)+':00')??-1;
-  const complete=at>=0&&['temperature_2m','relative_humidity_2m','dew_point_2m','precipitation_probability','wind_speed_10m','wind_direction_10m','cloud_cover_low','cloud_cover_mid','cloud_cover_high'].every(k=>Number.isFinite(currentWxData[k]?.[at]));
+  const complete=freshForecast(currentWxData)&&at>=0&&['temperature_2m','relative_humidity_2m','dew_point_2m','precipitation_probability','wind_speed_10m','wind_direction_10m','cloud_cover_low','cloud_cover_mid','cloud_cover_high'].every(k=>Number.isFinite(currentWxData[k]?.[at]));
   rd('wxDetailBox').hidden=!complete;
   rd('remoteProbeValue').textContent='—';
   if(!complete){
@@ -413,7 +413,7 @@ function renderHourlyWeather() {
   cloudBaseEl.style.color = lclAbove <= 150 ? "#fb923c" : "#34d399";
 
   let remLow = null;
-  if (remoteWxData) {
+  if (freshForecast(remoteWxData)) {
     const rIdx = findHourlyIndex(remoteWxData, dateStr, hh);
     if (rIdx !== -1 && Number.isFinite(remoteWxData.cloud_cover_low?.[rIdx]) && Number.isFinite(remoteWxData.cloud_cover_high?.[rIdx])) {
       remLow = safeNum(remoteWxData.cloud_cover_low, rIdx);
@@ -439,25 +439,19 @@ function renderHourlyWeather() {
   }
   if (titleEl) titleEl.textContent = evalObj.verdict;
 
-  if (Number.isFinite(evalObj.score) && evalObj.score < 45 && spotRadarScores.length > 0) {
-    const altSpot = [...spotRadarScores]
-      .filter(s => s.dataValid && Number.isFinite(s.score) && s.score >= 65 && Math.abs(s.lat - planner.spot.lat) > 0.005)
-      .sort((a, b) => b.score - a.score)[0];
-    if (altSpot) {
-      const sName = altSpot.name.replace(/^\[.*?\]\s*/, "");
-      fallbackEl.style.display = "block";
-      fallbackEl.innerHTML = `💡 <strong>追雲洞備案推薦</strong>：距 ${altSpot.distKm.toFixed(0)}km 的【${escapeHtmlStr(sName)}】目前達 <strong>${altSpot.score} 分</strong>（${altSpot.tag}） <button onclick="jumpToRadarSpot('${altSpot.refVal}')" style="margin-left:6px;background:#d97706;border:none;color:#fff;border-radius:6px;padding:2px 8px;font-weight:700;cursor:pointer;">切換過去 ➔</button>`;
-    } else {
-      fallbackEl.style.display = "none";
-    }
-  } else {
-    fallbackEl.style.display = "none";
+  fallbackEl.style.display=Number.isFinite(evalObj.score)&&evalObj.score<45&&astroThemeMode!=="night"?"block":"none";
+  if(fallbackEl.style.display==="block"){
+    const alternatives=document.createElement("button");
+    alternatives.className="readerBtn";
+    alternatives.textContent="查看全台晨昏備案與風險";
+    alternatives.onclick=()=>document.querySelector(".outlook-open").click();
+    fallbackEl.replaceChildren(alternatives);
   }
 
   const dewSpread = (temp - dew).toFixed(1);
   const dewEl = document.getElementById("dewSpreadText");
-  dewEl.textContent = `${dewSpread}°C ${Number(dewSpread) <= 1.5 ? "(⚠️易結露)" : "(安全)"}`;
-  dewEl.style.color = Number(dewSpread) <= 1.5 ? "#fb923c" : "#34d399";
+  dewEl.textContent = `${dewSpread}°C ${evalObj.isFog ? "(⚠️易結露)" : "(露點差較大)"}`;
+  dewEl.style.color = evalObj.isFog ? "#fb923c" : "#34d399";
 
   document.getElementById("wxTempHum").textContent = `${temp}°C / ${rh}%`;
   const windEl = document.getElementById("wxWindText");

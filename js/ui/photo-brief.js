@@ -13,6 +13,25 @@ function installPhotoBrief(endpoint) {
     const {spot,date,clock}=planner, hour=Number(clock.slice(0,2));
     const stillCurrent=()=>planner.spot===spot&&planner.date===date&&planner.clock===clock;
     const stamp=date+"T"+clock.slice(0,2)+":00";
+    if(!freshForecast(currentWxData)){
+      button.disabled=true;
+      output.textContent="預報需更新，正在重新查詢…";
+      const refresh=++generation;
+      try {
+        const latest=await loadCompareOpenMeteo(spot,true);
+        if(refresh!==generation||!stillCurrent())return;
+        if(!freshForecast(latest.hourly))throw Error();
+        ++weatherRevision;
+        currentWxData=latest.hourly;
+        remoteWxData=null;
+        wxCache.set(weatherPointKey(spot.lat,spot.lon),currentWxData);
+        renderHourlyWeather();
+      }catch{
+        if(refresh===generation&&stillCurrent())output.textContent="無法更新預報，未送出 AI 分析。";
+        return;
+      }finally{if(refresh===generation)button.disabled=false}
+    }
+    if(!stillCurrent()||!freshForecast(currentWxData))return;
     const w=currentWxData,i=w?.time?.indexOf(stamp)??-1;
     const dt=new Date(stamp+":00+08:00"),pos=fn=>fn(spot.lat,spot.lon,dt);
     const moon=pos(getMoonPosition);
@@ -35,7 +54,8 @@ function installPhotoBrief(endpoint) {
       const {text,version}=await response.json();
       if(version!==2)throw Error();
       if(typeof text!=="string"||!text.trim())throw Error();
-      if(ticket===generation&&stillCurrent())output.textContent=spot.label+"\n"+stamp.replace("T"," ")+"（台灣時間）\n\n"+text;
+      if(ticket===generation&&stillCurrent()&&!freshForecast(w))output.textContent="預報已過期，請重新分析。";
+      else if(ticket===generation&&stillCurrent())output.textContent=spot.label+"\n"+stamp.replace("T"," ")+"（台灣時間）\n\n"+text;
     }catch{
       if(ticket===generation&&stillCurrent())output.textContent="AI 暫時無法使用，請參考原本的氣象資料與條件分數。";
     }finally{clearTimeout(timer);if(ticket===generation)button.disabled=false}

@@ -12,7 +12,7 @@ const { chromium } = require("playwright-core"),
   ids = [0, 1, 11, 12, 16, 17],
   codes = ["071", "063", "023", "031", "043", "039"];
 (async () => {
-  const b = await chromium.launch({ channel: "msedge", headless: true });
+  const b = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, headless: true });
   try {
     for (let run = 1; run <= 5; run++) {
       const p = await b.newPage({ timezoneId: "Asia/Taipei" }),
@@ -29,6 +29,7 @@ const { chromium } = require("playwright-core"),
         " ",
       ))
         hourly[k] = Array(168).fill(10);
+      hourly.dew_point_2m.fill(5);
       const points = {
         0: { lat: 25.0805, lon: 121.7812 },
         1: { lat: 25.1764, lon: 121.5222 },
@@ -56,8 +57,14 @@ const { chromium } = require("playwright-core"),
       await p.route("**/*", async (r) => {
         const u = new URL(r.request().url()),
           path = u.pathname;
-        if (u.hostname === "test.invalid" && /^\/js\/[a-z/]+\.js$/.test(path))
-          return r.fulfill({ path: path.slice(1), contentType: "application/javascript" });
+        if (u.hostname === "test.invalid" && /^\/(js|css)\/[a-z0-9/-]+\.(js|css)$/.test(path))
+          return r.fulfill({ path: path.slice(1) });
+        if (path === "/data/photo-outlook.json") {
+          const samples = Object.fromEntries(Object.values(points).map(({lat,lon})=>[lat+"_"+lon,{
+            elev:900,periods:Array(6).fill({min:380,fire:68,sea:72,warning:""})
+          }]));
+          return r.fulfill({json:{received:Date.now(),days:[day(0),day(1),day(2)],points:samples}});
+        }
         if (u.hostname === "test.invalid")
           return r.fulfill({ path: "index.html", contentType: "text/html" });
         if (path.endsWith("leaflet.js") || path.endsWith("leaflet.css"))
@@ -113,10 +120,41 @@ const { chromium } = require("playwright-core"),
         cwaApiKey = "fixture";
         return refreshCwaObservations(true);
       });
+      if(run===1){
+        await p.evaluate(async()=>{
+          const original=window.fetch;
+          const w=currentWxData;
+          const button=document.querySelector("section.spot-compare-card button");
+          if(!w)throw Error("Missing forecast");
+          w._received=Date.now()-31*60000;
+          let posts=0;
+          window.fetch=async(url,opts)=>{
+            if(opts?.method==="POST")posts++;
+            return new Response("error",{status:503});
+          };
+          try{
+            await button.onclick();
+            if(posts||button.disabled||!button.parentElement.textContent.includes("未送出"))throw Error("Stale AI request");
+          }finally{window.fetch=original;w._received=Date.now()}
+        });
+        await p.setViewportSize({width:390,height:844});
+        await p.click(".outlook-open:visible",{timeout:3000});
+        await p.waitForSelector("#ol-status:has-text('全台摘要取得')",{timeout:3000});
+        await p.selectOption("#ol-period",{index:2});
+        await p.selectOption("#ol-mode","sea");
+        assert.equal(await p.locator("#ol-list button").count(),98);
+        await p.fill("#ol-search","合歡山武嶺");
+        await p.locator("#ol-list button").first().click({timeout:2000});
+        assert.match(await p.innerText("#ol-card"),/72/);
+        assert.ok(await p.evaluate(()=>document.querySelector("#outlook").scrollWidth<=document.querySelector("#outlook").clientWidth));
+        await p.click("#ol-card button:first-of-type",{timeout:3000});
+        assert.equal(await p.evaluate(()=>planner.date),day(1));
+        await p.click("[data-tab=weather]");
+      }
       await p.click("[data-tab=photo]", { timeout: 2000 });
       for (const i of ids) await p.evaluate((i) => inspectCompareSpot("builtin:" + i), i);
       const result = await p.evaluate(() =>
-        [...document.querySelectorAll(".spot-compare-card")].map((x) => x.innerText.slice(0, 340)),
+        [...document.querySelectorAll("article.spot-compare-card")].map((x) => x.innerText.slice(0, 340)),
       );
 
       assert.equal(result.length, 6);
@@ -136,7 +174,7 @@ const { chromium } = require("playwright-core"),
                 document.querySelector("#compareDate").value = date;
                 document.querySelector("#comparePeriod").value = period;
                 renderSpotComparePanel();
-                const cards = [...document.querySelectorAll(".spot-compare-card")].map(
+                const cards = [...document.querySelectorAll("article.spot-compare-card")].map(
                   (x) => x.innerText,
                 );
                 for (const i of ids) {

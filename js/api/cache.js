@@ -13,6 +13,9 @@ function retryDeadline(response) {
 const SPOT_WEEK_CACHE_LIMIT = 12;
 const SPOT_WEEK_CACHE_TTL = 30 * 60 * 1000;
 
+function freshForecast(w, now=Date.now()) {
+  return Number.isFinite(w?._received) && now >= w._received && now-w._received < SPOT_WEEK_CACHE_TTL;
+}
 const wxCache = new (class extends Map {
   set(k, v) {
     if (v && !v._received) v._received = Date.now();
@@ -23,7 +26,7 @@ const wxCache = new (class extends Map {
   }
   get(k) {
     const v = super.get(k);
-    return v && Date.now() - v._received < 1800000 ? v : undefined;
+    return freshForecast(v) ? v : undefined;
   }
 })();
 const wxInFlight = new Map();

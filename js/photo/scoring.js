@@ -82,7 +82,7 @@ function computePhotographyScore(hourlyData, dateStr, hh, elev, remLow = null, s
   if(sunAlt > -18 || gcAlt <= 0) astroScore=0;
   const isNightMode = astroThemeMode === "night";
   let mainScore = isNightMode ? astroScore : Math.max(fireScore, seaScore ?? fireScore);
-  if (isFog && elev >= 600 && !isNightMode) mainScore = Math.min(mainScore, 35);
+  if (isFog) mainScore = Math.min(mainScore, 35);
 
   let tag = "⛅ 一般風景條件";
   let verdict = `總雲量 ${cTotal === null ? "無資料" : `${cTotal}%`}，高雲 ${cHigh}% / 低雲 ${cLow}%。`;
@@ -102,8 +102,13 @@ function computePhotographyScore(hourlyData, dateStr, hh, elev, remLow = null, s
       verdict = `低雲 ${cLow}%，${moonAlt > 0 ? `月光照明 ${moonIllum.toFixed(0)}% 可能干擾` : "目前月亮在地平線下"}；仍需留意銀心高度與現場能見度。`;
       color = "#c084fc";
     } else {
-      tag = "☁️ 夜間雲層偏厚";
-      verdict = `低中雲覆蓋較高（低雲 ${cLow}%），星空易被雲層遮蔽。`;
+      const reasons = [
+        moonAlt > 0 && moonIllum > 0 && ["月光干擾", moonIllum * .45],
+        pop >= 40 && ["降雨風險", 35],
+        cLow + cMid + cHigh > 0 && ["雲層遮蔽", cLow*.85+cMid*.55+cHigh*.25]
+      ].filter(Boolean).sort((a,b)=>b[1]-a[1]);
+      tag = reasons[0]?.[0] || "星空條件有限";
+      verdict = reasons.map(r=>r[0]).join("、") + `。低／中／高雲 ${cLow}／${cMid}／${cHigh}%，降雨機率 ${pop}%。`;
     }
   } else if (seaScore !== null && seaScore >= fireScore && seaScore >= 70) {
     tag = "🌊 高山雲海潛力";
@@ -157,8 +162,11 @@ function evaluateSpotCompare(spot, hourly, date, period) {
   const at = key => Number.isFinite(hourly[key]?.[representative.i]) ? hourly[key][representative.i] : null;
   const parts = ["高雲 " + (at("cloud_cover_high") ?? "—") + "%", "中雲 " + (at("cloud_cover_mid") ?? "—") + "%", "低雲 " + (at("cloud_cover_low") ?? "—") + "%", "降雨機率 " + (at("precipitation_probability") ?? "—") + "%"];
   if (at("dew_point_2m") !== null && at("temperature_2m") !== null) parts.push("露點差 " + (at("temperature_2m") - at("dew_point_2m")).toFixed(1) + "°C");
+  const fogHours = samples.filter(x=>x.score.isFog).map(x=>x.hh+" 時");
+  const rainRisk = samples.some(x=>hourly.precipitation_probability[x.i]>=50);
+  const warning = [fogHours.length ? fogHours.join("、")+" 有霧或結露風險" : "", rainRisk ? "降雨風險" : ""].filter(Boolean).join("、");
   const coverage = (complete ? "資料齊全 " : "資料不足，暫不排名 ") + samples.length + "/" + expectedHours.length + " 小時";
-  return { fireScore: complete ? fireScore : null, seaScore: complete ? seaScore : null, summary: coverage + " · 評估窗 " + fmtMinToHHMM(event.min - 60) + "–" + fmtMinToHHMM(event.min + 60) + "（台灣時間） · " + fmtMinToHHMM(representative.hh*60) + " " + parts.join(" · ") };
+  return { eventMin:event.min, warning, fireScore: complete && !warning ? fireScore : null, seaScore: complete && !warning ? seaScore : null, summary: (warning ? warning+"，暫不排名 · " : "")+"未查光路 · "+coverage + " · 評估窗 " + fmtMinToHHMM(event.min - 60) + "–" + fmtMinToHHMM(event.min + 60) + "（台灣時間） · " + fmtMinToHHMM(representative.hh*60) + " " + parts.join(" · ") };
 }
 
 function findHourlyIndex(hourlyObj, dateStr, hh) {

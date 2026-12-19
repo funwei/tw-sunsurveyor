@@ -1,0 +1,210 @@
+// The overview never changes the planning location until the user confirms it.
+(() => {
+  const dialog = document.getElementById("outlook");
+  const el = id => document.getElementById("ol-"+id);
+  const mode = el("mode"), period = el("period"), search = el("search");
+  const local = new Map();
+  let overview, markers, snapshot, selected, visible = [], timer, loading = false;
+  const day = n => new Date(Date.now()+28800000+n*86400000).toISOString().slice(0,10);
+  const normalize = s => s.replaceAll("臺","台").trim();
+  const name = spot => spot.name.split(/[（(]/)[0].trim();
+  const key = spot => compareSpotKey(spot);
+  const home = () => overview.fitBounds([[21.83,119.96],[25.39,122.1]],{paddingTopLeft:[44,58],paddingBottomRight:[44,24],animate:false});
+
+  function periods() {
+    const old = period.value;
+    period.replaceChildren();
+    for(let i=0;i<3;i++)for(const part of ["dawn","dusk"]){
+      const date=day(i);
+      period.add(new Option(date.slice(5)+" "+(part==="dawn"?"晨光":"夕光"),date+"/"+part));
+    }
+    const hour = new Date(Date.now()+28800000).getUTCHours();
+    period.selectedIndex=hour<6?0:hour<18?1:2;
+    if([...period.options].some(o=>o.value===old))period.value=old;
+  }
+
+  function row(spot) {
+    const [date,part]=period.value.split("/");
+    const point=snapshot?.points?.[key(spot)];
+    const elev=spot.elev??point?.elev??null;
+    const saved=local.get(key(spot));
+    let sample, received;
+    if(freshForecast(saved)){
+      const e=evaluateSpotCompare({...spot,elev},saved,date,part);
+      sample={min:e.eventMin,fire:e.fireScore,sea:e.seaScore,warning:e.warning};
+      received=saved._received;
+    }else if(point && freshForecast({_received:snapshot.received})){
+      const index=snapshot.days.indexOf(date);
+      if(index>=0)sample=point.periods[index*2+Number(part==="dusk")];
+      received=snapshot.received;
+    }
+    const past=Number.isFinite(sample?.min)&&Date.parse(date+"T00:00:00+08:00")+(sample.min+60)*60000<Date.now();
+    const reason=past?"時段已過":sample?.warning||(!sample?"尚無有效預報":!Number.isFinite(sample.fire)?"逐時資料不足":"");
+    const fire=reason?null:sample.fire;
+    const sea=reason?null:sample.sea;
+    const rank=mode.value==="both"?Math.max(fire??-1,sea??-1):(mode.value==="sea"?sea:fire)??-1;
+    return {spot,elev,received,min:sample?.min,fire,sea,rank,reason};
+  }
+
+  function scores(r,both=false){
+    const fire='<span class="ol-fire">'+(r.fire??"—")+'</span>';
+    const sea='<span class="ol-sea">'+(r.sea??"—")+'</span>';
+    return both||mode.value==="both"?fire+" / "+sea:mode.value==="sea"?sea:fire;
+  }
+
+  function pick(r,center){
+    selected=r.spot;
+    if(center)overview.setView([selected.lat,selected.lon],10,{animate:false});
+    render();
+    if(center)el("map").scrollIntoView({block:"nearest"});
+  }
+
+  function pins(){
+    markers.clearLayers();
+    const used=[], size=overview.getSize();
+    const ordered=visible.slice().sort((a,b)=>Number(b.spot===selected)-Number(a.spot===selected));
+    for(const r of ordered){
+      const spot=r.spot, pos=[spot.lat,spot.lon], p=overview.latLngToContainerPoint(pos);
+      if(p.x<49||p.x>size.x-49||p.y<52||p.y>size.y||p.x>size.x-105&&p.y>size.y-104)continue;
+      if(used.some(q=>Math.abs(q.x-p.x)<101&&Math.abs(q.y-p.y)<55))continue;
+      used.push(p);
+      const short=escapeHtmlStr(name(spot).replace(/^\[.*?\]|^.*?・/,"").slice(0,7));
+      const icon=L.divIcon({className:"ol-pin"+(spot===selected?" ol-selected":""),iconSize:[96,46],iconAnchor:[48,51],
+        html:short+'<strong>'+(r.reason?"待確認":scores(r))+'</strong>'});
+      L.marker(pos,{icon,title:name(spot)}).on("click",()=>pick(r,false)).addTo(markers);
+    }
+  }
+
+  function detail(r){
+    const card=el("card");
+    card.replaceChildren();
+    if(!r){ card.textContent="沒有相符機位";return; }
+    const {spot,elev,min,received}=r;
+    const height=elev==null?"海拔未知":(spot.elev==null?"模式估高 ":"海拔 ")+Math.round(elev)+" m";
+    const meta=[height,Number.isFinite(min)?fmtMinToHHMM(min):"",r.reason,
+      !r.reason&&r.sea==null?"雲海未評估":"",received?"取得 "+twStamp(received):""].filter(Boolean);
+    card.innerHTML="<strong>"+escapeHtmlStr(name(spot))+"</strong><br>火燒雲 / 雲海　"+scores(r,true)+"<br><small>"+escapeHtmlStr(meta.join(" · "))+"</small><br>";
+    const use=document.createElement("button");
+    use.textContent="帶到機位地圖";
+    use.onclick=()=>{
+      const [date,part]=period.value.split("/");
+      const event=findDailyCrossing(spot.lat,spot.lon,date,getSunPosition,-.833)[part==="dawn"?"rise":"set"];
+      dialog.close();
+      planner.selectTime(date,event?.min??planner.minutes);
+      aimMap();
+      setLocation(spot.lat,spot.lon,elev,event?.az??spot.az??null,spot.name,true);
+    };
+    const check=document.createElement("button");
+    check.textContent="單點查詢";
+    check.onclick=async()=>{
+      check.disabled=true;
+      check.textContent="查詢中…";
+      try{
+        const result=await loadCompareOpenMeteo(spot,true);
+        local.set(key(spot),result.hourly);
+        if(dialog.open)render();
+      }catch{
+        check.textContent="失敗，重試";
+        check.disabled=false;
+      }
+    };
+    card.append(use,check);
+  }
+
+  function render(){
+    const q=normalize(search.value);
+    visible=TAIWAN_SPOTS.filter(s=>normalize(s.name).includes(q)).map(row).sort((a,b)=>b.rank-a.rank);
+    const current=visible.find(r=>r.spot===selected)??visible[0];
+    selected=current?.spot;
+    detail(current);
+    el("count").textContent=visible.length+" 個機位 · 可排名 "+visible.filter(r=>r.rank>=0).length+" 個"+(mode.value==="both"?" · 按較高分排序":"");
+    el("list").replaceChildren(...visible.map(r=>{
+      const btn=document.createElement("button");
+      btn.innerHTML="<strong>"+scores(r)+"</strong>"+escapeHtmlStr(name(r.spot));
+      if(r.reason||r.rank<0)btn.append(document.createElement("br"),r.reason||"海拔未達門檻或未知");
+      btn.onclick=()=>pick(r,true);
+      return btn;
+    }));
+    pins();
+    if(!loading)el("status").textContent=!snapshot?"摘要暫不可用，可單點查詢":freshForecast({_received:snapshot.received})?
+      "全台摘要取得於 "+twStamp(snapshot.received):"摘要已過期，僅保留有效單點查詢";
+  }
+
+  let lastRequest = 0;
+  async function refresh(manual=false){
+    if(manual && Date.now()-lastRequest<60000){
+      el("status").textContent="請稍候一分鐘再更新全台預報";
+      return;
+    }
+    if(loading)return;
+    loading=true;
+    el("refresh").disabled=true;
+    el("status").textContent="讀取全台摘要…";
+    let failed=false;
+    try{
+      if(manual){
+        lastRequest=Date.now();
+        const next=newOutlook();
+        for(let i=0;i<TAIWAN_SPOTS.length;i+=20){
+          if(!dialog.open)return;
+          const batch=TAIWAN_SPOTS.slice(i,i+20);
+          el("status").textContent="更新全台預報 "+i+" / "+TAIWAN_SPOTS.length;
+          addOutlookBatch(next,batch,await safeOpenMeteoFetch(outlookQuery(batch),15000));
+        }
+        if(!hasOutlookData(next))throw Error();
+        snapshot=next;
+        local.clear();
+        return;
+      }
+      if(snapshot && freshForecast({_received:snapshot.received}))return;
+      const response=await fetch("./data/photo-outlook.json",{cache:"no-store",signal:AbortSignal.timeout(10000)});
+      if(!response.ok)throw Error();
+      const data=await response.json();
+      if(Array.isArray(data.days)&&data.points&&Number.isFinite(data.received))snapshot=data;
+    }catch{failed=true}
+    finally{
+      loading=false;
+      el("refresh").disabled=false;
+      if(dialog.open){periods();render();if(failed)el("status").prepend("更新失敗 · ")}
+    }
+  }
+
+  document.querySelectorAll(".outlook-open").forEach(btn=>btn.onclick=()=>{
+    dialog.showModal();
+    if(!overview){
+      overview=L.map("ol-map",{zoomSnap:.1,minZoom:5,zoomControl:false});
+      overview.createPane("counties").style.zIndex="180";
+      for(const county of OUTLOOK_COUNTIES){
+        L.geoJSON(county,{pane:"counties",interactive:false,style:{
+          color:"#53828a",weight:1,fillColor:"#235060",fillOpacity:1
+        }}).addTo(overview);
+      }
+      const tiles=BASE_TILE_LAYERS.nlsc();
+      tiles.options.minZoom=9;
+      tiles.addTo(overview);
+      overview.attributionControl.addAttribution("內政部 · taiwan-atlas / 國土測繪中心");
+      L.control.zoom({position:"bottomright"}).addTo(overview);
+      markers=L.layerGroup().addTo(overview);
+      overview.on("moveend resize",pins);
+    }
+    overview.invalidateSize();
+    home();
+    periods();
+    search.value="";
+    selected=null;
+    render();
+    refresh();
+    timer=setInterval(()=>{periods();render()},60000);
+  });
+  dialog.onclose=()=>clearInterval(timer);
+  el("close").onclick=()=>dialog.close();
+  el("home").onclick=()=>{search.value="";selected=null;home();render()};
+  el("refresh").onclick=()=>refresh(true);
+  mode.onchange=period.onchange=()=>{selected=null;render();el("list").scrollTop=0};
+  search.oninput=()=>{
+    selected=null;
+    render();
+    if(selected&&search.value)overview.setView([selected.lat,selected.lon],9,{animate:false});
+    else home();
+  };
+})();

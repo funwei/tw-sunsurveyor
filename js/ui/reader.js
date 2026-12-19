@@ -35,18 +35,24 @@ function dayBrief(w,day){
  const ix=w?._daily?.time?.indexOf(day)??-1;
  return {sky:skyLabel(w?._daily?.weather_code?.[ix]),pop:prob.length===24?Math.max(...prob)+'%':'—',sum:rain.length===24?rain.reduce((a,b)=>a+b,0).toFixed(1)+' mm':'—'}
 }
-function lightBrief(w,date,rs){
+function lightBrief(w,date,rs,now=Date.now()){
  const fmt=t=>String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0');
  const light=[['晨光',rs.rise,-30,20],['夕光',rs.set,-30,20]].map(([name,event,a,b])=>{
  if(!event)return null;
  const t=event.min,j=w?.time?.indexOf(date+'T'+fmt(Math.floor(t/60)*60))??-1;
  const rain=w?.precipitation_probability?.[j],low=w?.cloud_cover_low?.[j];
  const valid=Number.isFinite(rain)&&Number.isFinite(low);
- return {name,rank:valid?rain+low:null,rain,low,desc:name+'　'+fmt(t+a)+'–'+fmt(t+b)}
+ const fog=w?.relative_humidity_2m?.[j]>=96 || w?.temperature_2m?.[j]-w?.dew_point_2m?.[j]<=1.5;
+ return {name,fog,past:Date.parse(date+"T00:00:00+08:00")+(t+b)*60000<now,rank:valid?rain+low:null,rain,low,desc:name+'　'+fmt(t+a)+'–'+fmt(t+b)}
  }).filter(Boolean);
- const best=light.length===2&&light.every(x=>x.rank!==null)&&light[0].rank!==light[1].rank?light.slice().sort((a,b)=>a.rank-b.rank)[0]:null;
- const suggest=best?(best.rain>=50||best.low>=80?'雲雨風險偏高，暫不推薦':'優先考慮'+best.name+' · 降雨 '+best.rain+'%／低雲 '+best.low+'%'):'兩時段接近或資料不足，暫不排名';
- return '<div class="readCard"><b>晨昏拍攝時段推估</b>'+light.map(x=>'<div class="readPair">'+x.desc+'</div>').join('')+'<p style="color:var(--mint);margin:12px 0 4px">'+suggest+'</p><div class="readMeta">取日出、日落前 30 至後 20 分鐘，依該小時降雨機率與低雲量合計比較。未計山脊遮蔽。</div></div>'
+ const upcoming=light.filter(x=>!x.past);
+ const valid=upcoming.filter(x=>x.rank!==null);
+ const eligible=valid.filter(x=>!x.fog&&x.rain<50&&x.low<80).sort((a,b)=>a.rank-b.rank);
+ const best=eligible[0];
+ const suggest=!upcoming.length?"拍攝時段已過，僅供回顧":!freshForecast(w,now)?"預報過期或未取得，暫不推薦":
+ !valid.length?"資料不足，暫不排名":!best?"已知時段雲雨或霧風險偏高，暫不推薦":
+ eligible[1]?.rank===best.rank?"兩時段條件相近":"優先考慮"+best.name+" · 降雨 "+best.rain+"%／低雲 "+best.low+"%"+(valid.length<upcoming.length?" · 其他時段缺資料":"");
+ return '<div class="readCard"><b>晨昏拍攝時段推估</b>'+light.map(x=>'<div class="readPair">'+x.desc+(x.fog?'（霧或結露風險）':'')+(x.past?'（已過）':'')+'</div>').join('')+'<p style="color:var(--mint);margin:12px 0 4px">'+suggest+'</p><div class="readMeta">取日出、日落前 30 至後 20 分鐘，依該小時降雨機率與低雲量合計比較。未計山脊遮蔽。</div></div>'
 }
 function showReading(){
  const date=planner.date,clock=planner.clock,hour=clock.slice(0,2);
@@ -54,7 +60,7 @@ function showReading(){
  renderSpotComparePanel();
  renderMoonlessCalendar();
  const w=currentWxData,now=new Date(Date.now()+28800000).toISOString().slice(0,10);
- const key=[date,clock,planner.spot.label,now,planner.spot.lat,planner.spot.lon].join('/');
+ const key=[date,clock,freshForecast(w),planner.spot.label,now,planner.spot.lat,planner.spot.lon].join('/');
  if(oldReadKey===key&&w===oldReadData)return;
  window.resetPhotoBrief?.();
  oldReadKey=key;oldReadData=w;
@@ -91,3 +97,14 @@ function showReading(){
 
  rd('readMoon').innerHTML='<svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="38" fill="#070f1c" stroke="#56728f"/><path fill="#ffedc1" d="M40 2 A38 38 0 0 '+side+' 40 78 A'+r+' 38 0 0 '+(f>.5?side:1-side)+' 40 2"/></svg><b>'+phase+'</b><br>月面照明 '+m.illum.toFixed(1)+'%<div class="readMeta">依所選時間推算 · 明暗示意</div>';
 }
+
+// Recheck time gates without fetching data in the background.
+function refreshReadingTime(){
+ if(document.hidden||!currentWxData)return;
+ if(!freshForecast(currentWxData) || (remoteWxData && !freshForecast(remoteWxData)))renderHourlyWeather();
+ const target=rd("homeLight");
+ if(target)target.innerHTML=lightBrief(currentWxData,planner.date,ensureDailyAstroCache(planner.date).sunRS);
+ renderMoonlessCalendar();
+}
+document.addEventListener("visibilitychange",refreshReadingTime);
+setInterval(refreshReadingTime,60000);

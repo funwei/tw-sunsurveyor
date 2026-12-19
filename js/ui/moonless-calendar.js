@@ -21,7 +21,7 @@ function moonlessMonthWindows(lat,lon,month,positions=[getSunPosition,getMoonPos
   return rows;
 }
 function moonlessForecastHours(spot,date,window,w,now=Date.now()){
-  if(!Array.isArray(w?.time)||!Number.isFinite(w._received)||now-w._received>=SPOT_WEEK_CACHE_TTL)return [];
+  if(!Array.isArray(w?.time)||!freshForecast(w,now))return [];
   const result=[];
   for(let min=Math.ceil(window.start/60)*60;min<=window.end&&min<1440;min+=60){
     const hh=String(min/60).padStart(2,"0"),stamp=date+"T"+hh+":00";
@@ -30,7 +30,7 @@ function moonlessForecastHours(spot,date,window,w,now=Date.now()){
     const sun=getSunPosition(spot.lat,spot.lon,t),moon=getMoonPosition(spot.lat,spot.lon,t),gc=getGalacticCenterPosition(spot.lat,spot.lon,t);
     if(sun.alt>-18||moon.alt>-1||gc.alt<10)continue;
     const score=computePhotographyScore(w,date,hh,spot.elev,null,sun.alt,moon.illum,moon.alt,gc.alt);
-    if(score.dataValid&&Number.isFinite(score.astroScore))result.push({min,score:score.astroScore});
+    if(score.dataValid&&Number.isFinite(score.astroScore))result.push({min,score:score.astroScore,fog:score.isFog});
   }
   return result;
 }
@@ -66,8 +66,11 @@ function renderMoonlessCalendar(){
       wrap.append(btn);
       const scores=moonlessForecastHours(spot,row.date,w,currentWxData);
       const hint=document.createElement("small");hint.style.cssText="font-size:14px;color:#cbd5e1";
-      const passing=scores.filter(x=>x.score>=80);
+      const passing=scores.filter(x=>!x.fog&&x.score>=80);
       hint.textContent=passing.length?"達 80 分："+passing.map(x=>fmt(x.min)+" "+x.score+"分").join("、"):scores.length?"有預報 "+scores.length+" 整點，未達 80 分":"無有效未來整點預報";
+      const fog=scores.filter(x=>x.fog);
+      if(fog.length)hint.textContent=(passing.length?hint.textContent+" · ":"")+fog.map(x=>fmt(x.min)).join("、")+" 有霧或結露風險，排除推薦";
+      if(passing.length)btn.onclick=()=>{chooseDay(row.date);chooseHour(fmt(passing[0].min));setAstroThemeMode("night")};
       wrap.append(hint);
     }
     body.append(wrap);

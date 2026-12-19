@@ -1,0 +1,26 @@
+name: Refresh photo outlook
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '7,27,47 * * * *'
+permissions:
+  contents: write
+concurrency:
+  group: photo-outlook
+jobs:
+  refresh:
+    if: github.event_name == 'workflow_dispatch' || vars.PHOTO_OUTLOOK_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node tests/smoke.cjs && node scripts/photo-outlook.cjs
+      - name: Save successful snapshot only
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- data/photo-outlook.json
+          git diff --cached --quiet || (git commit -m "Update photography outlook" && git push)

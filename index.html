@@ -6,9 +6,9 @@
   <title>TW-SunSurveyor Pro｜台灣風景與天文光路規劃儀</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
-  <link rel="stylesheet" href="./css/base.css?v=20261219m47">
-<link rel="stylesheet" href="./css/mobile-reader.css?v=20261219m47">
-<link rel="stylesheet" href="./css/overlays.css?v=20261219m47"></head>
+  <link rel="stylesheet" href="./css/base.css?v=20261219m9">
+<link rel="stylesheet" href="./css/mobile-reader.css?v=20261219m9">
+<link rel="stylesheet" href="./css/overlays.css?v=20261219m9"><link rel="stylesheet" href="./css/outlook.css?v=20261219m9"></head>
 <body class="mobile-tab-map spot-map-wide">
 
 <div id="toastBox" class="toast-msg"></div>
@@ -53,7 +53,7 @@
       <div class="stat-sub" id="dataModeBanner" style="color:#38bdf8;">🌐 資料模式：線上即時預報與 DEM 查詢</div>
     </div></details>
 <div class="readTools"><input type="date" aria-label="選擇日期" id="readDate" onchange="chooseDay(this.value)"><input type="time" aria-label="選擇時間" id="readTime" onchange="chooseHour(this.value)"></div>
-<section data-page="weather">
+<section data-page="weather"><button type="button" class="outlook-open">全台出景地圖　火燒雲・雲海 ↗</button>
 <details id="aimPanel">
 <summary class="readSummary" id="aimTitle">🎯 指定拍攝目標 ▾</summary>
 <form class="search-place-row" onsubmit="event.preventDefault();findAim()">
@@ -178,7 +178,7 @@
       </div>
     </div>
 </section>
-<section data-page="photo">    <div class="atmos-score-card">
+<section data-page="photo"><button type="button" class="outlook-open">全台出景地圖　火燒雲・雲海 ↗</button>    <div class="atmos-score-card">
       <div class="score-top-row" onclick="toggleScoreDetails()">
         <div class="score-ring" id="atmosScoreRing" style="--score: 0; --ring-color: #38bdf8;">
           <span class="score-num" id="atmosScoreNum">--</span>
@@ -698,26 +698,47 @@
   </div>
 </div>
 
-<script src="./js/data/spots.js?v=20261219m47"></script>
-<script src="./js/app/config.js?v=20261219m47"></script>
-<script src="./js/ui/common.js?v=20261219m47"></script>
-<script src="./js/state.js?v=20261218m1"></script>
-<script src="./js/api/cache.js?v=20261218m1"></script>
-<script src="./js/api/cwa.js?v=20261218m1"></script>
-<script src="./js/api/openmeteo.js?v=20261218m1"></script>
-<script src="./js/ui/weather.js?v=20261218m1"></script>
-<script src="./js/ui/cwa.js?v=20261218m1"></script>
-<script src="./js/map/core.js?v=20261218m3"></script>
-<script src="./js/map/light.js?v=20261218m3"></script>
-<script src="./js/map/clouds.js?v=20261218m3b"></script>
-<script src="./js/map/wind.js?v=20261218m3"></script>
-<script src="./js/map/astronomy.js?v=20261218m3"></script>
-<script src="./js/ui/photo-brief.js?v=20261219v3"></script>
-<script src="./js/ui/satellite.js?v=20261219m4b"></script>
-<script src="./js/ui/moonless-calendar.js?v=20261219m4b"></script>
-<script src="./js/photo/scoring.js?v=20261219m47"></script>
-<script src="./js/map/cctv.js?v=20261219m47"></script>
-<script src="./js/ui/reader.js?v=20261219m47"></script>
-<script src="./js/app/main.js?v=20261219m47"></script>
+<script src="./js/data/spots.js?v=20261219m9"></script>
+<script src="./js/app/config.js?v=20261219m9"></script>
+<script src="./js/ui/common.js?v=20261219m9"></script>
+<script src="./js/state.js?v=20261219m9"></script>
+<script src="./js/api/cache.js?v=20261219m9"></script>
+<script src="./js/api/cwa.js?v=20261219m9"></script>
+<script src="./js/api/openmeteo.js?v=20261219m9"></script>
+<script src="./js/ui/weather.js?v=20261219m9"></script>
+<script src="./js/ui/cwa.js?v=20261219m9"></script>
+<script src="./js/map/core.js?v=20261219m9"></script>
+<script src="./js/map/light.js?v=20261219m9"></script>
+<script src="./js/map/clouds.js?v=20261219m9"></script>
+<script src="./js/map/wind.js?v=20261219m9"></script>
+<script src="./js/map/astronomy.js?v=20261219m9"></script>
+<script src="./js/ui/photo-brief.js?v=20261219m9"></script>
+<script src="./js/ui/satellite.js?v=20261219m9"></script>
+<script src="./js/ui/moonless-calendar.js?v=20261219m9"></script>
+<script src="./js/photo/scoring.js?v=20261219m9"></script>
+<script src="./js/map/cctv.js?v=20261219m9"></script>
+<script src="./js/ui/reader.js?v=20261219m9"></script>
+<dialog id="outlook" aria-label="全台出景地圖">
+  <div class="ol-line"><strong>全台出景地圖</strong><button id="ol-close">關閉</button></div>
+  <div class="ol-line">
+    <select id="ol-mode" aria-label="拍攝題材"><option value="both">雙圖層</option><option value="fire">火燒雲</option><option value="sea">雲海</option></select>
+    <select id="ol-period" aria-label="拍攝時段"></select><button id="ol-home">全台</button>
+  </div>
+  <div class="ol-line"><small><span class="ol-fire">火燒雲</span> ／ <span class="ol-sea">雲海</span>　條件分・非機率</small><button id="ol-refresh">更新</button></div>
+  <div id="ol-status" role="status"></div>
+  <div id="ol-layout">
+    <div id="ol-map"></div>
+    <div id="ol-side">
+      <div id="ol-card"></div>
+      <input type="search" id="ol-search" placeholder="搜尋縣市、機位或離島" aria-label="搜尋機位">
+      <div id="ol-count"></div><div id="ol-list"></div>
+    </div>
+  </div>
+  <small>Open-Meteo · ECMWF IFS｜日出或日落前後一小時，尚未查光路。雲海限海拔 600 m 以上，請複核雲頂及能見度。縮小時只顯示部分機位，完整名單可搜尋。</small>
+</dialog>
+<script src="./js/photo/outlook-data.js?v=20261219m9"></script>
+<script src="./js/data/outlines.js?v=20261219m9"></script>
+<script src="./js/ui/outlook.js?v=20261219m9"></script>
+<script src="./js/app/main.js?v=20261219m9"></script>
 </body>
 </html>

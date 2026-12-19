@@ -290,19 +290,16 @@ function updateTargetMetrics(sun, astroData) {
   document.getElementById("targetSunDelta").textContent =
     `ΔAz ${dAz >= 0 ? "+" : ""}${dAz.toFixed(1)}° / ΔAlt ${dAlt >= 0 ? "+" : ""}${dAlt.toFixed(1)}°`;
 
-  const fmtCross = (ev, label) =>
-    ev
-      ? `${label} ${ev.time} (差${Math.abs(((ev.az - targetGeoMetrics.az + 540) % 360) - 180).toFixed(1)}°)`
-      : null;
-  const parts = [
-    fmtCross(astroData.sunCross.rise, "🌅升"),
-    fmtCross(astroData.sunCross.set, "🌇落"),
-    fmtCross(astroData.moonCross.rise, "🌕升"),
-    fmtCross(astroData.moonCross.set, "🌑落"),
-  ].filter(Boolean);
-  document.getElementById("targetAlignTimesText").textContent =
-    parts.length > 0 ? parts.join(" ｜ ") : "當日無重疊";
-  document.getElementById("heroTargetAlign").textContent = parts.length > 0 ? parts[0] : "當日無重疊";
+  const events = [
+    [astroData.sunCross.rise,"日升"],[astroData.sunCross.set,"日落"],
+    [astroData.moonCross.rise,"月升"],[astroData.moonCross.set,"月落"]
+  ].filter(([ev])=>ev).map(([ev,label])=>({
+    text:label+" "+ev.time,
+    delta:Math.abs(((ev.az-targetGeoMetrics.az+540)%360)-180)
+  })).sort((a,b)=>a.delta-b.delta);
+  const parts=events.map(e=>e.text+" 方位差 "+e.delta.toFixed(2)+"°");
+  document.getElementById("targetAlignTimesText").textContent=parts.length?"同仰角附近（約每 3 分鐘取樣）｜"+parts.join(" ｜ "):"當日無同仰角事件";
+  document.getElementById("heroTargetAlign").textContent=parts.length?"最接近同仰角 · "+parts[0]+"（未確認對準）":"當日無同仰角事件";
 }
 
 function getDailyTracksCached(dateStr) {
