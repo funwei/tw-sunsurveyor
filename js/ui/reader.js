@@ -14,7 +14,6 @@ function readTab(v){
  switchMobileTab(v==='map'?'map':'data');
  if(v==='astro')renderMoonlessCalendar();
  if(v==='photo')renderFireCloudPanel();
- if(v==='map')requestAnimationFrame(()=>{if(map)map.invalidateSize()});
 }
 
 let oldReadKey='',oldReadData,radarStamp='',radarTimer,radarSerial=0;
@@ -56,6 +55,17 @@ function lightBrief(w,date,rs,now=Date.now()){
  eligible[1]?.rank===best.rank?"兩時段條件相近":"優先考慮"+best.name+" · 降雨 "+best.rain+"%／低雲 "+best.low+"%"+(valid.length<upcoming.length?" · 其他時段缺資料":"");
  return '<div class="readCard"><b>晨昏拍攝時段推估</b>'+light.map(x=>'<div class="readPair">'+x.desc+(x.fog?'（霧或結露風險）':'')+(x.past?'（已過）':'')+'</div>').join('')+'<p style="color:var(--mint);margin:12px 0 4px">'+suggest+'</p><div class="readMeta">取日出、日落前 30 至後 20 分鐘，依該小時降雨機率與低雲量合計比較。未計山脊遮蔽。</div></div>'
 }
+function renderCompactWeather(w,date,clock){
+ const hour=clock.slice(0,2)+":00",i=w?.time?.indexOf(date+"T"+hour)??-1;
+ const fresh=freshForecast(w),valid=fresh&&i>=0;
+ rd("compactSpot").textContent=planner.spot.label;
+ rd("compactForecastState").textContent=date+" "+hour+" 預報 · "+(!fresh?(w?"資料過期":"尚無資料"):i<0?"該時段缺資料":w._source==="MET Norway"?"MET Norway":"Open-Meteo");
+ const values=[["compactLow","cloud_cover_low","%",0,100],["compactMid","cloud_cover_mid","%",0,100],["compactHigh","cloud_cover_high","%",0,100],["compactRain","precipitation_probability","%",0,100],["compactWind","wind_speed_10m"," km/h",0,500],["compactVisibility","visibility"," m",0,200000]];
+ for(const [id,key,unit,min,max] of values){
+   const value=valid?w[key]?.[i]:null;
+   rd(id).textContent=Number.isFinite(value)&&value>=min&&value<=max?Number(value.toFixed(1))+unit:"—";
+ }
+}
 function showReading(){
  const date=planner.date,clock=planner.clock,hour=clock.slice(0,2);
  if(!date||!document.body.dataset.view)return;
@@ -63,6 +73,7 @@ function showReading(){
  renderMoonlessCalendar();
  const w=currentWxData,now=new Date(Date.now()+28800000).toISOString().slice(0,10);
  const key=[date,clock,freshForecast(w),planner.spot.label,now,planner.spot.lat,planner.spot.lon].join('/');
+ renderCompactWeather(w,date,clock);
  if(oldReadKey===key&&w===oldReadData)return;
  window.resetPhotoBrief?.();
  oldReadKey=key;oldReadData=w;
@@ -104,6 +115,7 @@ function showReading(){
 // Recheck time gates without fetching data in the background.
 function refreshReadingTime(){
  if(document.hidden)return;
+ renderCompactWeather(currentWxData,planner.date,planner.clock);
  if(!currentWxData){updateCwaObservationSummary();if(typeof renderTidePanel==="function")renderTidePanel();return}
  if(!freshForecast(currentWxData) || (remoteWxData && !freshForecast(remoteWxData)))renderHourlyWeather();
  const target=rd("homeLight");

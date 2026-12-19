@@ -128,3 +128,12 @@ body[data-view=map] #minuteSlider{margin:0;height:24px}
 #mapFireStatus{margin:8px 0;color:#fde68a}
 #spotAstro{width:100%;margin-bottom:6px}
 #toastBox{width:max-content}
+
+/* Compact split stage: controls must fit the map, not the full window. */
+body[data-view]:not([data-view=map]) #visualStage{container-type:inline-size}
+@container(max-width:340px){
+  #visualStage .map-command{gap:2px;padding:2px}
+  #visualStage .map-command button{padding:0 4px;font-size:14px;min-width:40px}
+  #visualStage .map-command svg{width:18px;height:18px}
+  #visualStage #mapClickModeGroup button{padding:0 2px}
+}
