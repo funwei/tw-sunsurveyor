@@ -229,6 +229,80 @@ async function requestCwa(id, controller) {
   }
 }
 
+const CWA_OBSERVATION_DATASETS = ["O-A0001-001", "O-A0003-001"];
+
+// REST observation values may be strings or numbers, not arbitrary
+// parseFloat-compatible text. Never interpret a missing sentinel as zero.
+function cwaObservationNumber(value,min,max) {
+  if(typeof value!=="number" && (typeof value!=="string" || !/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(value.trim())))return null;
+  const n=Number(value);
+  return Number.isFinite(n)&&![-99,-999,-9999].includes(n)&&n>=min&&n<=max?n:null;
+}
+function normalizeCwaStationObservation(st,dataset,now=Date.now()) {
+  if(!st||typeof st!=="object"||Array.isArray(st))return null;
+  const geo=st.GeoInfo;
+  const coords=geo?.Coordinates;
+  if(!Array.isArray(coords))return null;
+  const wgs=coords.find(c=>typeof c?.CoordinateName==="string"&&c.CoordinateName.trim().toUpperCase()==="WGS84");
+  const lat=cwaObservationNumber(wgs?.StationLatitude,-90,90),lon=cwaObservationNumber(wgs?.StationLongitude,-180,180);
+  if(lat===null||lon===null)return null;
+  const name=typeof st.StationName==="string"?st.StationName.trim():typeof st.StationName?.Name==="string"?st.StationName.Name.trim():"";
+  if(!name)return null;
+  const rawId=st.StationId??st.StationID;
+  const id=typeof rawId==="string"&&/^[A-Za-z0-9]{4,12}$/.test(rawId.trim())?rawId.trim():null;
+  const rawTime=st.ObsTime?.DateTime??st.ObsTime?.dateTime;
+  const parsed=typeof rawTime==="string"?parseCwaTaiwanTime(rawTime):NaN;
+  const obsMs=Number.isFinite(parsed)&&parsed<=now?parsed:null;
+  const dateTime=obsMs===null?null:new Date(obsMs+28800000).toISOString().slice(0,19)+"+08:00";
+  const wx=st.WeatherElement||{};
+  const rain=wx.Now?.Precipitation??wx.Precipitation;
+  const rainToken=typeof rain==="string"?rain.trim().toUpperCase():rain;
+  const rainValue=rainToken==="T"||rainToken==="-98"||rainToken===-98?rainToken:cwaObservationNumber(rain,0,2000);
+  const text=v=>typeof v==="string"&&v.trim()?v.trim():null;
+  return {
+    StationName:name,StationId:id,
+    GeoInfo:{StationAltitude:cwaObservationNumber(geo.StationAltitude,-100,5000),
+      Coordinates:[{CoordinateName:"WGS84",StationLatitude:lat,StationLongitude:lon}]},
+    ObsTime:{DateTime:dateTime},
+    WeatherElement:{
+      AirTemperature:cwaObservationNumber(wx.AirTemperature,-50,60),
+      RelativeHumidity:cwaObservationNumber(wx.RelativeHumidity,0,100),
+      WindSpeed:cwaObservationNumber(wx.WindSpeed,0,200),
+      WindDirection:cwaObservationNumber(wx.WindDirection,0,360),
+      Weather:text(wx.Weather),VisibilityDescription:text(wx.VisibilityDescription),
+      Now:{Precipitation:rainValue}
+    },
+    _dataset:dataset,_obsMs:obsMs
+  };
+}
+
+// Combine both reports without mixing values from different observation
+// times. Keep the later observation; at equal timestamps prefer A0003
+// (the synoptic dataset has additional weather/visibility fields).
+function combineCwaStationReports(results,now=Date.now()) {
+  const unique=new Map();
+  for(const [i,dataset] of CWA_OBSERVATION_DATASETS.entries()){
+    const records=results?.[i]?.status==="fulfilled"?results[i].value:null;
+    if(!Array.isArray(records))continue;
+    for(const raw of records){
+      const st=normalizeCwaStationObservation(raw,dataset,now);
+      if(!st)continue;
+      const {StationLatitude:lat,StationLongitude:lon}=st.GeoInfo.Coordinates[0];
+      const key=st.StationId?"id:"+st.StationId:"unverified:"+st.StationName+"@"+lat+","+lon;
+      const previous=unique.get(key);
+      if(!previous||(st._obsMs??-Infinity)>(previous._obsMs??-Infinity)||
+         ((st._obsMs??-Infinity)===(previous._obsMs??-Infinity)&&dataset==="O-A0003-001"&&previous._dataset!==dataset))unique.set(key,st);
+    }
+  }
+  return [...unique.values()];
+}
+
+function cwaObservationAgeText(st,now=Date.now()) {
+  if(!Number.isFinite(st?._obsMs)||st._obsMs>now)return "觀測時間待確認";
+  const age=Math.floor((now-st._obsMs)/60000);
+  return "距今 "+age+" 分鐘"+(age>60?"（觀測過期）":age>30?"（觀測延遲）":"");
+}
+
 async function loadStationReports() {
-  return Promise.allSettled(["O-A0001-001", "O-A0003-001"].map(fetchCwaDataset));
+  return Promise.allSettled(CWA_OBSERVATION_DATASETS.map(fetchCwaDataset));
 }
