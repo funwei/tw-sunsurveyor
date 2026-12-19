@@ -8,7 +8,7 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   <link rel="stylesheet" href="./css/base.css?v=20261219ui">
 <link rel="stylesheet" href="./css/mobile-reader.css?v=20261220split">
-<link rel="stylesheet" href="./css/overlays.css?v=20261219ui"><link rel="stylesheet" href="./css/outlook.css?v=20261219outlook2"><link rel="stylesheet" href="./css/map-controls.css?v=20261220split"></head>
+<link rel="stylesheet" href="./css/overlays.css?v=20261220cctv"><link rel="stylesheet" href="./css/outlook.css?v=20261219outlook2"><link rel="stylesheet" href="./css/map-controls.css?v=20261220split"></head>
 <body class="mobile-tab-map spot-map-wide">
 
 <div id="toastBox" class="toast-msg"></div>
@@ -644,8 +644,10 @@
     <div class="modal-title" id="cctvModalTitle">📹 即時監視器畫面</div>
     <div id="cctvModalSub" class="stat-label" style="margin-bottom:8px;"></div>
     <div id="cctvMedia" style="width:100%;aspect-ratio:16/9;background:#000;border-radius:10px;overflow:hidden;border:1px solid #334155;"></div>
-    <div class="modal-actions">
-      <a id="cctvExtLink" href="#" target="_blank" rel="noopener noreferrer" class="btn-tool primary" style="text-decoration:none;">↗ 開啟官方即時串流</a>
+    <div id="cctvPreviewStatus" class="stat-label" role="status" style="margin-top:8px;overflow-wrap:anywhere;"></div>
+    <div class="modal-actions cctv-actions">
+      <button id="cctvRetry" type="button" onclick="retryCctvPreview()">重試預覽</button>
+      <a id="cctvExtLink" target="_blank" rel="noopener noreferrer" class="btn-tool primary" style="text-decoration:none;">另開來源連結</a>
       <button onclick="closeCctvModal()">關閉</button>
     </div>
   </div>
@@ -760,7 +762,7 @@
 <script src="./js/ui/satellite.js?v=20261219ui"></script>
 <script src="./js/ui/moonless-calendar.js?v=20261219ui"></script>
 <script src="./js/photo/scoring.js?v=20261219outlook"></script>
-<script src="./js/map/cctv.js?v=20261220private"></script>
+<script src="./js/map/cctv.js?v=20261220cctv"></script>
 <script src="./js/ui/reader.js?v=20261220split"></script>
 <dialog id="frame" aria-label="取景構圖">
  <header><strong>取景構圖</strong><button id="frame-close">關閉</button></header>

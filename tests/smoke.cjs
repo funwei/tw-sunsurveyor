@@ -134,3 +134,6 @@ require("node:child_process").execFileSync(process.execPath,["--test","tests/pri
 
 // Official tide event reference-datum and coastal-relevance fixtures.
 require("node:child_process").execFileSync(process.execPath,["--test","tests/tide.test.cjs"],{stdio:"inherit"});
+
+// CCTV catalog and URL guards; readiness is not a guarantee of live conditions.
+require("node:child_process").execFileSync(process.execPath,["--test","tests/cctv.test.cjs"],{stdio:"inherit"});
