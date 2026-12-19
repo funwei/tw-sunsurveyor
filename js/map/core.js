@@ -100,6 +100,9 @@ function initLeafletMap() {
     regionalWindMoving = false;
     syncRegionalWind();
   });
+  map.on("resize", () => {
+    if (visualMode === "map") updateAll(true);
+  });
   map.on("zoomend", () => {
     if (visualMode === "map") updateAll(true);
   });
