@@ -1405,6 +1405,7 @@ body.foldTime #foldBtn{bottom:calc(var(--dock) + 6px)}
     </div><div id="readRank" class="readMeta"></div>    <div class="section-title"><span>🗺️ 台灣一週追景比較</span></div>
     <div class="radar-finder-card">
       <div class="spot-compare-legend">地圖列出所有內建與收藏機位。點選機位才會載入該點預報；載入後可逐點累積比較，避免背景批次掃描。</div>
+      <label style="display:flex;align-items:center;gap:9px;min-height:44px;font-size:16px;cursor:pointer"><input type="checkbox" id="compareNearby" style="width:20px;height:20px" onchange="renderSpotComparePanel()">清單與排名只看目前機位 80 公里內</label>
       <div class="spot-compare-controls">
         <input id="spotCompareSearch" type="search" placeholder="搜尋縣市、機位名稱" aria-label="搜尋比較機位" oninput="renderSpotComparePanel()">
         <input id="compareDate" type="date" aria-label="追景日期" onchange="renderSpotComparePanel()">
@@ -2542,6 +2543,14 @@ function compareSpotByRef(refVal) {
   return allCompareSpots().find(s => s.refVal === refVal) || null;
 }
 
+function compareDistance(spot) {
+  return computeGeodesicMetrics(planner.spot.lat,planner.spot.lon,null,spot.lat,spot.lon,null).distKm;
+}
+function comparisonScope(spots, nearby) {
+  return spots.map(s => ({...s, distanceKm:compareDistance(s)}))
+    .filter(s => !nearby || s.distanceKm <= 80)
+    .sort((a,b) => a.distanceKm - b.distanceKm);
+}
 function renderSpotComparePanel() {
   initializeCompareDate();
   refreshCompareMarkerStyles();
@@ -2551,13 +2560,15 @@ function renderSpotComparePanel() {
   if (!list || !results || !meta) return;
 
   const query = (document.getElementById("spotCompareSearch")?.value || "").trim().toLowerCase();
-  const spots = allCompareSpots().filter(s => !query || s.name.toLowerCase().includes(query));
+  const nearby = document.getElementById("compareNearby").checked;
+  const scope = comparisonScope(allCompareSpots(), nearby);
+  const spots = scope.filter(s => !query || s.name.toLowerCase().includes(query));
   list.innerHTML = spots.map(s => {
     const cached = spotWeekCache.has(compareSpotKey(s));
     const status = spotCompareMessages.get(s.refVal);
     return '<button class="spot-compare-row" type="button" onclick="inspectCompareSpot(\'' + s.refVal + '\')"><span>' +
       (cached ? "✅" : "📍") + '</span><span style="min-width:0;flex:1">' + escapeHtmlStr(s.name) +
-      '<small>' + s.lat.toFixed(4) + ', ' + s.lon.toFixed(4) + (Number.isFinite(s.elev) ? " · " + s.elev + "m" : "") +
+      '<small>直線 ' + s.distanceKm.toFixed(1) + ' km' + (Number.isFinite(s.elev) ? " · " + s.elev + "m" : "") +
       (status ? " · " + escapeHtmlStr(status) : cached ? " · 已查詢" : " · 點選載入") + '</small></span></button>';
   }).join("") || '<div class="spot-compare-legend">找不到符合的機位。</div>';
 
@@ -2565,7 +2576,7 @@ function renderSpotComparePanel() {
   const period = document.getElementById("comparePeriod")?.value || "dawn";
   const periodName = period === "dusk" ? "日落夕光" : "日出晨光";
   const rows = [];
-  allCompareSpots().forEach(spot => {
+  scope.forEach(spot => {
     const cached = spotWeekCache.get(compareSpotKey(spot));
     if (!cached || !date) return;
     const evaluation = evaluateSpotCompare(spot,Date.now()-cached.receivedAt<SPOT_WEEK_CACHE_TTL?cached.hourly:null,date,period);
@@ -2578,14 +2589,14 @@ function renderSpotComparePanel() {
     (Number.isFinite(b.evaluation[typeKey]) ? b.evaluation[typeKey] : -1) -
     (Number.isFinite(a.evaluation[typeKey]) ? a.evaluation[typeKey] : -1));
   const metricName = radarFilterMode === "sea" ? "雲海條件分數" : "火燒雲條件分數";
-  meta.textContent = '全台 ' + allCompareSpots().length + ' 個機位 · 已逐點查詢 ' + rows.length +
-    ' 個 · ' + date + ' ' + periodName + ' · ECMWF IFS 模式資料';
+  meta.textContent = (nearby ? '80 公里內 ' : '全台 ') + scope.length + ' 個機位 · 已逐點查詢 ' + rows.length +
+    ' 個 · 可排名 ' + scored.length + ' 個 · ' + date + ' ' + periodName + ' · ECMWF IFS 模式資料';
   if (!rows.length) {
-    results.innerHTML = '<div class="spot-compare-card"><p>尚未查詢機位。請從上方清單或全台地圖逐點選擇；每次只請求一個地點。</p></div>';
+    results.innerHTML = '<div class="spot-compare-card"><p>這個範圍尚無查詢結果，請點選清單中的機位或切換範圍。</p></div>';
     return;
   }
   if (!scored.length) {
-    results.innerHTML = '<div class="spot-compare-card"><h4>' + metricName + '</h4><p>目前所選日期／時段沒有足夠的有效預報欄位，或已超出資料範圍；不評分。可更換日期、晨昏或題材。</p></div>' +
+    results.innerHTML = '<div class="spot-compare-card"><h4>' + metricName + '</h4><p>目前沒有符合評分條件的機位。雲海評分需海拔至少 600 公尺，晨昏資料不完整時不排名。</p></div>' +
       renderComparedSpotCards(rows, date, period);
     return;
   }
@@ -2600,7 +2611,7 @@ function renderComparedSpotCards(rows, date, period) {
     const value = evaluation[metric];
     const score = Number.isFinite(value) ? '<span class="spot-compare-score">' + value + '/100 條件分數</span>' : '<span class="spot-compare-score">— 不評分</span>';
     const cwaLine=renderCwaPeriodSummary(spot,date,period);
-    return '<article class="spot-compare-card"><h4>'+escapeHtmlStr(spot.name)+'</h4><small>'+spot.lat.toFixed(4)+', '+spot.lon.toFixed(4)+' · 海拔 '+(Number.isFinite(spot.elev)?spot.elev+' m':'暫無資料')+'</small><p>'+score+
+    return '<article class="spot-compare-card"><h4>'+escapeHtmlStr(spot.name)+'</h4><small>直線 '+compareDistance(spot).toFixed(1)+' km · '+spot.lat.toFixed(4)+', '+spot.lon.toFixed(4)+' · 海拔 '+(Number.isFinite(spot.elev)?spot.elev+' m':'暫無資料')+'</small><p>'+score+
       (Number.isFinite(evaluation.fireScore) && radarFilterMode === "sea" ? '<span class="spot-compare-score">火燒雲 ' + evaluation.fireScore + '</span>' : "") +
       '</p><p>' + escapeHtmlStr(evaluation.summary || "該時段無足夠資料") + '</p><p>' + cwaLine + '</p>' +
       '<p class="spot-compare-meta">Open‑Meteo ECMWF IFS · '+date+' · 逐時序列（遠期原生時距可能較長） · '+
@@ -2616,11 +2627,14 @@ function evaluateSpotCompare(spot, hourly, date, period) {
   const event = period === "dusk" ? crossings.set : crossings.rise;
   if (!event) return { ...empty, summary: "當日無法計算日出／日落時刻。" };
   const samples = [];
+  const expectedHours = Array.from({length:24},(_,h)=>h).filter(h=>Math.abs(h*60-event.min)<=60);
+  const seen = new Set();
   hourly.time.forEach((stamp, i) => {
-    if (!stamp.startsWith(date + "T")) return;
+    if (typeof stamp !== "string" || !stamp.startsWith(date + "T") || !stamp.endsWith(":00")) return;
     const hh = Number(stamp.slice(11, 13));
     const minute = hh * 60;
-    if (Math.abs(minute - event.min) > 60) return;
+    if (!expectedHours.includes(hh) || seen.has(hh)) return;
+    seen.add(hh);
     const dt = new Date(date + "T" + String(hh).padStart(2, "0") + ":00:00+08:00");
     const sun = getSunPosition(spot.lat, spot.lon, dt);
     const m = getMoonPosition(spot.lat, spot.lon, dt);
@@ -2632,6 +2646,7 @@ function evaluateSpotCompare(spot, hourly, date, period) {
     if (score.dataValid) samples.push({ score, i, hh });
   });
   if (!samples.length) return { ...empty, summary: "晨昏時段逐時資料不足或超出預報範圍，不評分。" };
+  const complete = samples.length === expectedHours.length;
   const mean = key => Math.round(samples.reduce((sum, x) => sum + x.score[key], 0) / samples.length);
   const fireScore = mean("fireScore");
   const seaScore = Number.isFinite(spot.elev) && spot.elev >= 600 ? mean("seaScore") : null;
@@ -2639,7 +2654,8 @@ function evaluateSpotCompare(spot, hourly, date, period) {
   const at = key => Number.isFinite(hourly[key]?.[representative.i]) ? hourly[key][representative.i] : null;
   const parts = ["高雲 " + (at("cloud_cover_high") ?? "—") + "%", "中雲 " + (at("cloud_cover_mid") ?? "—") + "%", "低雲 " + (at("cloud_cover_low") ?? "—") + "%", "降雨機率 " + (at("precipitation_probability") ?? "—") + "%"];
   if (at("dew_point_2m") !== null && at("temperature_2m") !== null) parts.push("露點差 " + (at("temperature_2m") - at("dew_point_2m")).toFixed(1) + "°C");
-  return { fireScore, seaScore, summary: "評估窗 " + fmtMinToHHMM(event.min - 60) + "–" + fmtMinToHHMM(event.min + 60) + "（台灣時間）；" + parts.join(" · ") + "。依 " + samples.length + " 個逐時樣本。" };
+  const coverage = (complete ? "資料齊全 " : "資料不足，暫不排名 ") + samples.length + "/" + expectedHours.length + " 小時";
+  return { fireScore: complete ? fireScore : null, seaScore: complete ? seaScore : null, summary: coverage + " · 評估窗 " + fmtMinToHHMM(event.min - 60) + "–" + fmtMinToHHMM(event.min + 60) + "（台灣時間） · " + fmtMinToHHMM(representative.hh*60) + " " + parts.join(" · ") };
 }
 
 const spotCompareMessages = new Map();
