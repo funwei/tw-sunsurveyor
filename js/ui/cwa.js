@@ -12,6 +12,7 @@ function resetCwaState() {
   cwaLastFetchTime = 0;
   stationWarning = "";
   resetTideForecast();
+  resetMarineForecast();
   document.getElementById("cwaStationsList").textContent = "";
   document.getElementById("cwaStatusLabel").textContent = cwaAvailable() ? "正在連線" : "尚未設定 CWA 授權碼";
   renderSpotComparePanel();
