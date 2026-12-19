@@ -79,6 +79,7 @@ function updateTownNow(date, clock) {
   }
   const { signal } = townViewTask.controller;
   const [h, m] = clock.split(":").map(Number);
+  if(!isBrowserOnline){node.innerHTML="離線 · "+renderCwaPeriodSummary(spot,date,h*60+m);return;}
   node.style.display = "block";
   node.style.marginBlock = "10px";
   node.textContent = "CWA 鄉鎮預報載入中…";
