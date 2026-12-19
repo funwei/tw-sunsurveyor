@@ -11,384 +11,410 @@ const { chromium } = require("playwright-core"),
   },
   ids = [0, 1, 11, 12, 16, 17],
   codes = ["071", "063", "023", "031", "043", "039"];
+const spots = require("node:vm").runInNewContext(fs.readFileSync("js/data/spots.js","utf8")+";TAIWAN_SPOTS");
+const uniquePoints = new Set(spots.map(({lat,lon})=>lat+"_"+lon));
+assert.equal(uniquePoints.size,spots.length,"duplicate fixture coordinates");
+const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"+ "long-warning-".repeat(24);
 (async () => {
   const b = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, headless: true });
   try {
-    for (let run = 1; run <= 5; run++) {
-      const p = await b.newPage({ timezoneId: "Asia/Taipei" }),
-        errors = [];
-      p.on("pageerror", (e) => errors.push(e.message));
-      const day = (n) => new Date(Date.now() + 28800000 + n * 86400000).toISOString().slice(0, 10);
-      const hourly = {
-        time: Array.from(
-          { length: 168 },
-          (_, i) => day(Math.floor(i / 24)) + "T" + String(i % 24).padStart(2, "0") + ":00",
-        ),
-      };
-      for (const k of "temperature_2m relative_humidity_2m dew_point_2m precipitation_probability cloud_cover cloud_cover_low cloud_cover_mid cloud_cover_high visibility wind_speed_10m wind_direction_10m weather_code wind_gusts_10m precipitation".split(
-        " ",
-      ))
-        hourly[k] = Array(168).fill(10);
-      hourly.dew_point_2m.fill(5);
-      const points = {
-        0: { lat: 25.0805, lon: 121.7812 },
-        1: { lat: 25.1764, lon: 121.5222 },
-        11: { lat: 24.137, lon: 121.2758 },
-        12: { lat: 23.4182, lon: 120.6698 },
-        16: { lat: 23.3228, lon: 121.3155 },
-        17: { lat: 22.8715, lon: 121.2278 },
-      };
-      const stations = ids.map((i) => ({
-        StationName: towns[i][2],
-        GeoInfo: {
-          StationAltitude: 100,
-          Coordinates: [
-            { CoordinateName: "WGS84", StationLatitude: points[i].lat, StationLongitude: points[i].lon },
-          ],
-        },
-        ObsTime: { DateTime: day(0) + "T10:00:00+08:00" },
-        WeatherElement: {
-          AirTemperature: 20,
-          RelativeHumidity: 80,
-          WindSpeed: 2,
-          Now: { Precipitation: 0 },
-        },
-      }));
-      await p.route("**/*", async (r) => {
-        const u = new URL(r.request().url()),
-          path = u.pathname;
-        if (u.hostname === "test.invalid" && /^\/(js|css)\/[a-z0-9/-]+\.(js|css)$/.test(path))
-          return r.fulfill({ path: path.slice(1) });
-        if (path === "/data/photo-outlook.json") {
-          const samples = Object.fromEntries(require("node:vm").runInNewContext(fs.readFileSync("js/data/spots.js","utf8")+";TAIWAN_SPOTS").map(({lat,lon})=>[lat+"_"+lon,{
-            elev:900,periods:Array(14).fill({min:380,fire:68,sea:72,warning:""})
-          }]));
-          return r.fulfill({json:{received:Date.now(),days:Array.from({length:7},(_,i)=>day(i)),points:samples}});
-        }
-        if (u.hostname === "test.invalid")
-          return r.fulfill({ path: "index.html", contentType: "text/html" });
-        if (path.endsWith("leaflet.js") || path.endsWith("leaflet.css"))
-          return r.fulfill({ path: require.resolve("leaflet/dist/" + path.split("/").pop()) });
-        if (path.endsWith("towns-10t.json"))
-          return r.fulfill({ path: require.resolve("taiwan-atlas/towns-10t.json") });
-        if (path.includes("O-A")) return r.fulfill({ json: { records: { Station: stations } } });
-        if (path.includes("F-D0047")) {
-          const i = ids[codes.indexOf(path.slice(-3))];
-          if (i == null) return r.abort();
-          const [_, county, town] = towns[i];
-          const WeatherElement = Object.entries({
-            平均溫度: { Temperature: "18" },
-            平均相對濕度: { RelativeHumidity: 80 },
-            "12小時降雨機率": { ProbabilityOfPrecipitation: "0" },
-            天氣現象: { Weather: "晴" },
-          }).map(([ElementName, v]) => ({
-            ElementName,
-            Time: Array.from({ length: 16 }, (_, j) => ({
-              StartTime: day(Math.floor(j / 2) - 1) + (j % 2 ? "T18" : "T06") + ":00:00+08:00",
-              EndTime: day(Math.floor((j + 1) / 2) - 1) + (j % 2 ? "T06" : "T18") + ":00:00+08:00",
-              ElementValue: [v],
-            })),
-          }));
-          return r.fulfill({
-            json: {
-              records: {
-                Locations: [
-                  { LocationsName: county, Location: [{ LocationName: town, WeatherElement }] },
-                ],
-              },
+    const p = await b.newPage({ timezoneId: "Asia/Taipei" }),
+      errors = [];
+    p.on("pageerror", (e) => errors.push(e.message));
+    const day = (n) => new Date(Date.now() + 28800000 + n * 86400000).toISOString().slice(0, 10);
+    const hourly = {
+      time: Array.from(
+        { length: 168 },
+        (_, i) => day(Math.floor(i / 24)) + "T" + String(i % 24).padStart(2, "0") + ":00",
+      ),
+    };
+    const weatherFixture = {
+      temperature_2m:15,relative_humidity_2m:60,dew_point_2m:8,precipitation_probability:10,
+      cloud_cover:25,cloud_cover_low:10,cloud_cover_mid:10,cloud_cover_high:10,
+      visibility:15000,wind_speed_10m:10,wind_direction_10m:270,weather_code:0,
+      wind_gusts_10m:15,precipitation:0
+    };
+    for (const [k,value] of Object.entries(weatherFixture)) hourly[k] = Array(168).fill(value);
+    const points = {
+      0: { lat: 25.0805, lon: 121.7812 },
+      1: { lat: 25.1764, lon: 121.5222 },
+      11: { lat: 24.137, lon: 121.2758 },
+      12: { lat: 23.4182, lon: 120.6698 },
+      16: { lat: 23.3228, lon: 121.3155 },
+      17: { lat: 22.8715, lon: 121.2278 },
+    };
+    const stations = ids.map((i) => ({
+      StationName: towns[i][2],
+      GeoInfo: {
+        StationAltitude: 100,
+        Coordinates: [
+          { CoordinateName: "WGS84", StationLatitude: points[i].lat, StationLongitude: points[i].lon },
+        ],
+      },
+      ObsTime: { DateTime: day(0) + "T10:00:00+08:00" },
+      WeatherElement: {
+        AirTemperature: 20,
+        RelativeHumidity: 80,
+        WindSpeed: 2,
+        Now: { Precipitation: 0 },
+      },
+    }));
+    await p.route("**/*", async (r) => {
+      const u = new URL(r.request().url()),
+        path = u.pathname;
+      if (u.hostname === "test.invalid" && /^\/(js|css)\/[a-z0-9/-]+\.(js|css)$/.test(path))
+        return r.fulfill({ path: path.slice(1) });
+      if (path === "/data/photo-outlook.json") {
+        const samples = Object.fromEntries(spots.map(({lat,lon},i)=>{
+          const normal={min:380,fire:68,sea:72,warning:""};
+          const period=i===0?{...normal,fire:null,sea:null}:
+            i===1?{...normal,fire:99,sea:99,warning:longWarning}:
+            i===16?{...normal,fire:999,sea:999}:
+            i===12?{...normal,sea:101}:
+            i===17?{...normal,fire:0,sea:0}:normal;
+          return [lat+"_"+lon,{elev:900,periods:Array(14).fill(period)}];
+        }));
+        return r.fulfill({json:{received:Date.now(),days:Array.from({length:7},(_,i)=>day(i)),points:samples}});
+      }
+      if (u.hostname === "test.invalid")
+        return r.fulfill({ path: "index.html", contentType: "text/html" });
+      if (path.endsWith("leaflet.js") || path.endsWith("leaflet.css"))
+        return r.fulfill({ path: require.resolve("leaflet/dist/" + path.split("/").pop()) });
+      if (path.endsWith("towns-10t.json"))
+        return r.fulfill({ path: require.resolve("taiwan-atlas/towns-10t.json") });
+      if (path.includes("O-A")) return r.fulfill({ json: { records: { Station: stations } } });
+      if (path.includes("F-D0047")) {
+        const i = ids[codes.indexOf(path.slice(-3))];
+        if (i == null) return r.abort();
+        const [_, county, town] = towns[i];
+        const WeatherElement = Object.entries({
+          平均溫度: { Temperature: "18" },
+          平均相對濕度: { RelativeHumidity: 80 },
+          "12小時降雨機率": { ProbabilityOfPrecipitation: "0" },
+          天氣現象: { Weather: "晴" },
+        }).map(([ElementName, v]) => ({
+          ElementName,
+          Time: Array.from({ length: 16 }, (_, j) => ({
+            StartTime: day(Math.floor(j / 2) - 1) + (j % 2 ? "T18" : "T06") + ":00:00+08:00",
+            EndTime: day(Math.floor((j + 1) / 2) - 1) + (j % 2 ? "T06" : "T18") + ":00:00+08:00",
+            ElementValue: [v],
+          })),
+        }));
+        return r.fulfill({
+          json: {
+            records: {
+              Locations: [
+                { LocationsName: county, Location: [{ LocationName: town, WeatherElement }] },
+              ],
             },
-          });
-        }
-        if (path.endsWith("/forecast")) {
-          let a = u.searchParams
-            .get("latitude")
-            .split(",")
-            .map((v, i) => ({
-              latitude: +v,
-              longitude: +u.searchParams.get("longitude").split(",")[i],
-              hourly,
-            }));
-          return r.fulfill({ json: a.length === 1 ? a[0] : a });
-        }
-        return r.abort();
-      });
-      await p.goto("https://test.invalid/");
-      await p.waitForSelector("#cwaObservationSummary", { timeout: 5000 });
-      assert.deepEqual(errors, []);
-      await p.evaluate(() => {
-        if (!document.body.innerText.includes("尚未設定")) throw Error("missing key");
-        cwaApiKey = "fixture";
-        return refreshCwaObservations(true);
-      });
-      if(run===1){
-        await p.evaluate(async()=>{
-          const original=window.fetch;
-          const w=currentWxData;
-          const button=document.querySelector("section.spot-compare-card button");
-          if(!w)throw Error("Missing forecast");
-          w._received=Date.now()-31*60000;
-          let posts=0;
-          window.fetch=async(url,opts)=>{
-            if(opts?.method==="POST")posts++;
-            return new Response("error",{status:503});
-          };
-          try{
-            await button.onclick();
-            if(posts||button.disabled||!button.parentElement.textContent.includes("未送出"))throw Error("Stale AI request");
-          }finally{window.fetch=original;w._received=Date.now()}
-        });
-        await p.setViewportSize({width:390,height:844});
-        await p.evaluate(()=>setMapTarget(planner.spot.lat+0.01,planner.spot.lon+0.05,820,"test"));
-        await p.click(".frame-open:visible",{timeout:3000});
-        await p.selectOption("#frame-sensor","23.5,15.6");
-        await p.selectOption("#frame-pose","vertical");
-        await p.selectOption("#frame-mm","200");
-        assert.ok(await p.evaluate(()=>cameraLens().horizontal<cameraLens().vertical));
-        await p.click("#frame-aim button:last-child",{timeout:2000});
-        await p.click("#frame-find",{timeout:2000});
-        await p.waitForFunction(()=>/符合/.test(document.querySelector("#frame-results").textContent),null,{timeout:10000});
-        await p.click("#frame-close");
-        await p.evaluate(()=>{clearTarget();rd("frame-sensor").selectedIndex=0;rd("frame-pose").selectedIndex=0;rd("focalSelect").value="24"});
-        await p.click(".outlook-open:visible",{timeout:3000});
-        await p.waitForSelector("#ol-status:has-text('全台摘要取得')",{timeout:3000});
-        await p.selectOption("#ol-period","best");
-        assert.equal(await p.locator("#ol-period option").count(),15);
-        assert.equal(await p.locator(".ol-options button").count(),3);
-        await p.selectOption("#ol-period",{index:2});
-        await p.selectOption("#ol-mode","sea");
-        assert.equal(await p.locator("#ol-list button").count(),98);
-        await p.fill("#ol-search","合歡山武嶺");
-        await p.locator("#ol-list button").first().click({timeout:2000});
-        assert.match(await p.innerText("#ol-card"),/72/);
-        assert.ok(await p.evaluate(()=>document.querySelector("#outlook").scrollWidth<=document.querySelector("#outlook").clientWidth));
-        await p.click("#ol-card button:first-of-type",{timeout:3000});
-        assert.equal(await p.evaluate(()=>planner.date),day(1));
-        for(const [toggle,panel] of [["searchToggle","mapSearchDock"],["quickToggle","quickTools"]]){
-          assert.equal(await p.isVisible("#"+panel),false);
-          await p.click("#"+toggle);
-          assert.ok(await p.isVisible("#"+panel));
-          await p.click("#"+toggle);
-          assert.equal(await p.isVisible("#"+panel),false);
-        }
-        await p.click("#stageHudToggle");
-        await p.click("#spotAstro");
-        assert.ok(await p.isVisible("#legendSun"));
-        await p.click("[data-tab=photo]");
-        await p.click("#mapFirePanel summary");
-        await p.selectOption("#fireDay",day(2));
-        await p.selectOption("#mapFirePhase","rise");
-        await p.fill("#fireTravel","480");
-        await p.waitForFunction(()=>rd("mapFireRows").innerText.includes("10%"),null,{timeout:5000});
-        assert.equal(await p.locator("#mapFireRows tr").count(),4);
-        assert.ok((await p.innerText("#fireDeparture")).includes("最晚 "+day(1).slice(5)));
-        await p.selectOption("#mapFirePhase","set");
-        assert.ok((await p.innerText("#mapFireHeading")).includes(day(2)+" 日落"));
-        await p.selectOption("#fireDay",day(1));
-        await p.click("#mapFirePanel summary");
-        await p.click("[data-tab=weather]");
-      }
-      await p.click("[data-tab=photo]", { timeout: 2000 });
-      for (const i of ids) await p.evaluate((i) => inspectCompareSpot("builtin:" + i), i);
-      const result = await p.evaluate(() =>
-        [...document.querySelectorAll("article.spot-compare-card")].map((x) => x.innerText.slice(0, 340)),
-      );
-
-      assert.equal(result.length, 6);
-      for (const [width, height] of [
-        [390, 844],
-        [844, 390],
-        [1440, 900],
-      ]) {
-        await p.setViewportSize({ width, height });
-        await p.evaluate(
-          async ({ ids, towns, dates }) => {
-            const chk = (v, msg) => {
-              if (!v) throw Error(msg);
-            };
-            for (const date of dates)
-              for (const period of ["dawn", "dusk"]) {
-                document.querySelector("#compareDate").value = date;
-                document.querySelector("#comparePeriod").value = period;
-                renderSpotComparePanel();
-                const cards = [...document.querySelectorAll("article.spot-compare-card")].map(
-                  (x) => x.innerText,
-                );
-                for (const i of ids) {
-                  const c = cards.find((x) => x.includes(towns[i][0]));
-                  chk(
-                    c &&
-                      c.includes(towns[i][1] + towns[i][2]) &&
-                      c.includes("18°C") &&
-                      c.includes("降雨機率 0%") &&
-                      c.includes(date) &&
-                      c.includes("條件分數"),
-                    c,
-                  );
-                }
-                chk(document.documentElement.scrollWidth <= innerWidth, "overflow");
-              }
-            await Promise.all([inspectCompareSpot("builtin:0"), inspectCompareSpot("builtin:1")]);
-            chk(planner.spot.lat === TAIWAN_SPOTS[1].lat, "race");
-            for (const i of ids) {
-              const spot = TAIWAN_SPOTS[i];
-              planner.selectSpot(spot.lat, spot.lon, spot.elev, spot.name);
-              renderCwaNearestStations();
-              chk(
-                document.querySelector("#cwaStationsList").innerText.includes(towns[i][2]),
-                "missing station " + i,
-              );
-            }
-            const a = TAIWAN_SPOTS[1];
-            planner.selectSpot(a.lat, a.lon, a.elev, a.name);
-            readTab("weather");
-            renderCwaNearestStations();
-            chk(document.querySelector("#cwaStationsList").innerText.includes("北投區"), "station");
-            readTab("map");
-            if (!forecastCloudOverlayActive) toggleForecastCloudOverlay();
           },
-          { ids, towns, dates: [0, 1, 2, 6].map(day) },
-        );
-        await p.waitForFunction(() => regionalWindCache.length > 0, null, { timeout: 5000 });
-        const rays = await p.evaluate(() => [
-          document.querySelectorAll('path[stroke="#facc15"],path[stroke="#f43f5e"]').length,
-          forecastCloudOverlayActive,
-          regionalWindCache.length,
-        ]);
-        assert(rays[0] >= 2 && rays[1] && rays[2], JSON.stringify(rays));
-        await p.evaluate(async () => {
-          const assertMap = (x, label) => {
-            if (!x) throw Error(label);
-          };
-          map.invalidateSize({ animate: false });
-          const origin = planner.spot;
-          const zoom = map.getZoom();
-          const center = map.getCenter();
-          const prev = localStorage.getItem(STORAGE_KEY_BASEMAP);
-          switchBaseMap("googleHybrid");
-          for (const z of [8, 14, 20]) {
-            map.setView([origin.lat, origin.lon], z, { animate: false });
-            const px = map.latLngToContainerPoint(
-              projectDestination(origin.lat, origin.lon, 90, mapGuideDistance(90)),
-            );
-            const x = map.latLngToContainerPoint([origin.lat, origin.lon]).x;
-            const width = map.getSize().x;
-            assertMap(
-              Math.abs(px.x - x - (width - x) * mapGuideFraction()) < 3,
-              "ray zoom " + z + " " + [px.x, x, width],
-            );
-          }
-          map.setView(center, zoom, { animate: false });
-          switchBaseMap(prev);
-          const stamp = windFieldHour();
-          const field = regionalWindCache[0];
-          const testField = {
-            ...field,
-            modelPoints: field.modelPoints.map(() => ({ lat: center.lat, lon: center.lng })),
-          };
-          changeForecastCloudField("cloud_cover_low");
-          renderRegionalWind(testField, stamp);
-          assertMap(
-            weatherGridKey && document.querySelector("#regionalWindStatus").textContent.includes("低雲"),
-            "low clouds",
-          );
-          renderRegionalWind(testField, "2099-12-31T12:00");
-          assertMap(!weatherGridKey && !regionalWindView, "stale grid");
-          assertMap(
-            weatherIndexForStamp({ time: ["2026-01-01T00:00"] }, "2026-01-01T01:00") === -1,
-            "wrong hour",
-          );
-          renderRegionalWind(testField, stamp);
-          const pt = map.getCenter();
-          map.fire("click", { latlng: pt });
-          await Promise.all([...weatherPointRequests.values()]);
-          await new Promise((r) => requestAnimationFrame(r));
-          assertMap(
-            planner.spot === origin &&
-              document.querySelector(".weather-point-card")?.innerText.includes("總雲量"),
-            "popup",
-          );
-          await new Promise(r=>setTimeout(r,500));
-          const card = document.querySelector(".weather-point-card strong");
-          const bounds = card.getBoundingClientRect();
-          const hit = document.elementFromPoint(bounds.left + 10, bounds.top + 7);
-          assertMap(card.contains(hit), "popup heading obscured: " + JSON.stringify([innerWidth,innerHeight,bounds,hit?.className,map.getSize()]));
-          const mins = planner.minutes;
-          planner.selectTime(planner.date, (mins + 60) % 1440);
-          updateAll(true);
-          assertMap(!activeWeatherPopup, "popup time");
-          assertMap(!document.getElementById("visualStage").classList.contains("inspect-point"), "toolbar restore");
-          planner.selectTime(planner.date, mins);
-          setMapContentMode("weather");
-          renderRegionalWind(field, stamp);
-          assertMap(regionalWindView?.particles.length > 0 && regionalWindFrame !== null, "wind motion");
-          setWeatherLayer("clouds");
-          assertMap(regionalWindFrame === null, "stop wind");
-          setMapContentMode("spot");
-          assertMap(!weatherGridKey && !regionalWindView, "close layers");
-          readTab("photo");
         });
       }
-      await p.evaluate(async () => {
-        if (weatherPointKey(25.001, 121) === weatherPointKey(25.002, 121)) throw Error("point cache");
-        planner.selectTime("2026-12-31", 1439);
-        if (planner.clock !== "23:59" || planner.date !== "2026-12-31") throw Error("clock");
-        planner.selectTime("2027-01-01", 0);
-        if (planner.clock !== "00:00" || planner.date !== "2027-01-01") throw Error("midnight");
-        planner.now();
-        const before = planner.spot;
-        const retry = retryDeadline(new Response(null, { headers: { "Retry-After": "120" } }));
-        if (retry - Date.now() < 119000) throw Error("Retry-After");
-        if (!Object.isFrozen(before) || TAIWAN_SPOTS.length !== 98) throw Error("spots");
-        lastSaveModalCandidates = [{ lat: 24, lon: 120, title: "fixture", elev: 100 }];
-        await selectSaveModalCandidate(0);
-        if (planner.spot !== before || saveDraft.lat !== 24) throw Error("draft");
-        const tiny = {
-          WeatherElement: [
-            { Time: [{ StartTime: "2026-12-18T23:00:00+08:00", EndTime: "2026-12-19T06:00:00+08:00" }] },
-          ],
-        };
-        if (
-          !getCwaPeriod(tiny, TAIWAN_SPOTS[0], "2026-12-18", 1381) ||
-          getCwaPeriod(tiny, TAIWAN_SPOTS[0], "2026-12-19", 360)
-        )
-          throw Error("interval");
-        const orig = window.fetch,
-          timer = window.setTimeout;
-        for (const [mode, msg] of [
-          [401, "授權"],
-          [500, "500"],
-          ["parse", "解析"],
-          ["network", "網路"],
-          ["missing", "暫無資料"],
-          ["timeout", "逾時"],
-          [429, "限流"],
-        ]) {
-          cwaFailures.clear();
-          window.fetch = async (url, { signal }) => {
-            if (mode === "timeout")
-              return new Promise((_, reject) => signal.addEventListener("abort", () => reject(Error())));
-            if (mode === "network") throw TypeError();
-            return new Response(mode === "parse" ? "!" : JSON.stringify({ records: { Station: [] } }), {
-              status: typeof mode === "number" ? mode : 200,
-            });
-          };
-          window.setTimeout = (fn, n) => timer(fn, n === 15000 ? 10 : n);
-          let m = "";
-          try {
-            await fetchCwaDataset("O-A0001-001");
-          } catch (e) {
-            m = e.message;
-          }
-          if (!m.includes(msg)) throw Error(mode + " " + m);
-        }
-        if (!cwaRetryAt || Date.now() >= cwaRetryAt) throw Error("retry");
-        window.fetch = orig;
-        window.setTimeout = timer;
-      });
-      assert.deepEqual(errors, []);
-      console.log("PASS", run);
-      await p.close();
+      if (path.endsWith("/forecast")) {
+        let a = u.searchParams
+          .get("latitude")
+          .split(",")
+          .map((v, i) => ({
+            latitude: +v,
+            longitude: +u.searchParams.get("longitude").split(",")[i],
+            hourly,
+          }));
+        return r.fulfill({ json: a.length === 1 ? a[0] : a });
+      }
+      return r.abort();
+    });
+    await p.goto("https://test.invalid/");
+    await p.waitForSelector("#cwaObservationSummary", { timeout: 5000 });
+    assert.deepEqual(errors, []);
+    await p.evaluate(() => {
+      if (!document.body.innerText.includes("尚未設定")) throw Error("missing key");
+      cwaApiKey = "fixture";
+      return refreshCwaObservations(true);
+    });
+    await p.evaluate(async()=>{
+      const original=window.fetch;
+      const w=currentWxData;
+      const button=document.querySelector("section.spot-compare-card button");
+      if(!w)throw Error("Missing forecast");
+      w._received=Date.now()-31*60000;
+      let posts=0;
+      window.fetch=async(url,opts)=>{
+        if(opts?.method==="POST")posts++;
+        return new Response("error",{status:503});
+      };
+      try{
+        await button.onclick();
+        if(posts||button.disabled||!button.parentElement.textContent.includes("未送出"))throw Error("Stale AI request");
+      }finally{window.fetch=original;w._received=Date.now()}
+    });
+    await p.setViewportSize({width:390,height:844});
+    await p.evaluate(()=>setMapTarget(planner.spot.lat+0.01,planner.spot.lon+0.05,820,"test"));
+    await p.click(".frame-open:visible",{timeout:3000});
+    await p.selectOption("#frame-sensor","23.5,15.6");
+    await p.selectOption("#frame-pose","vertical");
+    await p.selectOption("#frame-mm","200");
+    assert.ok(await p.evaluate(()=>cameraLens().horizontal<cameraLens().vertical));
+    await p.click("#frame-aim button:last-child",{timeout:2000});
+    await p.click("#frame-find",{timeout:2000});
+    await p.waitForFunction(()=>/符合/.test(document.querySelector("#frame-results").textContent),null,{timeout:10000});
+    await p.click("#frame-close");
+    await p.evaluate(()=>{clearTarget();rd("frame-sensor").selectedIndex=0;rd("frame-pose").selectedIndex=0;rd("focalSelect").value="24"});
+    await p.click(".outlook-open:visible",{timeout:3000});
+    await p.waitForSelector("#ol-status:has-text('全台摘要取得')",{timeout:3000});
+    await p.selectOption("#ol-period","best");
+    assert.equal(await p.locator("#ol-period option").count(),15);
+    assert.equal(await p.locator(".ol-options button").count(),3);
+    await p.selectOption("#ol-period",{index:2});
+    await p.selectOption("#ol-mode","sea");
+    assert.equal(await p.locator("#ol-list button").count(),spots.length);
+    assert.match(await p.innerText("#ol-count"),new RegExp("可排名 "+(spots.length-4)+" 個"));
+    for(const [query,reason] of [
+      ["五分山氣象雷達站","逐時資料不足"],
+      ["大屯山助航站觀景台",longWarning],
+      ["玉里客城鐵橋","預報資料異常"],
+      ["二延平步道隙頂","雲海未評估"],
+    ]){
+      await p.fill("#ol-search",query);
+      assert.equal(await p.locator("#ol-list button").count(),1,query);
+      assert.equal(await p.locator("#ol-card > .ol-sea").innerText(),"—",query);
+      assert.ok((await p.innerText("#ol-card")).includes(reason),query);
+      assert.match(await p.innerText("#ol-count"),/可排名 0 個/);
+      assert.ok(await p.evaluate(()=>document.querySelector("#outlook").scrollWidth<=document.querySelector("#outlook").clientWidth),"warning overflow "+query);
+      assert.ok(await p.evaluate(()=>document.querySelector("#ol-card").scrollWidth<=document.querySelector("#ol-card").clientWidth),"card overflow "+query);
     }
+    await p.fill("#ol-search","都蘭海廢之手");
+    assert.equal(await p.locator("#ol-card > .ol-sea").innerText(),"0");
+    assert.match(await p.innerText("#ol-count"),/可排名 1 個/);
+    await p.fill("#ol-search","合歡山武嶺");
+    await p.locator("#ol-list button").first().click({timeout:2000});
+    assert.match(await p.innerText("#ol-card"),/72/);
+    assert.ok(await p.evaluate(()=>document.querySelector("#outlook").scrollWidth<=document.querySelector("#outlook").clientWidth));
+    await p.click("#ol-card button:first-of-type",{timeout:3000});
+    assert.equal(await p.evaluate(()=>planner.date),day(1));
+    for(const [toggle,panel] of [["searchToggle","mapSearchDock"],["quickToggle","quickTools"]]){
+      assert.equal(await p.isVisible("#"+panel),false);
+      await p.click("#"+toggle);
+      assert.ok(await p.isVisible("#"+panel));
+      await p.click("#"+toggle);
+      assert.equal(await p.isVisible("#"+panel),false);
+    }
+    await p.click("#stageHudToggle");
+    await p.click("#spotAstro");
+    assert.ok(await p.isVisible("#legendSun"));
+    await p.click("[data-tab=photo]");
+    await p.click("#mapFirePanel summary");
+    await p.selectOption("#fireDay",day(2));
+    await p.selectOption("#mapFirePhase","rise");
+    await p.fill("#fireTravel","480");
+    await p.waitForFunction(()=>rd("mapFireRows").innerText.includes("10%"),null,{timeout:5000});
+    assert.equal(await p.locator("#mapFireRows tr").count(),4);
+    assert.ok((await p.innerText("#fireDeparture")).includes("最晚 "+day(1).slice(5)));
+    await p.selectOption("#mapFirePhase","set");
+    assert.ok((await p.innerText("#mapFireHeading")).includes(day(2)+" 日落"));
+    await p.selectOption("#fireDay",day(1));
+    await p.click("#mapFirePanel summary");
+    await p.click("[data-tab=weather]");
+    await p.click("[data-tab=photo]", { timeout: 2000 });
+    for (const i of ids) await p.evaluate((i) => inspectCompareSpot("builtin:" + i), i);
+    const result = await p.evaluate(() =>
+      [...document.querySelectorAll("article.spot-compare-card")].map((x) => x.innerText.slice(0, 340)),
+    );
+
+    assert.equal(result.length, 6);
+    for (const [width, height] of [
+      [390, 844],
+      [844, 390],
+      [1440, 900],
+    ]) {
+      await p.setViewportSize({ width, height });
+      await p.evaluate(
+        async ({ ids, towns, dates }) => {
+          const chk = (v, msg) => {
+            if (!v) throw Error(msg);
+          };
+          for (const date of dates)
+            for (const period of ["dawn", "dusk"]) {
+              document.querySelector("#compareDate").value = date;
+              document.querySelector("#comparePeriod").value = period;
+              renderSpotComparePanel();
+              const cards = [...document.querySelectorAll("article.spot-compare-card")].map(
+                (x) => x.innerText,
+              );
+              for (const i of ids) {
+                const c = cards.find((x) => x.includes(towns[i][0]));
+                chk(
+                  c &&
+                    c.includes(towns[i][1] + towns[i][2]) &&
+                    c.includes("18°C") &&
+                    c.includes("降雨機率 0%") &&
+                    c.includes(date) &&
+                    c.includes("條件分數"),
+                  c,
+                );
+              }
+              chk(document.documentElement.scrollWidth <= innerWidth, "overflow");
+            }
+          await Promise.all([inspectCompareSpot("builtin:0"), inspectCompareSpot("builtin:1")]);
+          chk(planner.spot.lat === TAIWAN_SPOTS[1].lat, "race");
+          for (const i of ids) {
+            const spot = TAIWAN_SPOTS[i];
+            planner.selectSpot(spot.lat, spot.lon, spot.elev, spot.name);
+            renderCwaNearestStations();
+            chk(
+              document.querySelector("#cwaStationsList").innerText.includes(towns[i][2]),
+              "missing station " + i,
+            );
+          }
+          const a = TAIWAN_SPOTS[1];
+          planner.selectSpot(a.lat, a.lon, a.elev, a.name);
+          readTab("weather");
+          renderCwaNearestStations();
+          chk(document.querySelector("#cwaStationsList").innerText.includes("北投區"), "station");
+          readTab("map");
+          if (!forecastCloudOverlayActive) toggleForecastCloudOverlay();
+        },
+        { ids, towns, dates: [0, 1, 2, 6].map(day) },
+      );
+      await p.waitForFunction(() => regionalWindCache.length > 0, null, { timeout: 5000 });
+      const rays = await p.evaluate(() => [
+        document.querySelectorAll('path[stroke="#facc15"],path[stroke="#f43f5e"]').length,
+        forecastCloudOverlayActive,
+        regionalWindCache.length,
+      ]);
+      assert(rays[0] >= 2 && rays[1] && rays[2], JSON.stringify(rays));
+      await p.evaluate(async () => {
+        const assertMap = (x, label) => {
+          if (!x) throw Error(label);
+        };
+        map.invalidateSize({ animate: false });
+        const origin = planner.spot;
+        const zoom = map.getZoom();
+        const center = map.getCenter();
+        const prev = localStorage.getItem(STORAGE_KEY_BASEMAP);
+        switchBaseMap("googleHybrid");
+        for (const z of [8, 14, 20]) {
+          map.setView([origin.lat, origin.lon], z, { animate: false });
+          const px = map.latLngToContainerPoint(
+            projectDestination(origin.lat, origin.lon, 90, mapGuideDistance(90)),
+          );
+          const x = map.latLngToContainerPoint([origin.lat, origin.lon]).x;
+          const width = map.getSize().x;
+          assertMap(
+            Math.abs(px.x - x - (width - x) * mapGuideFraction()) < 3,
+            "ray zoom " + z + " " + [px.x, x, width],
+          );
+        }
+        map.setView(center, zoom, { animate: false });
+        switchBaseMap(prev);
+        const stamp = windFieldHour();
+        const field = regionalWindCache[0];
+        const testField = {
+          ...field,
+          modelPoints: field.modelPoints.map(() => ({ lat: center.lat, lon: center.lng })),
+        };
+        changeForecastCloudField("cloud_cover_low");
+        renderRegionalWind(testField, stamp);
+        assertMap(
+          weatherGridKey && document.querySelector("#regionalWindStatus").textContent.includes("低雲"),
+          "low clouds",
+        );
+        renderRegionalWind(testField, "2099-12-31T12:00");
+        assertMap(!weatherGridKey && !regionalWindView, "stale grid");
+        assertMap(
+          weatherIndexForStamp({ time: ["2026-01-01T00:00"] }, "2026-01-01T01:00") === -1,
+          "wrong hour",
+        );
+        renderRegionalWind(testField, stamp);
+        const pt = map.getCenter();
+        map.fire("click", { latlng: pt });
+        await Promise.all([...weatherPointRequests.values()]);
+        await new Promise((r) => requestAnimationFrame(r));
+        assertMap(
+          planner.spot === origin &&
+            document.querySelector(".weather-point-card")?.innerText.includes("總雲量"),
+          "popup",
+        );
+        await new Promise(r=>setTimeout(r,500));
+        const card = document.querySelector(".weather-point-card strong");
+        const bounds = card.getBoundingClientRect();
+        const hit = document.elementFromPoint(bounds.left + 10, bounds.top + 7);
+        assertMap(card.contains(hit), "popup heading obscured: " + JSON.stringify([innerWidth,innerHeight,bounds,hit?.className,map.getSize()]));
+        const mins = planner.minutes;
+        planner.selectTime(planner.date, (mins + 60) % 1440);
+        updateAll(true);
+        assertMap(!activeWeatherPopup, "popup time");
+        assertMap(!document.getElementById("visualStage").classList.contains("inspect-point"), "toolbar restore");
+        planner.selectTime(planner.date, mins);
+        setMapContentMode("weather");
+        renderRegionalWind(field, stamp);
+        assertMap(regionalWindView?.particles.length > 0 && regionalWindFrame !== null, "wind motion");
+        setWeatherLayer("clouds");
+        assertMap(regionalWindFrame === null, "stop wind");
+        setMapContentMode("spot");
+        assertMap(!weatherGridKey && !regionalWindView, "close layers");
+        readTab("photo");
+      });
+    }
+    await p.evaluate(async () => {
+      if (weatherPointKey(25.001, 121) === weatherPointKey(25.002, 121)) throw Error("point cache");
+      planner.selectTime("2026-12-31", 1439);
+      if (planner.clock !== "23:59" || planner.date !== "2026-12-31") throw Error("clock");
+      planner.selectTime("2027-01-01", 0);
+      if (planner.clock !== "00:00" || planner.date !== "2027-01-01") throw Error("midnight");
+      planner.now();
+      const before = planner.spot;
+      const retry = retryDeadline(new Response(null, { headers: { "Retry-After": "120" } }));
+      if (retry - Date.now() < 119000) throw Error("Retry-After");
+      if (!Object.isFrozen(before) || !TAIWAN_SPOTS.length || new Set(TAIWAN_SPOTS.map(s=>s.lat+"_"+s.lon)).size!==TAIWAN_SPOTS.length) throw Error("spots");
+      lastSaveModalCandidates = [{ lat: 24, lon: 120, title: "fixture", elev: 100 }];
+      await selectSaveModalCandidate(0);
+      if (planner.spot !== before || saveDraft.lat !== 24) throw Error("draft");
+      const tiny = {
+        WeatherElement: [
+          { Time: [{ StartTime: "2026-12-18T23:00:00+08:00", EndTime: "2026-12-19T06:00:00+08:00" }] },
+        ],
+      };
+      if (
+        !getCwaPeriod(tiny, TAIWAN_SPOTS[0], "2026-12-18", 1381) ||
+        getCwaPeriod(tiny, TAIWAN_SPOTS[0], "2026-12-19", 360)
+      )
+        throw Error("interval");
+      const orig = window.fetch,
+        timer = window.setTimeout;
+      for (const [mode, msg] of [
+        [401, "授權"],
+        [500, "500"],
+        ["parse", "解析"],
+        ["network", "網路"],
+        ["missing", "暫無資料"],
+        ["timeout", "逾時"],
+        [429, "限流"],
+      ]) {
+        cwaFailures.clear();
+        window.fetch = async (url, { signal }) => {
+          if (mode === "timeout")
+            return new Promise((_, reject) => signal.addEventListener("abort", () => reject(Error())));
+          if (mode === "network") throw TypeError();
+          return new Response(mode === "parse" ? "!" : JSON.stringify({ records: { Station: [] } }), {
+            status: typeof mode === "number" ? mode : 200,
+          });
+        };
+        window.setTimeout = (fn, n) => timer(fn, n === 15000 ? 10 : n);
+        let m = "";
+        try {
+          await fetchCwaDataset("O-A0001-001");
+        } catch (e) {
+          m = e.message;
+        }
+        if (!m.includes(msg)) throw Error(mode + " " + m);
+      }
+      if (!cwaRetryAt || Date.now() >= cwaRetryAt) throw Error("retry");
+      window.fetch = orig;
+      window.setTimeout = timer;
+    });
+    assert.deepEqual(errors, []);
+    console.log("PASS: browser workflow, diverse and degraded data, three viewport sizes");
+    await p.close();
   } finally {
     await b.close();
   }

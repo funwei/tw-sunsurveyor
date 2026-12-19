@@ -129,3 +129,34 @@ test("no export across Taiwan-local midnight or an expired collection interval",
     assert.equal(fs.readFileSync(dest,"utf8"),"old");
   }finally{fs.rmSync(dir,{recursive:true,force:true})}
 });
+
+test("outlook rows fail closed for invalid scores/times and preserve zero, null and warnings",()=>{
+  const date=days[1],base={min:360,fire:0,sea:0,warning:""};
+  const assess=sample=>JSON.parse(JSON.stringify(ctx.assessOutlookPeriod(sample,date,NOW)));
+  assert.deepEqual(assess(base),{min:360,fire:0,sea:0,reason:""});
+  assert.equal(assess({...base,sea:null}).sea,null);
+  for (const sea of [-1,101,"50",NaN,Infinity]) {
+    const row=assess({...base,sea});
+    assert.equal(row.fire,0);
+    assert.equal(row.sea,null);
+  }
+  for (const fire of [-1,101,"50",NaN,Infinity,null]) {
+    const row=assess({...base,fire});
+    assert.equal(row.fire,null);
+    assert.equal(row.sea,null);
+    assert.ok(row.reason);
+  }
+  for (const min of [null,-1,1441,360.5,"360"]) {
+    const row=assess({...base,min});
+    assert.equal(row.min,null);
+    assert.equal(row.fire,null);
+    assert.ok(row.reason);
+  }
+  for (const sample of [null,undefined,[],true,{}, {...base,warning:42}]) {
+    assert.equal(assess(sample).fire,null);
+    assert.ok(assess(sample).reason);
+  }
+  const warning="山區濃霧風險".repeat(20);
+  assert.deepEqual(assess({...base,fire:99,sea:99,warning}),{min:360,fire:null,sea:null,reason:warning});
+  assert.equal(ctx.assessOutlookPeriod(base,days[0],NOW+12*3600000).reason,"時段已過");
+});
