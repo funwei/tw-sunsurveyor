@@ -94,6 +94,10 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
         privateRequests.push({path,search:u.search,method:r.request().method(),auth:r.request().headers().authorization});
         if(path.startsWith("/api/tdx/cctv/"))return r.fulfill({status:tdxFixtureStatus,json:[{CCTVID:path,PositionLat:25.12,PositionLon:121.4,VideoImageURL:"https://camera-fixture.thb.gov.tw/tdx.png"}]});
         if(path==="/api/brief") return r.fulfill({status:429,json:{code:"daily_quota"}});
+        if(path==="/api/cwa/F-D0047-095") return r.fulfill({json:{success:"true",records:{Locations:[{Location:[{
+          LocationName:"測試海岸沿海",Geocode:"65000010",Latitude:25.12,Longitude:121.4,
+          WeatherElement:[{Time:[{DataTime:day(1)+"T06:00:00+08:00",ElementValue:[{WaveHeight:1.8,WavePeriod:9,WaveDirection:"東北",WindSpeed:0,WindDirection:"北"}]}]}]
+        }]}]}}});
         if(path==="/api/cwa/F-A0021-001") return r.fulfill({json:{success:"true",records:{TideForecasts:{Location:[{
           LocationId:"01010101",LocationName:"測試海岸",Latitude:"25.12",Longitude:"121.40",
           TimePeriods:{Daily:[{Date:day(0),TideRange:"中",Time:[
@@ -693,6 +697,32 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
     assert.deepEqual(privateDirectRequests,[]);
     assert.deepEqual(errors,[]);
     console.log("PASS: on-demand tide, reference datum, missing date and mountain guard");
+    const marineCalls=()=>privateRequests.filter(r=>r.path==="/api/cwa/F-D0047-095");
+    assert.equal(marineCalls().length,0);
+    await p.evaluate(async()=>{
+      planner.selectSpot(25.12,121.4,5,"測試海岸");
+      const tomorrow=new Date(Date.now()+28800000+86400000).toISOString().slice(0,10);
+      planner.selectTime(tomorrow,420);
+      rd("marinePanel").open=true;renderMarinePanel();
+      if(!rd("marineStatus").textContent.includes("按載入"))throw Error("marine on demand");
+      await loadMarineForecast();
+      const out=rd("marineResults");
+      if(!out.textContent.includes("1.8 m")||!out.textContent.includes("9 秒")||!out.textContent.includes("0 m/s")||!out.textContent.includes("東北")||!out.textContent.includes("60 分鐘"))throw Error("marine sample");
+      if(!rd("marineStatus").textContent.includes("發布 未提供"))throw Error("marine issue unavailable");
+      planner.selectTime(tomorrow,720);renderMarinePanel();
+      if(!out.textContent.includes("無相距")||out.textContent.includes("1.8 m"))throw Error("marine does not interpolate");
+      await loadMarineForecast();
+      planner.selectSpot(25.12,121.4,700,"測試高山");renderMarinePanel();
+      if(!rd("marineStatus").textContent.includes("高海拔")||out.textContent!=="")throw Error("marine altitude");
+      planner.selectSpot(25.12,121.4,5,"測試海岸");
+      marineCache.received=Date.now()-6*3600000;renderMarinePanel();
+      if(!rd("marineStatus").textContent.includes("過期")||out.textContent!=="")throw Error("marine expired");
+      rd("marinePanel").open=false;
+    });
+    assert.equal(marineCalls().length,1);
+    assert.ok(marineCalls().every(r=>r.method==="GET"&&!r.search&&!r.auth));
+    assert.deepEqual(privateDirectRequests,[]);assert.deepEqual(errors,[]);
+    console.log("PASS: on-demand coastal forecast, missing issue time, 3-hour sample and expiry guard");
     const privateTdxCalls=()=>privateRequests.filter(r=>r.path.startsWith("/api/tdx/cctv/"));
     assert.equal(privateTdxCalls().length,0,"private TDX must not load in background");
     await p.evaluate(()=>{openSettingsModal();requestPrivateTdxCctv()});

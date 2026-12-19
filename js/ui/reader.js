@@ -93,6 +93,7 @@ function showReading(){
  updateCwaObservationSummary();
  updateTownNow(date,clock);
  renderTidePanel();
+ renderMarinePanel();
  const slots=times.map((t,j)=>({t,j})).filter(x=>/^\d{4}-\d\d-\d\dT\d\d:00$/.test(x.t));
  const row=rd('hourRows');
  row.innerHTML=slots.filter(x=>x.t.startsWith(date)).map(({t,j})=>'<button class="readerBtn" aria-pressed="'+(j===i)+'" onclick="chooseHour(this.dataset.hour)" data-hour="'+t.slice(11)+'">'+t.slice(11)+'<br><b>'+value('temperature_2m',j,'°')+'</b><br>雨 '+value('precipitation_probability',j,'%')+'</button>').join('')||'暫無逐時預報';
@@ -117,12 +118,13 @@ function showReading(){
 function refreshReadingTime(){
  if(document.hidden)return;
  renderCompactWeather(currentWxData,planner.date,planner.clock);
- if(!currentWxData){updateCwaObservationSummary();if(typeof renderTidePanel==="function")renderTidePanel();return}
+ if(!currentWxData){updateCwaObservationSummary();if(typeof renderTidePanel==="function")renderTidePanel();if(typeof renderMarinePanel==="function")renderMarinePanel();return}
  if(!freshForecast(currentWxData) || (remoteWxData && !freshForecast(remoteWxData)))renderHourlyWeather();
  const target=rd("homeLight");
  if(target)target.innerHTML=lightBrief(currentWxData,planner.date,ensureDailyAstroCache(planner.date).sunRS);
  updateCwaObservationSummary();
  if(typeof renderTidePanel==="function")renderTidePanel();
+ if(typeof renderMarinePanel==="function")renderMarinePanel();
  renderMoonlessCalendar();
 }
 document.addEventListener("visibilitychange",refreshReadingTime);

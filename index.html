@@ -86,7 +86,18 @@
     <select id="tideDatum" onchange="renderTidePanel()" style="width:100%;max-width:100%"><option value="msl">相對當地平均海平面</option><option value="chart">相對海圖基準面</option><option value="twvd">相對台灣高程基準</option></select>
   </div>
   <div id="tideResults" role="status"></div>
-  <p class="readMeta">只列官方滿、乾潮事件，代表點與機位可能不同。不推算逐時潮高；海象、湧浪及封閉警示須另查，非岸際通行或下水安全依據。</p>
+  <p class="readMeta">只列官方滿、乾潮事件，代表點與機位可能不同。不推算逐時潮高；海象請查下方風浪預報；湧浪、封閉警示須另查，非岸際通行或下水安全依據。</p>
+</details>
+<details id="marinePanel" class="readCard" ontoggle="renderMarinePanel()">
+  <summary>海岸攝影｜沿海風浪預報</summary>
+  <button id="marineLoad" class="readerBtn" type="button" onclick="loadMarineForecast()">載入／更新海象</button>
+  <div id="marineStatus" class="readMeta" role="status"></div>
+  <div id="marineControls" hidden>
+    <label for="marineStation">沿海預報代表點</label>
+    <select id="marineStation" onchange="selectMarineLocation(this.value)" style="width:100%;max-width:100%"></select>
+  </div>
+  <div id="marineResults"></div>
+  <p class="readMeta">中央氣象署未來72小時逐3小時沿海預報，非潮位實測、岸邊浪高或通行安全判斷。勿只依浪高或週期決定是否靠岸；務必查當地警示及現場狀況。</p>
 </details>
 <h2 class="readTitle">逐時預報</h2><div id="hourRows" class="readScroll"></div>
 <h2 class="readTitle">未來七天</h2><div class="readMeta">點日期看詳情 · 圖示取當日最劇烈天氣，降雨機率取逐時最高值</div><div id="weekRows"></div>
@@ -751,12 +762,14 @@
 <script src="./js/state.js?v=20261219ui"></script>
 <script src="./js/api/cache.js?v=20261220weaknet"></script>
 <script src="./js/photo/tide.js?v=20261220tide"></script>
-<script src="./js/api/cwa.js?v=20261220tide"></script>
+<script src="./js/photo/marine.js?v=20261220marine"></script>
+<script src="./js/api/cwa.js?v=20261220marine"></script>
 <script src="./js/api/openmeteo.js?v=20261220lightpath"></script>
 <script src="./js/ui/weather.js?v=20261220lightpath"></script>
 <script src="./js/photo/cloud-sea.js?v=20261219cloudsea"></script>
-<script src="./js/ui/cwa.js?v=20261220weaknet"></script>
+<script src="./js/ui/cwa.js?v=20261220marine"></script>
 <script src="./js/ui/tide.js?v=20261220tide"></script>
+<script src="./js/ui/marine.js?v=20261220marine"></script>
 <script src="./js/map/core.js?v=20261220split"></script>
 <script src="./js/photo/framing.js?v=20261219ui"></script>
 <script src="./js/map/light.js?v=20261219ui"></script>
@@ -768,7 +781,7 @@
 <script src="./js/ui/moonless-calendar.js?v=20261219ui"></script>
 <script src="./js/photo/scoring.js?v=20261220lightpath"></script>
 <script src="./js/map/cctv.js?v=20261220tdx"></script>
-<script src="./js/ui/reader.js?v=20261220weaknet"></script>
+<script src="./js/ui/reader.js?v=20261220marine"></script>
 <dialog id="frame" aria-label="取景構圖">
  <header><strong>取景構圖</strong><button id="frame-close">關閉</button></header>
  <div id="frame-title"></div>
