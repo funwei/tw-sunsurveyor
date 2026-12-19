@@ -176,14 +176,14 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
     ]){
       await p.fill("#ol-search",query);
       assert.equal(await p.locator("#ol-list button").count(),1,query);
-      assert.equal(await p.locator("#ol-card .ol-sea").innerText(),"—",query);
+      assert.equal(await p.locator("#ol-card > .ol-sea").innerText(),"—",query);
       assert.ok((await p.innerText("#ol-card")).includes(reason),query);
       assert.match(await p.innerText("#ol-count"),/可排名 0 個/);
       assert.ok(await p.evaluate(()=>document.querySelector("#outlook").scrollWidth<=document.querySelector("#outlook").clientWidth),"warning overflow "+query);
       assert.ok(await p.evaluate(()=>document.querySelector("#ol-card").scrollWidth<=document.querySelector("#ol-card").clientWidth),"card overflow "+query);
     }
     await p.fill("#ol-search","都蘭海廢之手");
-    assert.equal(await p.locator("#ol-card .ol-sea").innerText(),"0");
+    assert.equal(await p.locator("#ol-card > .ol-sea").innerText(),"0");
     assert.match(await p.innerText("#ol-count"),/可排名 1 個/);
     await p.fill("#ol-search","合歡山武嶺");
     await p.locator("#ol-list button").first().click({timeout:2000});
