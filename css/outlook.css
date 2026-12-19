@@ -46,3 +46,12 @@
 #frame-info,#frame-read,#frame-title{font-size:14px;color:#a7cede}
 #frame-read{color:#8cead5}
 #frame #frame-find{background:#18635e}
+
+/* Private validation log: responsive controls, no map overlay. */
+.validation-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.validation-tools>.readerBtn{flex:1 1 145px;min-width:0;text-align:center}
+#validationImport{display:block;width:100%;max-width:100%;font-size:14px;margin-top:5px}
+.validation-entry{border-top:1px solid #426074;padding:10px 0;display:grid;gap:6px;overflow-wrap:anywhere}
+.validation-entry small{color:#c0d3e3}
+.validation-entry label{display:flex;align-items:center;flex-wrap:wrap;gap:4px}
+.validation-entry :is(select,button){min-height:44px;max-width:100%}
