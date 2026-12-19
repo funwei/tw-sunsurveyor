@@ -6,9 +6,9 @@
   <title>TW-SunSurveyor Pro｜台灣風景與天文光路規劃儀</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
-  <link rel="stylesheet" href="./css/base.css?v=20261219w1">
-<link rel="stylesheet" href="./css/mobile-reader.css?v=20261219w1">
-<link rel="stylesheet" href="./css/overlays.css?v=20261219w1"><link rel="stylesheet" href="./css/outlook.css?v=20261219w1"></head>
+  <link rel="stylesheet" href="./css/base.css?v=20261219ui">
+<link rel="stylesheet" href="./css/mobile-reader.css?v=20261219ui">
+<link rel="stylesheet" href="./css/overlays.css?v=20261219ui"><link rel="stylesheet" href="./css/outlook.css?v=20261219ui"><link rel="stylesheet" href="./css/map-controls.css?v=20261219ui"></head>
 <body class="mobile-tab-map spot-map-wide">
 
 <div id="toastBox" class="toast-msg"></div>
@@ -135,7 +135,22 @@
     </div>
 </details>
 </section>
-<section data-page="astro"><div id="readMoon" class="readCard"></div><section class="readCard" id="moonlessCalendar"><h3 style="font-size:20px">當月無月光銀河</h3><p style="font-size:15px;color:#cbd5e1">天文條件：太陽 ≤ −18°、月亮 ≤ −1°、銀心 ≥ 10°。每 5 分鐘取樣，按時段切換機位日期時間。有完整逐時預報才評 80 分門檻；未評估光害與地形，仍需現場確認。</p><div class="moonless-results"></div></section>    <div class="section-title">☀️🌙🌌 當日詳細天文時刻</div>
+<section data-page="astro">    <details class="astro-legend" id="mapAstroLegend">
+      <summary>天體方位與仰角</summary>
+      <button type="button" class="astro-legend-item" data-layer="sun" style="--ray-color:#fbbf24;" onclick="quickToggleLayer('sun')">
+        <span class="astro-legend-line" aria-hidden="true"></span><span class="astro-legend-name">太陽</span>
+        <span id="legendSun">—</span><span class="astro-legend-state" id="legendSunState"></span>
+      </button>
+      <button type="button" class="astro-legend-item" data-layer="moon" style="--ray-color:#38bdf8;" onclick="quickToggleLayer('moon')">
+        <span class="astro-legend-line" aria-hidden="true"></span><span class="astro-legend-name">月亮</span>
+        <span id="legendMoon">—</span><span class="astro-legend-state" id="legendMoonState"></span>
+      </button>
+      <button type="button" class="astro-legend-item" data-layer="milkyway" style="--ray-color:#c084fc;" onclick="quickToggleLayer('milkyway')">
+        <span class="astro-legend-line" aria-hidden="true"></span><span class="astro-legend-name">銀心</span>
+        <span id="legendGc">—</span><span class="astro-legend-state" id="legendGcState"></span>
+      </button>
+    </details>
+<div id="readMoon" class="readCard"></div><section class="readCard" id="moonlessCalendar"><h3 style="font-size:20px">當月無月光銀河</h3><p style="font-size:15px;color:#cbd5e1">天文條件：太陽 ≤ −18°、月亮 ≤ −1°、銀心 ≥ 10°。每 5 分鐘取樣，按時段切換機位日期時間。有完整逐時預報才評 80 分門檻；未評估光害與地形，仍需現場確認。</p><div class="moonless-results"></div></section>    <div class="section-title">☀️🌙🌌 當日詳細天文時刻</div>
     <div class="grid-2">
       <div class="stat-card">
         <div class="stat-label">🌅 海平面日出 / 🌇 日落</div>
@@ -178,7 +193,30 @@
       </div>
     </div>
 </section>
-<section data-page="photo"><button type="button" class="outlook-open">全台拍攝條件地圖　火燒雲・雲海 ↗</button>    <button type="button" class="readerBtn frame-open">取景構圖・搜尋懸日月</button><div class="atmos-score-card">
+<section data-page="photo"><button type="button" class="outlook-open">全台拍攝條件地圖　火燒雲・雲海 ↗</button>
+    <details class="map-fire-panel" id="mapFirePanel" ontoggle="onFirePanelToggle()">
+      <summary>火燒雲｜出發前預估</summary>
+      <div class="map-fire-body">
+        <div class="map-fire-toolbar">
+          <select id="fireDay" aria-label="火燒雲預報日期" onchange="chooseDay(this.value)"></select>
+          <select id="mapFirePhase" aria-label="火燒雲時段" onchange="this.dataset.selected='1'; renderFireCloudPanel()">
+            <option value="rise">日出</option><option value="set">日落</option>
+          </select>
+          <button class="btn-tool" type="button" onclick="reloadFireCloudPanel()">重讀雲量</button>
+          <button class="btn-tool" type="button" onclick="openCamModal('cwa_sat')">衛星雲圖</button>
+        </div>
+        <div id="mapFireHeading"></div>
+        <div id="mapFireStatus" role="status"></div>
+        <label>單程含步行 <input id="fireTravel" type="number" inputmode="numeric" min="0" max="1440" placeholder="分鐘" oninput="renderFireCloudPanel()"> 分鐘</label>
+        <div id="fireDeparture" role="status"></div>
+        <table aria-label="太陽方向各距離的分層雲量">
+          <thead><tr><th scope="col">離機位</th><th scope="col">低雲</th><th scope="col">中雲</th><th scope="col">高雲</th></tr></thead>
+          <tbody id="mapFireRows"></tbody>
+        </table>
+        <div>依低雲遮擋與高雲量初篩。雲量為模式格點預報，實際效果取決於雲高與光路。</div>
+      </div>
+    </details>
+    <button type="button" class="readerBtn frame-open">取景構圖・搜尋懸日月</button><div class="atmos-score-card">
       <div class="score-top-row" onclick="toggleScoreDetails()">
         <div class="score-ring" id="atmosScoreRing" style="--score: 0; --ring-color: #38bdf8;">
           <span class="score-num" id="atmosScoreNum">--</span>
@@ -214,7 +252,8 @@
           <div class="hero-item-val" style="color:#facc15;" id="heroTargetAlign">—</div>
         </div>
       </div>
-    </div><div id="readRank" class="readMeta"></div>    <div class="section-title"><span>🗺️ 台灣一週追景比較</span></div>
+    </div>
+<div id="readRank" class="readMeta"></div>    <div class="section-title"><span>🗺️ 台灣一週追景比較</span></div>
     <div class="radar-finder-card">
       <div class="spot-compare-legend">地圖列出所有內建與收藏機位。點選機位才會載入該點預報；載入後可逐點累積比較，避免背景批次掃描。</div>
       <label style="display:flex;align-items:center;gap:9px;min-height:44px;font-size:16px;cursor:pointer"><input type="checkbox" id="compareNearby" style="width:20px;height:20px" onchange="renderSpotComparePanel()">清單與排名只看目前機位 80 公里內</label>
@@ -323,14 +362,20 @@
   <!-- 右側 / 主地圖與 360° 羅盤視圖 -->
   <div class="visual-stage" id="visualStage">
     <div class="stage-hud-top">
-      <button id="stageHudToggle" class="btn-tool stage-hud-toggle" type="button"
-              aria-controls="stageHudControls" aria-expanded="true" aria-label="收起工具列" onclick="toggleStageHud()">收起</button>
-      <div id="stageHudControls" class="stage-hud-controls">
-      <div id="mapSearchDock" class="map-search-dock">
+      <div class="map-command">
+        <button type="button" id="searchToggle" aria-label="搜尋與導航" aria-controls="mapSearchDock" aria-expanded="false" onclick="toggleMapPanel('search')"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg></button>
+        <div class="mode-switch-group" id="mapClickModeGroup">
+          <button id="btnClickCam" class="mode-btn active" onclick="setMapClickMode('camera')">設機位</button>
+          <button id="btnClickTarget" class="mode-btn" onclick="setMapClickMode('target')">設目標</button>
+        </div>
+        <button type="button" id="mapModeReturn" hidden onclick="restoreSpotView()">回機位</button>
+        <button type="button" id="stageHudToggle" aria-controls="stageHudControls" aria-expanded="false" onclick="toggleMapPanel('tools')"><svg viewBox="0 0 24 24"><path d="M3 7h5m4 0h9M3 17h10m4 0h4"/><circle cx="10" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></svg>工具</button>
+      </div>
+      <div id="mapSearchDock" hidden class="map-search-dock">
         <div class="map-search-panel">
           <form class="map-search-row" onsubmit="submitMapSearch(event)">
             <input id="mapSearchInput" type="search" aria-label="搜尋地名、座標或 Google Maps 連結"
-                   placeholder="地名、座標、Google Maps" autocomplete="off" enterkeyhint="search">
+                   placeholder="地名或座標" autocomplete="off" enterkeyhint="search">
             <button class="btn-tool primary" type="submit">搜尋</button>
             <button class="btn-tool" type="button" onclick="navigateToSpot()" aria-label="導航到目前機位">導航</button>
           </form>
@@ -338,9 +383,12 @@
           <div id="mapSearchResults" class="search-results-dropdown"></div>
         </div>
       </div>
-      <details class="map-tools-drawer" id="mapToolsDrawer">
-        <summary>⚙️ 地圖工具｜構圖、模式與方位線</summary>
-        <div class="map-tools-body"><button type="button" class="readerBtn frame-open">取景構圖・搜尋懸日月</button>
+      <div id="stageHudControls" class="stage-hud-controls" hidden>
+      <div class="map-tools-drawer" id="mapToolsDrawer">
+
+        <div class="map-tools-body">
+          <button type="button" id="spotAstro" class="readerBtn" onclick="readTab('astro'); rd('mapAstroLegend').open=true">天體方位與仰角 ↗</button>
+          <button type="button" class="readerBtn frame-open">取景構圖・搜尋懸日月</button>
           <div class="map-tool-row" aria-label="拍攝題材與視圖">
             <span class="map-tool-caption">題材</span>
             <div class="mode-switch-group">
@@ -353,7 +401,7 @@
             </div>
           </div>
         </div>
-      </details>
+      </div>
       <div class="map-tool-row" id="mapContentModeGroup" aria-label="地圖資訊模式">
         <span class="map-tool-caption">模式</span>
         <div class="mode-switch-group">
@@ -361,10 +409,6 @@
           <button type="button" id="btnWeatherContent" class="mode-btn" aria-pressed="false" onclick="setMapContentMode('weather')">天氣</button>
           <button type="button" id="btnForecastCloudOverlay" class="mode-btn" aria-pressed="false" onclick="toggleForecastCloudOverlay()">☁️ 預報雲點</button>
           <label id="spotCloudFieldControl" class="mode-btn" hidden>雲層 <select id="spotCloudFieldSelect" aria-label="預報雲層" onchange="changeForecastCloudField(this.value)"><option value="cloud_cover">總雲量</option><option value="cloud_cover_low">低雲</option><option value="cloud_cover_mid">中雲</option><option value="cloud_cover_high">高雲</option></select></label>
-        </div>
-        <div class="mode-switch-group" id="mapClickModeGroup">
-          <button id="btnClickCam" class="mode-btn active" onclick="setMapClickMode('camera')">📍 設機位</button>
-          <button id="btnClickTarget" class="mode-btn" onclick="setMapClickMode('target')">🎯 設目標</button>
         </div>
         <div class="hud-pill" id="mapAzPill"><strong style="color:#22d3ee;" id="hudAzVal">90° (正東 E)</strong></div>
         <button type="button" class="btn-tool" id="spotDashboardToggle" aria-expanded="false" onclick="toggleSpotDashboard()">顯示儀表</button>
@@ -380,12 +424,15 @@
       </div>
     </div>
 
-    <!-- 右側單手懸浮工具列（FAB Stack） -->
+
     <div class="fab-stack" id="mapFabStack">
-      <button class="fab-btn" id="btnLayerDrawer" onclick="toggleLayerPopover(event)" title="圖層與天體開關">🗂️</button>
-      <button class="fab-btn" id="btnFabLocate" onclick="smartLocateUser()" title="使用目前位置">📍</button>
-      <button class="fab-btn active" id="btnFabFov" onclick="quickToggleLayer('fov')" title="顯示/隱藏鏡頭 FOV">📷</button>
-      <button class="fab-btn" id="btnFabCctv" onclick="quickToggleLayer('cctv')" title="即時監視器圖層">📹</button>
+      <button class="fab-btn" id="quickToggle" aria-label="快捷工具" aria-expanded="false" aria-controls="quickTools" onclick="toggleMapPanel('quick')"><svg viewBox="0 0 24 24"><path d="m3 7 9-5 9 5-9 5zM3 12l9 5 9-5M3 17l9 5 9-5"/></svg></button>
+      <div id="quickTools" hidden>
+      <button class="fab-btn" id="btnLayerDrawer" onclick="toggleLayerPopover(event)" title="圖層與天體開關">圖層</button>
+      <button class="fab-btn" id="btnFabLocate" onclick="smartLocateUser()" title="使用目前位置">定位</button>
+      <button class="fab-btn active" id="btnFabFov" onclick="quickToggleLayer('fov')" title="顯示/隱藏鏡頭 FOV">視角</button>
+      <button class="fab-btn" id="btnFabCctv" onclick="quickToggleLayer('cctv')" title="即時監視器圖層">監視</button>
+      </div>
     </div>
 
     <!-- 可收合、可記憶的獨立圖層開關抽屜 -->
@@ -419,42 +466,9 @@
       <div id="radarStatusNote" style="font-size:11.5px;color:#94a3b8;margin-top:4px;"></div>
     </div>
 
-    <div class="map-reading-dock">
+    <button id="mapDetailsToggle" type="button" aria-expanded="false" aria-controls="mapReadings" onclick="toggleMapPanel('info')">風向・監視</button>
+    <div class="map-reading-dock" id="mapReadings" hidden>
     <button type="button" class="map-wind-status" id="cctvMapStatus" hidden onclick="handleCctvMapStatusClick()" aria-live="polite"></button>
-    <details class="astro-legend" id="mapAstroLegend">
-      <summary>天體方位與仰角</summary>
-      <button type="button" class="astro-legend-item" data-layer="sun" style="--ray-color:#fbbf24;" onclick="quickToggleLayer('sun')">
-        <span class="astro-legend-line" aria-hidden="true"></span><span class="astro-legend-name">太陽</span>
-        <span id="legendSun">—</span><span class="astro-legend-state" id="legendSunState"></span>
-      </button>
-      <button type="button" class="astro-legend-item" data-layer="moon" style="--ray-color:#38bdf8;" onclick="quickToggleLayer('moon')">
-        <span class="astro-legend-line" aria-hidden="true"></span><span class="astro-legend-name">月亮</span>
-        <span id="legendMoon">—</span><span class="astro-legend-state" id="legendMoonState"></span>
-      </button>
-      <button type="button" class="astro-legend-item" data-layer="milkyway" style="--ray-color:#c084fc;" onclick="quickToggleLayer('milkyway')">
-        <span class="astro-legend-line" aria-hidden="true"></span><span class="astro-legend-name">銀心</span>
-        <span id="legendGc">—</span><span class="astro-legend-state" id="legendGcState"></span>
-      </button>
-    </details>
-    <details class="map-fire-panel" id="mapFirePanel" ontoggle="onFirePanelToggle()">
-      <summary>火燒雲｜雲量與光路</summary>
-      <div class="map-fire-body">
-        <div class="map-fire-toolbar">
-          <select id="mapFirePhase" aria-label="火燒雲時段" onchange="this.dataset.selected='1'; renderFireCloudPanel()">
-            <option value="rise">日出</option><option value="set">日落</option>
-          </select>
-          <button class="btn-tool" type="button" onclick="reloadFireCloudPanel()">重讀雲量</button>
-          <button class="btn-tool" type="button" onclick="openCamModal('cwa_sat')">衛星雲圖</button>
-        </div>
-        <div id="mapFireHeading"></div>
-        <div id="mapFireStatus" role="status"></div>
-        <table aria-label="太陽方向各距離的分層雲量">
-          <thead><tr><th scope="col">離機位</th><th scope="col">低雲</th><th scope="col">中雲</th><th scope="col">高雲</th></tr></thead>
-          <tbody id="mapFireRows"></tbody>
-        </table>
-        <div>依低雲遮擋與高雲量初篩。雲量為模式格點預報，實際效果取決於雲高與光路。</div>
-      </div>
-    </details>
     <div id="regionalWindLegend" class="regional-wind-legend" hidden>
       <div id="regionalWindStatus" role="status"></div>
       <div id="regionalWindScale" class="regional-wind-scale" hidden aria-label="風速色階，單位每小時公里">
@@ -469,6 +483,7 @@
     </div>
     <button type="button" class="map-wind-status" id="mapWindStatus" aria-label="顯示或隱藏風向" onclick="quickToggleLayer('wind')">風向｜載入中</button>
     </div>
+    <button id="foldBtn" aria-label="切換時間軸" class="readerBtn" onclick="document.body.classList.toggle('foldTime');this.textContent=document.body.classList.contains('foldTime')?'顯示時間':'收起時間';syncSpotMapLayout()">收起時間</button>
     <div id="mapContainer"></div>
     <canvas id="weatherGridCanvas" aria-hidden="true"></canvas>
     <canvas id="regionalWindCanvas" aria-hidden="true"></canvas>
@@ -477,7 +492,7 @@
 </div>
 
 <!-- 底部時間軸控制列 -->
-<button id="foldBtn" class="readerBtn" onclick="document.body.classList.toggle('foldTime');this.textContent=document.body.classList.contains('foldTime')?'時間軸':'收起時間';syncSpotMapLayout()">收起時間</button><nav id="readingNav" aria-label="主要功能"><button data-tab="weather" onclick="readTab('weather')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18a4 4 0 0 1 0-8 7 7 0 0 1 13 2 3 3 0 1 1 1 6Z"/></svg>天氣</button><button data-tab="cloud" onclick="readTab('cloud')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12L20 4M4 5l15 15A11 11 0 0 1 4 5ZM9 17l-3 5h12"/></svg>雲圖</button><button data-tab="map" onclick="readTab('map')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6l7-3 6 3 7-3v15l-7 3-6-3-7 3ZM9 3v15m6-12v15"/></svg>地圖</button><button data-tab="astro" onclick="readTab('astro')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12Z"/></svg>天文</button><button data-tab="photo" onclick="readTab('photo')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 7h5l2-3h6l2 3h5v13H2ZM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0"/></svg><span>拍攝條件</span></button></nav>
+<nav id="readingNav" aria-label="主要功能"><button data-tab="weather" onclick="readTab('weather')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18a4 4 0 0 1 0-8 7 7 0 0 1 13 2 3 3 0 1 1 1 6Z"/></svg>天氣</button><button data-tab="cloud" onclick="readTab('cloud')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12L20 4M4 5l15 15A11 11 0 0 1 4 5ZM9 17l-3 5h12"/></svg>雲圖</button><button data-tab="map" onclick="readTab('map')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6l7-3 6 3 7-3v15l-7 3-6-3-7 3ZM9 3v15m6-12v15"/></svg>地圖</button><button data-tab="astro" onclick="readTab('astro')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12Z"/></svg>天文</button><button data-tab="photo" onclick="readTab('photo')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 7h5l2-3h6l2 3h5v13H2ZM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0"/></svg><span>拍攝條件</span></button></nav>
 <div class="timeline-bar">
   <div class="timeline-inner">
     <div class="mobile-tab-bar">
@@ -698,27 +713,27 @@
   </div>
 </div>
 
-<script src="./js/data/spots.js?v=20261219w1"></script>
-<script src="./js/app/config.js?v=20261219w1"></script>
-<script src="./js/ui/common.js?v=20261219w1"></script>
-<script src="./js/state.js?v=20261219w1"></script>
-<script src="./js/api/cache.js?v=20261219w1"></script>
-<script src="./js/api/cwa.js?v=20261219w1"></script>
-<script src="./js/api/openmeteo.js?v=20261219w1"></script>
-<script src="./js/ui/weather.js?v=20261219w1"></script>
-<script src="./js/ui/cwa.js?v=20261219w1"></script>
-<script src="./js/map/core.js?v=20261219w1"></script>
-<script src="./js/photo/framing.js?v=20261219w1"></script>
-<script src="./js/map/light.js?v=20261219w1"></script>
-<script src="./js/map/clouds.js?v=20261219w1"></script>
-<script src="./js/map/wind.js?v=20261219w1"></script>
-<script src="./js/map/astronomy.js?v=20261219w1"></script>
-<script src="./js/ui/photo-brief.js?v=20261219w1"></script>
-<script src="./js/ui/satellite.js?v=20261219w1"></script>
-<script src="./js/ui/moonless-calendar.js?v=20261219w1"></script>
-<script src="./js/photo/scoring.js?v=20261219w1"></script>
-<script src="./js/map/cctv.js?v=20261219w1"></script>
-<script src="./js/ui/reader.js?v=20261219w1"></script>
+<script src="./js/data/spots.js?v=20261219ui"></script>
+<script src="./js/app/config.js?v=20261219ui"></script>
+<script src="./js/ui/common.js?v=20261219ui"></script>
+<script src="./js/state.js?v=20261219ui"></script>
+<script src="./js/api/cache.js?v=20261219ui"></script>
+<script src="./js/api/cwa.js?v=20261219ui"></script>
+<script src="./js/api/openmeteo.js?v=20261219ui"></script>
+<script src="./js/ui/weather.js?v=20261219ui"></script>
+<script src="./js/ui/cwa.js?v=20261219ui"></script>
+<script src="./js/map/core.js?v=20261219ui"></script>
+<script src="./js/photo/framing.js?v=20261219ui"></script>
+<script src="./js/map/light.js?v=20261219ui"></script>
+<script src="./js/map/clouds.js?v=20261219ui"></script>
+<script src="./js/map/wind.js?v=20261219ui"></script>
+<script src="./js/map/astronomy.js?v=20261219ui"></script>
+<script src="./js/ui/photo-brief.js?v=20261219ui"></script>
+<script src="./js/ui/satellite.js?v=20261219ui"></script>
+<script src="./js/ui/moonless-calendar.js?v=20261219ui"></script>
+<script src="./js/photo/scoring.js?v=20261219ui"></script>
+<script src="./js/map/cctv.js?v=20261219ui"></script>
+<script src="./js/ui/reader.js?v=20261219ui"></script>
 <dialog id="frame" aria-label="取景構圖">
  <header><strong>取景構圖</strong><button id="frame-close">關閉</button></header>
  <div id="frame-title"></div>
@@ -756,10 +771,10 @@
   </div>
   <small>Open-Meteo · ECMWF IFS｜日出或日落前後一小時，尚未查光路。雲海限海拔 600 m 以上，請複核雲頂及能見度。縮小時只顯示部分機位，完整名單可搜尋。</small>
 </dialog>
-<script src="./js/photo/outlook-data.js?v=20261219w1"></script>
-<script src="./js/data/outlines.js?v=20261219w1"></script>
-<script src="./js/ui/outlook.js?v=20261219w1"></script>
-<script src="./js/app/main.js?v=20261219w1"></script>
-<script src="./js/ui/framing.js?v=20261219w1"></script>
+<script src="./js/photo/outlook-data.js?v=20261219ui"></script>
+<script src="./js/data/outlines.js?v=20261219ui"></script>
+<script src="./js/ui/outlook.js?v=20261219ui"></script>
+<script src="./js/app/main.js?v=20261219ui"></script>
+<script src="./js/ui/framing.js?v=20261219ui"></script>
 </body>
 </html>

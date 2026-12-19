@@ -6,12 +6,14 @@ function readSize(n){
 }
 function readTab(v){
  if(v==='cloud'){openCamModal('cwa_sat');return}
+ closeMapPanels();
  document.body.dataset.view=v;
  document.querySelectorAll('[data-page]').forEach(el=>el.hidden=el.dataset.page!==v);
  document.querySelectorAll('#readingNav button').forEach(b=>b.setAttribute('aria-current',b.dataset.tab===v?'page':'false'));
  document.querySelector('.control-panel').scrollTop=0;
  switchMobileTab(v==='map'?'map':'data');
  if(v==='astro')renderMoonlessCalendar();
+ if(v==='photo')renderFireCloudPanel();
  if(v==='map')requestAnimationFrame(()=>{if(map)map.invalidateSize()});
 }
 

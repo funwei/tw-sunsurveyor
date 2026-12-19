@@ -1,0 +1,130 @@
+/* Map controls use a common top and bottom edge. Only one panel opens at a time. */
+#visualStage {
+  --edge: 9px;
+  --top: calc(var(--safe-top) + var(--edge));
+  --ink: #102238;
+  --line: 1px solid #40566b;
+  --shade: 0 2px 9px #061c3438;
+}
+#visualStage [hidden] {display:none!important}
+#visualStage .stage-hud-top {
+  inset:var(--top) 8px auto;
+  display:block;
+  height:calc(100% - var(--top) - 9px);
+  pointer-events:none;
+}
+.map-command,#visualStage .fab-btn,#visualStage #foldBtn,#mapDetailsToggle{
+  background:var(--ink);
+  border:var(--line);
+  box-shadow:var(--shade);
+  border-radius:13px;
+  color:#eef6ff;
+  font:600 15px system-ui;
+  pointer-events:auto;
+  cursor:pointer;
+}
+.map-command {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  margin:auto;
+  padding:3px;
+  gap:4px;
+  max-width:390px;
+}
+.map-command svg,#quickToggle svg{
+  width:21px;height:21px;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;fill:none;
+}
+#visualStage .map-command button{
+  display:flex;gap:4px;align-items:center;justify-content:center;
+  font:inherit;border:0;color:inherit;background:transparent;white-space:nowrap;
+  min-height:42px;min-width:42px;padding:0 8px;cursor:pointer;border-radius:9px;
+}
+#visualStage #mapClickModeGroup{flex:1;padding:0;gap:0;box-shadow:none;background:#06182a;border:none}
+#visualStage #mapClickModeGroup button{flex:1;padding:0 3px}
+#visualStage .map-command :is(.active,.target-active,button[aria-expanded=true]),#visualStage #quickToggle[aria-expanded=true],#visualStage #mapDetailsToggle[aria-expanded=true]{background:#186056;color:#a2ffeb}
+#visualStage #btnClickTarget.target-active{background:#075985;color:#d6f4ff}
+#visualStage :is(#stageHudControls,#mapSearchDock,#mapReadings,#layerPopover){
+  position:absolute;
+  left:50%;right:auto;transform:translateX(-50%);
+  top:56px;bottom:auto;
+  width:min(410px,100%);max-width:none;
+  max-height:calc(100% - 105px);
+  overflow:auto;overscroll-behavior:contain;
+  pointer-events:auto;z-index:540;
+  background:var(--ink);color:#eef6ff;
+  border:var(--line);border-radius:14px;padding:9px;
+  box-shadow:var(--shade);
+}
+#visualStage #stageHudControls{display:grid;grid-template-columns:100%;gap:8px}
+#visualStage #mapSearchDock{padding:4px}
+#mapSearchDock .map-search-row{box-shadow:none;border:0;background:none}
+#mapSearchDock .search-results-dropdown{position:static;max-height:none}
+#mapSearchDock .map-search-row button{padding:0 10px;font-size:15px}
+#mapSearchDock #mapSearchInput{width:0;min-width:0;height:44px;margin:0}
+#visualStage #mapToolsDrawer,#mapToolsDrawer .map-tools-body{
+  width:100%;max-width:none;max-height:none;overflow:visible;background:none;
+  padding:0;box-shadow:none;border:0;
+}
+#stageHudControls .map-tool-caption{display:none}
+#stageHudControls .mode-switch-group{flex-wrap:wrap;box-shadow:none}
+#stageHudControls .mode-btn{font-size:15px}
+#visualStage #mapFabStack{
+  top:calc(var(--top) + 59px)!important;right:var(--edge);
+  max-height:calc(100% - var(--top) - 116px);gap:6px;
+  align-items:flex-end;overflow:auto;padding:0;z-index:501;
+}
+#visualStage .fab-btn{width:46px;height:46px;flex:none;box-shadow:none}
+#visualStage .fab-btn.active{background:#036681}
+#quickTools{display:grid;gap:5px}
+#visualStage #layerPopover{
+  top:calc(var(--top) + 59px)!important;left:auto;right:64px;transform:none;
+  max-height:calc(100% - var(--top) - 116px);width:min(320px,calc(100% - 74px));
+}
+#visualStage .leaflet-top.leaflet-left{top:calc(var(--top) + 49px)}
+#visualStage .leaflet-control-zoom a{width:38px;height:38px;line-height:38px}
+#visualStage #foldBtn,#mapDetailsToggle{position:absolute;bottom:9px;z-index:490;min-height:40px;padding:0 12px;font-size:14px}
+#visualStage #foldBtn{right:var(--edge)}
+#mapDetailsToggle{left:var(--edge)}
+#visualStage #mapReadings{top:auto;bottom:55px;width:min(410px,calc(100% - 18px));max-height:calc(100% - var(--top) - 115px);justify-items:stretch}
+#mapReadings button{font:15px/1.5 system-ui;min-height:42px}
+#visualStage[data-panel]:not([data-panel=quick]) #mapFabStack,
+#visualStage[data-panel]:not([data-panel=quick]) .leaflet-control-zoom,
+#visualStage.inspect-point :is(#foldBtn,#mapDetailsToggle){visibility:hidden}
+#mapFirePanel,#mapAstroLegend{width:100%;margin:10px 0;font-size:16px}
+#mapFirePanel summary,#mapAstroLegend summary{cursor:pointer;padding:12px}
+#mapFirePanel .map-fire-body{max-height:none;overflow:visible}
+#mapFirePanel .map-fire-toolbar>*{min-height:44px;width:auto;font-size:15px}
+#mapFirePanel table{font-size:14px}
+#mapAstroLegend button{min-height:44px}
+body[data-view=map]{--time-height:100px}
+body[data-view=map].spot-nudge-open{--time-height:150px}
+body[data-view=map]:not(.foldTime) .app-layout{padding-bottom:calc(var(--dock) + var(--time-height))!important}
+body[data-view=map] .timeline-bar{height:var(--time-height)!important;padding:5px 9px}
+body[data-view=map] .timeline-top{flex-wrap:nowrap;gap:4px}
+body[data-view=map] .date-now-wrap{min-width:0;gap:4px}
+body[data-view=map] .date-now-wrap input{min-width:0;width:clamp(116px,35vw,155px);font-size:14px;height:40px;padding:0 4px;color-scheme:dark}
+body[data-view=map] .btn-now-mini{padding:0 8px;min-width:48px}
+body[data-view=map] #spotNudgeToggle{display:inline-flex;align-items:center;justify-content:center;min-height:40px;font-size:15px;padding:0 7px}
+body[data-view=map]:not(.spot-nudge-open) #timeNudgeRow{display:none}
+body[data-view=map] #minuteSlider{margin:0;height:24px}
+@media(max-height:490px){
+  body[data-view=map] .timeline-bar{padding:3px 8px}
+  body[data-view=map]:not(.spot-nudge-open){--time-height:78px}
+  body[data-view=map] .timeline-top{margin:0}
+  body[data-view=map] #colorTimelineCanvas{display:none}
+  #quickTools{grid-template-columns:repeat(4,1fr)}
+  #visualStage #mapFabStack{flex-direction:row-reverse;top:var(--top)!important;max-height:none}
+  #visualStage .stage-hud-top{right:65px}
+  #visualStage #layerPopover{right:9px;width:min(320px,calc(100% - 18px))}
+  #visualStage[data-panel=quick] .map-command{visibility:hidden}
+  #visualStage .leaflet-control-zoom a{height:32px;line-height:32px}
+}
+#visualStage #foldBtn,#mapDetailsToggle{height:44px!important;min-height:44px!important}
+#mapFirePanel .map-fire-toolbar{display:grid;grid-template-columns:1fr 1fr;margin-bottom:10px}
+#mapFirePanel .map-fire-toolbar>*{min-width:0;width:100%;padding:4px}
+#fireTravel{width:5em;min-height:44px;font-size:16px}
+#fireDeparture{color:#99f6e4;margin:6px 0}
+#mapFireStatus{margin:8px 0;color:#fde68a}
+#spotAstro{width:100%;margin-bottom:6px}
+#toastBox{width:max-content}

@@ -163,6 +163,28 @@ const { chromium } = require("playwright-core"),
         assert.ok(await p.evaluate(()=>document.querySelector("#outlook").scrollWidth<=document.querySelector("#outlook").clientWidth));
         await p.click("#ol-card button:first-of-type",{timeout:3000});
         assert.equal(await p.evaluate(()=>planner.date),day(1));
+        for(const [toggle,panel] of [["searchToggle","mapSearchDock"],["quickToggle","quickTools"]]){
+          assert.equal(await p.isVisible("#"+panel),false);
+          await p.click("#"+toggle);
+          assert.ok(await p.isVisible("#"+panel));
+          await p.click("#"+toggle);
+          assert.equal(await p.isVisible("#"+panel),false);
+        }
+        await p.click("#stageHudToggle");
+        await p.click("#spotAstro");
+        assert.ok(await p.isVisible("#legendSun"));
+        await p.click("[data-tab=photo]");
+        await p.click("#mapFirePanel summary");
+        await p.selectOption("#fireDay",day(2));
+        await p.selectOption("#mapFirePhase","rise");
+        await p.fill("#fireTravel","480");
+        await p.waitForFunction(()=>rd("mapFireRows").innerText.includes("10%"),null,{timeout:5000});
+        assert.equal(await p.locator("#mapFireRows tr").count(),4);
+        assert.ok((await p.innerText("#fireDeparture")).includes("最晚 "+day(1).slice(5)));
+        await p.selectOption("#mapFirePhase","set");
+        assert.ok((await p.innerText("#mapFireHeading")).includes(day(2)+" 日落"));
+        await p.selectOption("#fireDay",day(1));
+        await p.click("#mapFirePanel summary");
         await p.click("[data-tab=weather]");
       }
       await p.click("[data-tab=photo]", { timeout: 2000 });

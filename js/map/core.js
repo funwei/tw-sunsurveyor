@@ -90,7 +90,6 @@ function initLeafletMap() {
   cctvLayerGroup = L.layerGroup().addTo(map);
   overlayGroup = L.layerGroup().addTo(map);
   smokeLayerGroup = L.layerGroup().addTo(map);
-  fireCloudLayer = L.layerGroup().addTo(map);
   mapWindLayer = L.layerGroup().addTo(map);
   map.on("movestart", () => {
     regionalWindMoving = true;
@@ -114,7 +113,7 @@ function initLeafletMap() {
   }).addTo(map);
 
   map.on("click", async (e) => {
-    document.getElementById("layerPopover").classList.remove("open");
+    if(closeMapPanels())return;
     const { lat, lng } = e.latlng;
     const revision = ++mapPickRevision;
     if (mapContentMode === "weather" || forecastCloudOverlayActive) {
@@ -139,12 +138,11 @@ function aimMap() {
   readTab("map");
   if (visualMode !== "map") switchVisualMode("map");
   setMapContentMode("spot");
-  rd("mapToolsDrawer").open = false;
+  closeMapPanels();
 }
 function pickAimOnMap() {
   cancelAimSearch();
   aimMap();
-  setStageHudCollapsed(false);
   setMapClickMode("target");
 }
 function viewAim() {
@@ -152,7 +150,6 @@ function viewAim() {
   layerPrefs.target = true;
   syncLayerCheckboxesUI();
   aimMap();
-  setStageHudCollapsed(true);
   requestAnimationFrame(() => {
     if (!map || !hasTargetBearing() || document.body.dataset.view !== "map") return;
     map.invalidateSize({ pan: false });
@@ -227,25 +224,57 @@ function setMapTarget(lat, lon, elev, name = "") {
   onSmokeToggle();
 }
 
-const STAGE_HUD_KEY = "tw_sunsurveyor_hud_collapsed";
+const mapPanels = {
+  search:["searchToggle","mapSearchDock"],
+  tools:["stageHudToggle","stageHudControls"],
+  quick:["quickToggle","quickTools"],
+  info:["mapDetailsToggle","mapReadings"]
+};
 
-function setStageHudCollapsed(collapsed) {
-  document.getElementById("stageHudControls").hidden = collapsed;
-  const toggle = document.getElementById("stageHudToggle");
-  toggle.setAttribute("aria-expanded", String(!collapsed));
-  toggle.setAttribute("aria-label", collapsed ? "展開工具列" : "收起工具列");
-  toggle.textContent = collapsed ? "展開工具列" : "收起";
+function closeMapPanels(){
+  const active=rd("visualStage").dataset.panel;
+  if(!active)return false;
+  const [button,panel]=mapPanels[active];
+  rd(button).setAttribute("aria-expanded","false");
+  rd(panel).hidden=true;
+  rd("layerPopover").classList.remove("open");
+  delete rd("visualStage").dataset.panel;
+  return true;
 }
 
-function toggleStageHud() {
-  const collapsed = !document.getElementById("stageHudControls").hidden;
-  setStageHudCollapsed(collapsed);
-  try {
-    localStorage.setItem(STAGE_HUD_KEY, collapsed ? "1" : "0");
-  } catch {}
+function toggleMapPanel(which){
+  const same=rd("visualStage").dataset.panel===which;
+  closeMapPanels();
+  if(same)return;
+  const [button,panel]=mapPanels[which];
+  rd(button).setAttribute("aria-expanded","true");
+  rd(panel).hidden=false;
+  rd("visualStage").dataset.panel=which;
+  if(which==="search")rd("mapSearchInput").focus();
 }
+
+function syncMapActions(){
+  const radar=visualMode!=="map";
+  rd("searchToggle").hidden=radar;
+  rd("mapModeReturn").hidden=!radar&&mapContentMode==="spot"&&!forecastCloudOverlayActive;
+  rd("spotAstro").hidden=!rd("mapModeReturn").hidden;
+  rd("mapDetailsToggle").hidden=radar;
+  rd("mapDetailsToggle").textContent=mapContentMode==="weather"||forecastCloudOverlayActive?"圖例・監視":"風向・監視";
+}
+
+function restoreSpotView(){
+  closeMapPanels();
+  if(visualMode!=="map")switchVisualMode("map");
+  if(forecastCloudOverlayActive)toggleForecastCloudOverlay();
+  setMapContentMode("spot");
+}
+
+document.addEventListener("keydown",e=>{
+  if(e.key==="Escape"&&!document.querySelector("dialog[open]"))closeMapPanels();
+});
 
 function syncSpotMapLayout() {
+  syncMapActions();
   const wide =
     visualMode === "map" &&
     mapContentMode === "spot" &&
@@ -289,8 +318,6 @@ function setMapContentMode(mode) {
   }
   document.getElementById("mapWeatherToggles").hidden = !weather;
   document.getElementById("mapWindStatus").hidden = weather;
-  document.getElementById("mapAstroLegend").hidden = weather || visualMode !== "map";
-  document.getElementById("mapFirePanel").hidden = weather || visualMode !== "map";
   document.getElementById("mapClickModeGroup").style.display = weather
     ? "none"
     : visualMode === "map"
@@ -320,29 +347,21 @@ function setMapContentMode(mode) {
       document.getElementById(id).setAttribute("aria-pressed", "false");
     }
   }
-  document.getElementById("mapAstroLegend").open = false;
-  document.getElementById("mapFirePanel").open = false;
   updateAll(true);
 }
 
 function switchVisualMode(mode) {
   invalidateWeatherPopup(true);
   visualMode = mode;
-  document.getElementById("mapSearchDock").hidden = mode !== "map";
+  closeMapPanels();
   for (const id of [
     "mapContentModeGroup",
     "mapWeatherToggles",
     "mapWindStatus",
-    "mapFirePanel",
     "cctvMapStatus",
   ]) {
     document.getElementById(id).hidden = mode !== "map";
   }
-  const showSpotMapReadouts = mode === "map" && mapContentMode === "spot";
-  document.getElementById("mapAstroLegend").hidden = !showSpotMapReadouts;
-  document.getElementById("mapFirePanel").hidden = !showSpotMapReadouts;
-  document.getElementById("mapAstroLegend").open = false;
-  document.getElementById("mapFirePanel").open = false;
   document.getElementById("btnModeMap").classList.toggle("active", mode === "map");
   document.getElementById("btnModeRadar").classList.toggle("active", mode === "radar");
   document.getElementById("mapContainer").style.display = mode === "map" ? "block" : "none";
@@ -350,11 +369,13 @@ function switchVisualMode(mode) {
   document.getElementById("mapClickModeGroup").style.display =
     mode === "map" && mapContentMode === "spot" ? "inline-flex" : "none";
   document.getElementById("mapFabStack").style.display = mode === "map" ? "flex" : "none";
+  if(mode==="map")setMapContentMode(mapContentMode);
   syncSpotMapLayout();
   updateAll(true);
 }
 
 function setMapClickMode(mode) {
+  closeMapPanels();
   if (mode !== mapClickMode) ++mapPickRevision;
   mapClickMode = mode;
   document.getElementById("btnClickCam").classList.toggle("active", mode === "camera");

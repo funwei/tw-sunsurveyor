@@ -178,6 +178,7 @@ function toggleForecastCloudOverlay() {
   if (mapContentMode !== "spot" || visualMode !== "map") return;
   invalidateWeatherPopup(true);
   forecastCloudOverlayActive = !forecastCloudOverlayActive;
+  syncMapActions();
   const button = document.getElementById("btnForecastCloudOverlay");
   button.classList.toggle("active", forecastCloudOverlayActive);
   button.setAttribute("aria-pressed", String(forecastCloudOverlayActive));
@@ -428,13 +429,31 @@ function fireCloudVerdict(samples) {
 
 function renderFireCloudPanel() {
   const panel = document.getElementById("mapFirePanel");
-  fireCloudLayer?.clearLayers();
-  if (!panel.open || visualMode !== "map") return;
+  if (!panel.open || document.body.dataset.view !== "photo") return;
   const heading = document.getElementById("mapFireHeading");
   const status = document.getElementById("mapFireStatus");
   const table = document.getElementById("mapFireRows");
-  const phase = document.getElementById("mapFirePhase").value;
   const date = planner.date;
+  const now = Date.now();
+  const day = rd("fireDay");
+  const today = new Date(now + 28800000).toISOString().slice(0,10);
+  if (day.dataset.today !== today) {
+    day.dataset.today = today;
+    day.replaceChildren(...Array.from({length:7}, (_,i) => {
+      const d = new Date(now + 28800000 + i * 86400000).toISOString().slice(0,10);
+      return new Option((["今天 ","明天 "][i] || "") + d.slice(5).replace("-","/"), d);
+    }));
+  }
+  day.value = date;
+  const departure = rd("fireDeparture");
+  departure.textContent = "";
+  if (!day.value) {
+    heading.textContent = "請選擇今天起七天內的預報日期";
+    status.textContent = "";
+    table.replaceChildren();
+    return;
+  }
+  const phase = rd("mapFirePhase").value;
   const event = lastSunRS[phase];
   if (!event) {
     heading.textContent = "此日無所選日出／日落時段";
@@ -448,7 +467,20 @@ function renderFireCloudPanel() {
   const stamp = new Date(rounded + 8 * 3600000).toISOString().slice(0, 16);
   const eventName = phase === "rise" ? "日出" : "日落";
   const window = phase === "rise" ? [event.min - 18, event.min - 5] : [event.min + 3, event.min + 20];
-  heading.textContent = `${date} ${eventName} ${event.time}｜霞光參考 ${window.map(fmtMinToHHMM).join("–")}｜方位 ${event.az.toFixed(0)}°`;
+  const arrival = dayStart + (event.min - 30) * 60000;
+  const travel = rd("fireTravel");
+  const clock = ms => new Date(ms + 28800000).toISOString().slice(5,16).replace("T"," ");
+  const leave = arrival - travel.valueAsNumber * 60000;
+  const plan = travel.value === "" ? "" : !travel.validity.valid ? "｜請填 0–1440 的整數" :
+    `｜最晚 ${clock(leave)} 出發${leave < now ? "（已過）" : ""}`;
+  departure.textContent = `預留 30 分鐘架機，${clock(arrival)} 前抵達${plan}`;
+  heading.textContent = `${planner.spot.label}｜${date} ${eventName} ${event.time}｜霞光參考 ${window.map(fmtMinToHHMM).join("–")}｜方位 ${event.az.toFixed(0)}°`;
+  if (dayStart + window[1] * 60000 < now) {
+    status.textContent = "此時段已過，請改選下一個日出或日落";
+    departure.textContent = "";
+    table.replaceChildren();
+    return;
+  }
   const points = FIRE_DISTANCES.map((distance) =>
     projectDestination(planner.spot.lat, planner.spot.lon, event.az, distance),
   );
@@ -487,7 +519,7 @@ function renderFireCloudPanel() {
       : !observed
         ? "此時段超出可用預報範圍"
         : fireCloudVerdict(samples);
-  status.textContent = `${verdict}｜Open-Meteo ${stamp.slice(11)}（臺灣時間）`;
+  status.textContent = `${verdict}｜ECMWF 預報 ${stamp.slice(11)}（臺灣時間）`;
   table.replaceChildren(
     ...samples.map((sample, index) => {
       const row = document.createElement("tr");
@@ -501,33 +533,24 @@ function renderFireCloudPanel() {
       return row;
     }),
   );
-  if (!fireCloudLayer) return;
-  L.polyline(points, { color: "#fb923c", weight: 3, dashArray: "8,5", interactive: false }).addTo(
-    fireCloudLayer,
-  );
-  points.slice(1).forEach((point, index) => {
-    const [low, mid, high] = samples[index + 1];
-    const marker = L.circleMarker(point, {
-      radius: 6,
-      color: "#fed7aa",
-      weight: 2,
-      fillColor: "#9a3412",
-      fillOpacity: 1,
-      bubblingMouseEvents: false,
-    }).addTo(fireCloudLayer);
-    const text = document.createElement("span");
-    const fmt = (value) => (value === null ? "—" : `${value}%`);
-    text.textContent = `${FIRE_DISTANCES[index + 1]} km｜低 ${fmt(low)}・中 ${fmt(mid)}・高 ${fmt(high)}`;
-    marker.bindTooltip(text);
-  });
+
 }
 
 function onFirePanelToggle() {
   const panel = document.getElementById("mapFirePanel");
   if (panel.open) {
-    document.getElementById("mapAstroLegend").open = false;
     const phase = document.getElementById("mapFirePhase");
-    if (!phase.dataset.selected) phase.value = planner.minutes < 720 ? "rise" : "set";
+    if (!phase.dataset.selected) {
+      const start = Date.parse(planner.date + "T00:00:00+08:00");
+      const minutes = (Date.now() - start) / 60000;
+      phase.value = planner.minutes < 720 ? "rise" : "set";
+      if (minutes >= 0 && minutes < 1440 && lastSunRS.set && lastSunRS.rise) {
+        if (minutes >= lastSunRS.set.min - 30) {
+          phase.value = "rise";
+          chooseDay(new Date(start + 86400000 + 28800000).toISOString().slice(0,10));
+        } else if (minutes >= lastSunRS.rise.min - 30) phase.value = "set";
+      }
+    }
   }
   renderFireCloudPanel();
 }

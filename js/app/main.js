@@ -959,7 +959,7 @@ function updateAll(forceAllPanels = false) {
   const mins = planner.minutes;
   const hh = String(Math.floor(mins / 60)).padStart(2, "0");
   const mm = String(mins % 60).padStart(2, "0");
-  document.getElementById("timeDisplay").textContent = `${hh}:${mm} (CST)`;
+  document.getElementById("timeDisplay").textContent = `${hh}:${mm}`;
 
   const camAz = parseInt(document.getElementById("camAzSlider").value, 10);
   document.getElementById("camAzLabel").textContent = `${camAz}°`;
@@ -1159,6 +1159,7 @@ function closeMapSearchDropdown() {
 }
 
 async function placeMapSearchResult(item, mode) {
+  closeMapPanels();
   const revision = ++mapPickRevision;
   const elev = item.elev ?? (mode === "target" ? null : await fetchPointElevation(item.lat, item.lon, null));
   if (revision !== mapPickRevision) return;
@@ -1404,7 +1405,7 @@ window.addEventListener("resize", () => {
   updateAll(true);
 });
 
-try { setStageHudCollapsed(localStorage.getItem(STAGE_HUD_KEY) === "1"); } catch {}
+
 try{readSize(localStorage.getItem('tw_read_size'))}catch{readSize('18')}
 initLeafletMap();
 syncLayerCheckboxesUI();

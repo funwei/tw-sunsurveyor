@@ -320,7 +320,7 @@ function getDailyTracksCached(dateStr) {
   return { sunTrack, gcTrack };
 }
 
-let fireCloudLayer = null;
+
 
 function mapGuideFraction() {
   const zoom = map?.getZoom() ?? 11;
