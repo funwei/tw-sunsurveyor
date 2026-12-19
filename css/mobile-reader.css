@@ -1,16 +1,23 @@
 
-:root{--read:18px;--dock:calc(69px + var(--safe-bottom));--mint:#67e8cc;--read-panel:#0a1323;--nav-layer:795;--time-height:100px}
-#readingNav{position:fixed;z-index:var(--nav-layer);bottom:0;left:0;right:0;background:#0c1729;border-top:1px solid #34445b;display:grid;grid-template-columns:repeat(5,1fr);padding:5px max(4px,calc((100vw - 780px)/2)) var(--safe-bottom);height:var(--dock)}
+:root{--read:18px;--dock:calc(69px + var(--safe-bottom));--mint:#67e8cc;--read-panel:#0a1323;--time-height:100px}
+#readingNav{position:fixed;z-index:var(--layer-nav);bottom:0;left:0;right:0;background:#0c1729;border-top:1px solid #34445b;display:grid;grid-template-columns:repeat(5,1fr);padding:5px max(4px,calc((100vw - 780px)/2)) var(--safe-bottom);height:var(--dock)}
 #readingNav button,.readerBtn,#weekRows button{background:transparent;color:#ccd8e8;border:0;border-radius:12px;font:inherit;cursor:pointer;min-height:48px}
 #readingNav button{font-size:clamp(16px,var(--read),19px);font-weight:650;display:grid;justify-items:center;align-content:center;gap:3px}
 #readingNav svg{width:23px;height:23px;stroke:currentColor;stroke-width:1.8;fill:none;stroke-linejoin:round;stroke-linecap:round}
 #readingNav [aria-current=page],#weekRows [aria-pressed=true]{background:#163b43;color:var(--mint)}
+/* Single owner for reader viewport, navigation and time heights.
+   --timeline-space is zero on data tabs or when the time bar is folded. */
+body[data-view]{--timeline-space:0px}
+body[data-view=map]:not(.foldTime){--timeline-space:var(--time-height)}
+body[data-view=map].spot-nudge-open{--time-height:150px}
+body[data-view] .app-layout{padding:0 0 calc(var(--dock) + var(--timeline-space))}
+body[data-view=map] .timeline-bar{bottom:var(--dock);height:var(--time-height);overflow:auto;padding:5px 9px}
 /* Data tabs keep the same live map, not a second map instance or screenshot.
    Grid owns the viewport; the data panel alone scrolls. */
 body[data-view]:not([data-view=map]) .timeline-bar,body[data-view=map] .control-panel,.mobile-tab-bar,#spotDashboardToggle{display:none!important}
 body[data-view]:not([data-view=map]) .app-layout{
   display:grid;grid-template-areas:"map" "data";grid-template-columns:minmax(0,1fr);
-  grid-template-rows:minmax(0,44fr) minmax(0,56fr);padding:0 0 var(--dock)!important;
+  grid-template-rows:minmax(0,44fr) minmax(0,56fr);
 }
 body[data-view]:not([data-view=map]) .visual-stage{
   grid-area:map;display:flex;position:relative;inset:auto;width:100%;height:100%;min-width:0;min-height:0
@@ -32,16 +39,12 @@ body[data-view]:not([data-view=map]) .control-panel{
 .split-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 8px;margin-top:8px}
 .split-metrics div{min-width:0;border-top:1px solid #ffffff1a;padding-top:5px;font-size:14px;color:#b5cbe0;overflow-wrap:anywhere}
 .split-metrics b{display:block;font-size:max(16px,calc(var(--read) - 2px));line-height:1.35;color:#eff6ff}
-.split-date{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px!important;margin:6px 0 12px!important;padding:4px 0;position:sticky;top:0;z-index:2;background:var(--read-panel)}
+.split-date{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px!important;margin:6px 0 12px!important;padding:4px 0;position:sticky;top:0;z-index:var(--layer-local-top);background:var(--read-panel)}
 .split-date>*{width:100%;min-width:0;margin:0!important;color-scheme:dark}
-body[data-view=map] .visual-stage{display:flex!important;height:100%;position:relative}
-body[data-view=map] .app-layout{padding-bottom:calc(var(--dock) + 128px)!important}
-body[data-view=map] .timeline-bar{bottom:var(--dock);height:128px!important;overflow:auto;padding:6px 10px}
+body[data-view=map] .visual-stage{display:flex;height:100%;position:relative}
 body[data-view=map].foldTime .timeline-bar{display:none}
-body[data-view=map].foldTime .app-layout{padding-bottom:var(--dock)!important}
-#foldBtn{display:none;position:fixed;right:8px;bottom:calc(var(--dock) + 132px);z-index:610;background:#14283d;padding:0 12px;font-size:16px}
+#foldBtn{display:none}
 body[data-view=map] #foldBtn{display:block}
-body.foldTime #foldBtn{bottom:calc(var(--dock) + 6px)}
 .timeline-top{flex-wrap:wrap}.timeline-bar button{min-height:40px;font-size:16px}.timeline-bar .time-badge{font-size:17px!important}
 .fab-stack{max-height:calc(100% - 120px);overflow:auto}.fab-stack button{min-height:46px;width:46px}.layer-popover{max-height:calc(100% - 118px);font-size:16px}
 .layer-popover label{min-height:44px;font-size:16px}.stage-hud-top button,.stage-hud-top input{min-height:42px;font-size:16px}
@@ -70,8 +73,9 @@ body.foldTime #foldBtn{bottom:calc(var(--dock) + 6px)}
 .readScroll button[aria-pressed=true]{border-color:var(--mint);color:var(--mint)}
 .readSummary{padding:12px 0;cursor:pointer;color:var(--mint);font-weight:650;overflow-wrap:anywhere}
 #readMoon svg{float:right;width:76px;margin-left:8px}
+@media(max-height:490px){body[data-view=map]:not(.spot-nudge-open){--time-height:78px}}
 @media(max-width:480px){.control-panel .score-top-row{flex-wrap:wrap}.control-panel .search-place-row input{min-width:0}.control-panel .panel-header>div{width:100%;justify-content:space-between}.control-panel .panel-header button{padding:0 7px}.control-panel .filter-chips-row{grid-template-columns:1fr}}
-@media(max-height:510px){body[data-view=map] .app-layout{padding-bottom:var(--dock)!important}body[data-view=map]:not(.foldTime) .timeline-bar{box-shadow:0 -6px 24px #0009}.fab-stack,.layer-popover{top:58px!important;max-height:calc(100% - 66px)}}
+@media(max-height:510px){body[data-view=map]:not(.foldTime) .timeline-bar{box-shadow:0 -6px 24px #0009}.fab-stack,.layer-popover{top:58px!important;max-height:calc(100% - 66px)}}
 #readingNav button[data-tab="photo"]{padding-inline:0;min-width:0}
 #readingNav button[data-tab="photo"] span{white-space:nowrap;font-size:min(4.4vw,1em)}
 

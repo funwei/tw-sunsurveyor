@@ -328,6 +328,28 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
       await p.click('[data-tab="map"]');
       assert.equal(await p.locator(".control-panel").isVisible(),false);
       assert.equal(await p.locator("#foldBtn").isVisible(),true);
+      // All timeline states reserve exactly the rendered height (incl. nav).
+      const timelineCheck=async(folded,expected)=>{
+        await p.waitForFunction(({folded,expected})=>{
+          const m=rd("visualStage").getBoundingClientRect(), n=rd("readingNav").getBoundingClientRect(), t=document.querySelector(".timeline-bar"),r=t.getBoundingClientRect();
+          const height=folded?0:r.height;
+          return Math.abs(height-expected)<=1&&Math.abs(m.bottom-(n.top-height))<=1&&(folded||Math.abs(r.bottom-n.top)<=1);
+        },{folded,expected});
+        const layering=await p.evaluate(()=>{
+          const z=s=>Number(getComputedStyle(document.querySelector(s)).zIndex);
+          return [z(".timeline-bar"),z("#readingNav"),z("#cctvPreviewModal"),z("#camModal"),z("#toastBox")];
+        });
+        assert.ok(layering.every((z,i)=>i===0||z>layering[i-1]),"timeline/nav/modal/satellite/toast ordering "+layering);
+      };
+      await timelineCheck(false,height<=490?78:100);
+      await p.click("#spotNudgeToggle");
+      await timelineCheck(false,150);
+      await p.click("#spotNudgeToggle");
+      await timelineCheck(false,height<=490?78:100);
+      await p.click("#foldBtn");
+      await timelineCheck(true,0);
+      await p.click("#foldBtn");
+      await timelineCheck(false,height<=490?78:100);
       await p.click('[data-tab="photo"]');
       await p.evaluate(
         async ({ ids, towns, dates }) => {
