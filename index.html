@@ -90,7 +90,7 @@
 </details>
 <h2 class="readTitle">逐時預報</h2><div id="hourRows" class="readScroll"></div>
 <h2 class="readTitle">未來七天</h2><div class="readMeta">點日期看詳情 · 圖示取當日最劇烈天氣，降雨機率取逐時最高值</div><div id="weekRows"></div>
-<button class="readerBtn" onclick="currentWxData=null;showReading();forceReloadWeather()">更新機位預報</button>
+<button class="readerBtn" onclick="forceReloadWeather()">更新機位預報</button>
     <div class="section-title">
       <span>📡 中央氣象署 (CWA) 鄰近測站實測</span>
       <button class="btn-tool" style="min-height:30px;padding:0 8px;font-size:12px;" onclick="refreshCwaObservations(true)">🔄 更新</button>
@@ -749,26 +749,26 @@
 <script src="./js/app/config.js?v=20261220private"></script>
 <script src="./js/ui/common.js?v=20261220private"></script>
 <script src="./js/state.js?v=20261219ui"></script>
-<script src="./js/api/cache.js?v=20261219ui"></script>
+<script src="./js/api/cache.js?v=20261220weaknet"></script>
 <script src="./js/photo/tide.js?v=20261220tide"></script>
 <script src="./js/api/cwa.js?v=20261220tide"></script>
-<script src="./js/api/openmeteo.js?v=20261219ui"></script>
-<script src="./js/ui/weather.js?v=20261219ui"></script>
+<script src="./js/api/openmeteo.js?v=20261220weaknet"></script>
+<script src="./js/ui/weather.js?v=20261220weaknet"></script>
 <script src="./js/photo/cloud-sea.js?v=20261219cloudsea"></script>
-<script src="./js/ui/cwa.js?v=20261220tide"></script>
+<script src="./js/ui/cwa.js?v=20261220weaknet"></script>
 <script src="./js/ui/tide.js?v=20261220tide"></script>
 <script src="./js/map/core.js?v=20261220split"></script>
 <script src="./js/photo/framing.js?v=20261219ui"></script>
 <script src="./js/map/light.js?v=20261219ui"></script>
 <script src="./js/map/clouds.js?v=20261219wind"></script>
-<script src="./js/map/wind.js?v=20261220split"></script>
+<script src="./js/map/wind.js?v=20261220weaknet"></script>
 <script src="./js/map/astronomy.js?v=20261219ui"></script>
 <script src="./js/ui/photo-brief.js?v=20261220private"></script>
 <script src="./js/ui/satellite.js?v=20261219ui"></script>
 <script src="./js/ui/moonless-calendar.js?v=20261219ui"></script>
 <script src="./js/photo/scoring.js?v=20261219outlook"></script>
 <script src="./js/map/cctv.js?v=20261220tdx"></script>
-<script src="./js/ui/reader.js?v=20261220split"></script>
+<script src="./js/ui/reader.js?v=20261220weaknet"></script>
 <dialog id="frame" aria-label="取景構圖">
  <header><strong>取景構圖</strong><button id="frame-close">關閉</button></header>
  <div id="frame-title"></div>
@@ -809,7 +809,7 @@
 <script src="./js/photo/outlook-data.js?v=20261219outlook2"></script>
 <script src="./js/data/outlines.js?v=20261219ui"></script>
 <script src="./js/ui/outlook.js?v=20261219outlook2"></script>
-<script src="./js/app/main.js?v=20261220split"></script>
+<script src="./js/app/main.js?v=20261220weaknet"></script>
 <script src="./js/ui/framing.js?v=20261219ui"></script>
 </body>
 </html>
