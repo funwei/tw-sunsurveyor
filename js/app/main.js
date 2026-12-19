@@ -16,7 +16,6 @@ const demDirectionalInFlight = new Map();
 let currentWxData = null;
 let weatherRevision = 0;
 let remoteWxData = null;
-let remoteProbeAz = null;
 let remoteProbeKey = "";
 let lastWxErrorMsg = "";
 
@@ -376,6 +375,11 @@ function renderHourlyWeather() {
   const complete=freshForecast(currentWxData)&&at>=0&&photoWeatherKeys().every(k=>validPhotoWeatherValue(k,currentWxData[k]?.[at]));
   rd('wxDetailBox').hidden=!complete;
   rd('remoteProbeValue').textContent='—';
+  const probe=getRemoteProbePoint(planner.spot.lat,planner.spot.lon,planner.date,planner.minutes);
+  const probeLabel=rd("remoteProbeLabel");
+  probeLabel.textContent=probe ? "🔭 "+(probe.phase==="rise"?"日出":"日落")+"方向 50 km · "+probe.az.toFixed(0)+"°：" : "🔭 遠端光路方向未取得：";
+  // This read is cache-only: scrubbing the timeline never starts API requests.
+  remoteWxData=getRemoteProbeForecast(probe);
   if(!complete){
     if(numEl)numEl.textContent='—';
     if(ringEl)ringEl.style.setProperty('--score',0);
@@ -408,21 +412,23 @@ function renderHourlyWeather() {
 
   const spread = Math.max(0, temp - dew);
   const lclAbove = Math.round(spread * 125);
-  const cloudBaseMsl = planner.spot.elev === null ? null : Math.round(planner.spot.elev + lclAbove);
   const cloudBaseEl = document.getElementById("cloudBaseEstText");
-  cloudBaseEl.textContent = cloudBaseMsl === null ? `離地約 ${lclAbove}m（海拔未取得）` : lclAbove <= 150 ? `約 ${cloudBaseMsl}m (⚠️恐在霧中)` : `約 ${cloudBaseMsl}m (+${lclAbove}m)`;
-  cloudBaseEl.style.color = lclAbove <= 150 ? "#fb923c" : "#34d399";
+  cloudBaseEl.textContent = `相對起始高度約 ${lclAbove} m（非實測雲底／雲頂）`;
+  cloudBaseEl.style.color = lclAbove <= 150 ? "#fb923c" : "#f1f5f9";
 
   let remLow = null;
+  const probeValue=rd("remoteProbeValue");
+  probeValue.style.color="#94a3b8";
   if (freshForecast(remoteWxData)) {
     const rIdx = findHourlyIndex(remoteWxData, dateStr, hh);
-    if (rIdx !== -1 && Number.isFinite(remoteWxData.cloud_cover_low?.[rIdx]) && Number.isFinite(remoteWxData.cloud_cover_high?.[rIdx])) {
-      remLow = safeNum(remoteWxData.cloud_cover_low, rIdx);
-      const remHigh = safeNum(remoteWxData.cloud_cover_high, rIdx);
-      document.getElementById("remoteProbeValue").textContent = `低雲 ${remLow}% / 高雲 ${remHigh}%`;
-      document.getElementById("remoteProbeValue").style.color = remLow < 20 ? "#34d399" : (remLow >= 60 ? "#f87171" : "#fbbf24");
-    }
-  }
+    const low=remoteWxData.cloud_cover_low?.[rIdx],high=remoteWxData.cloud_cover_high?.[rIdx];
+    if(validPhotoWeatherValue("cloud_cover_low",low))remLow=low;
+    const remHigh=validPhotoWeatherValue("cloud_cover_high",high)?high:null;
+    if(rIdx!==-1&&(remLow!==null||remHigh!==null)){
+      probeValue.textContent = `低雲 ${remLow===null?"—":remLow+"%"} / 高雲 ${remHigh===null?"—":remHigh+"%"}`;
+      if(remLow!==null)probeValue.style.color = remLow < 20 ? "#34d399" : (remLow >= 65 ? "#f87171" : "#fbbf24");
+    }else probeValue.textContent="所選時段缺資料";
+  }else if(probe)probeValue.textContent="此方向無有效快取，可手動重抓";
 
   const sun = getSunPosition(planner.spot.lat, planner.spot.lon, utcDate);
   const moon = getMoonPosition(planner.spot.lat, planner.spot.lon, utcDate);
