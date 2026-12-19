@@ -36,10 +36,12 @@ async function loadCompareOpenMeteo(spot, force = false, signal) {
 }
 
 async function safeOpenMeteoFetch(url, timeoutMs = 7000, signal) {
+  if (!isBrowserOnline) throw Error("離線，未發送請求");
   if (Date.now() < openMeteoCooldownUntil) throw new Error("Open-Meteo 限流冷卻中");
   const controller = new AbortController();
   if (signal?.aborted) throw Error("已取消");
-  signal?.addEventListener("abort", () => controller.abort(), { once: true });
+  const abort=()=>controller.abort();
+  signal?.addEventListener("abort", abort, { once: true });
   const tid = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const res = await fetch(url, { signal: controller.signal });
@@ -52,15 +54,26 @@ async function safeOpenMeteoFetch(url, timeoutMs = 7000, signal) {
     return await res.json();
   } finally {
     clearTimeout(tid);
+    signal?.removeEventListener("abort",abort);
   }
 }
 
 async function fetchMetNorwayHourly(lat, lon) {
   const url = `https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${lat.toFixed(3)}&lon=${lon.toFixed(3)}`;
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`MET Norway HTTP ${res.status}`);
-  const json = await res.json();
-  const ts = json?.properties?.timeseries || [];
+  if (!isBrowserOnline) throw Error("離線，未發送請求");
+  // Fallback must also have a deadline; an unavailable model cannot hang the UI.
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),7500);
+  let json;
+  try {
+    const res=await fetch(url,{signal:controller.signal});
+    if(!res.ok)throw Error(`MET Norway HTTP ${res.status}`);
+    json=await res.json();
+  } catch(error) {
+    if(controller.signal.aborted)throw Error("MET Norway 連線逾時");
+    throw error;
+  } finally {clearTimeout(timer)}
+  const ts=json?.properties?.timeseries;
+  if(!Array.isArray(ts)||!ts.length)throw Error("MET Norway 暫無資料");
   const out = {
     _source: "MET Norway",
     _model: "MET Norway",
@@ -78,7 +91,9 @@ async function fetchMetNorwayHourly(lat, lon) {
     wind_direction_10m: [],
   };
   for (const item of ts) {
-    const tw = new Date(new Date(item.time).getTime() + 8 * 3600000);
+    const stamp=Date.parse(item?.time);
+    if(!Number.isFinite(stamp))continue;
+    const tw = new Date(stamp + 8 * 3600000);
     const iso = `${tw.getUTCFullYear()}-${String(tw.getUTCMonth() + 1).padStart(2, "0")}-${String(tw.getUTCDate()).padStart(2, "0")}T${String(tw.getUTCHours()).padStart(2, "0")}:00`;
     const inst = item.data?.instant?.details || {};
     const next1 = item.data?.next_1_hours?.details || {};
@@ -107,12 +122,14 @@ async function fetchMetNorwayHourly(lat, lon) {
       Number.isFinite(inst.wind_from_direction) ? inst.wind_from_direction : null,
     );
   }
+  if(!out.time.length)throw Error("MET Norway 暫無有效預報");
   return out;
 }
 
 async function fetchHourlyWithFallback(lat, lon) {
   const cacheKey = weatherPointKey(lat, lon);
   if (wxCache.has(cacheKey)) return wxCache.get(cacheKey);
+  if (!isBrowserOnline) throw Error("離線，沒有有效快取");
   if (wxInFlight.has(cacheKey)) return wxInFlight.get(cacheKey);
 
   const reqPromise = (async () => {
