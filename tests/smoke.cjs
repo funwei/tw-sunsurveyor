@@ -128,3 +128,6 @@ require("node:child_process").execFileSync(process.execPath,["--test","tests/cwa
 
 // Cloud-sea evidence uses fixtures only; no CWA key or live calls.
 require("node:child_process").execFileSync(process.execPath,["--test","tests/cloud-sea.test.cjs"],{stdio:"inherit"});
+
+// Private Worker: actual local SQLite transactions and mocked Access/CWA/AI.
+require("node:child_process").execFileSync(process.execPath,["--test","tests/private-worker.test.mjs"],{stdio:"inherit"});
