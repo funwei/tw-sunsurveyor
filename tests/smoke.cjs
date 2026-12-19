@@ -78,6 +78,7 @@ require("node:child_process").execFileSync(process.execPath,["--test","tests/wor
 const windCtx=vm.createContext({window:{matchMedia:()=>({addEventListener(){}})},console});
 const windRun=s=>vm.runInContext(s,windCtx);
 windRun(src('js/ui/common.js'));
+windRun(src('js/api/cache.js'));
 windRun(src('js/map/wind.js'));
 const windNames=["正北","北北東","東北","東北東","正東","東南東","東南","南南東","正南","南南西","西南","西南西","正西","西北西","西北","北北西"];
 for (let i=0;i<16;i++){
@@ -108,7 +109,7 @@ for(const [v,e,s] of [[vec[0],0,10],[vec[1],-10,0],[vec[2],0,-10],[vec[3],10,0],
 }
 assert.equal(vec[5],null);
 // The spot arrow's first projected destination must be downwind, not from.
-windRun('let status={textContent:""},projected=[],cleared=0;const document={getElementById:()=>status};const planner={date:"2026-06-01",minutes:180,spot:{lat:25,lon:121}};let currentWxData={time:["2026-06-01T03:00"],wind_speed_10m:[10],wind_direction_10m:[45]};const fmtMinToHHMM=()=>"03:00";const visualMode="map",layerPrefs={wind:true};const mapGuideDistance=()=>1,mapGuideFraction=()=>1;const projectDestination=(lat,lon,az,d)=>{projected.push(az);return [lat,lon]};const L={polyline:()=>({addTo(){return this},getElement(){return null}})};mapWindLayer={clearLayers(){cleared++}};');
+windRun('let status={textContent:""},projected=[],cleared=0;const document={getElementById:()=>status};const planner={date:"2026-06-01",minutes:180,spot:{lat:25,lon:121}};let currentWxData={_received:Date.now(),time:["2026-06-01T03:00"],wind_speed_10m:[10],wind_direction_10m:[45]};const fmtMinToHHMM=()=>"03:00";const visualMode="map",layerPrefs={wind:true};const mapGuideDistance=()=>1,mapGuideFraction=()=>1;const projectDestination=(lat,lon,az,d)=>{projected.push(az);return [lat,lon]};const L={polyline:()=>({addTo(){return this},getElement(){return null}})};mapWindLayer={clearLayers(){cleared++}};');
 windRun('renderMapWind()');
 assert.equal(windRun('projected[0]'),225);
 assert.match(windRun('status.textContent'),/東北風 45°.*西南 225°/);
@@ -118,6 +119,8 @@ assert.match(windRun('status.textContent'),/近靜風/);
 windRun('currentWxData.wind_speed_10m[0]=10;currentWxData.wind_direction_10m[0]=null;renderMapWind()');
 assert.equal(windRun('mapWindRenderKey'),'');
 assert.match(windRun('status.textContent'),/來向未取得/);
+windRun('currentWxData._received=Date.now()-31*60000;renderMapWind()');
+assert.match(windRun('status.textContent'),/預報過期/);
 console.log('PASS: 16 wind bearings, sector boundaries, missing values, calm units, downwind vector and map arrow');
 
 // Mock forecast exporter: no calls to public weather APIs during CI.
@@ -137,3 +140,5 @@ require("node:child_process").execFileSync(process.execPath,["--test","tests/tid
 
 // CCTV catalog and URL guards; readiness is not a guarantee of live conditions.
 require("node:child_process").execFileSync(process.execPath,["--test","tests/cctv.test.cjs"],{stdio:"inherit"});
+
+require("node:child_process").execFileSync(process.execPath,["--test","tests/weather-network.test.cjs"],{stdio:"inherit"});
