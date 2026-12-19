@@ -3,7 +3,7 @@ function outlookQuery(batch) {
   return "https://api.open-meteo.com/v1/forecast?"+new URLSearchParams({
     latitude:batch.map(s=>s.lat).join(","), longitude:batch.map(s=>s.lon).join(","),
     hourly:"temperature_2m,relative_humidity_2m,dew_point_2m,precipitation_probability,cloud_cover_low,cloud_cover_mid,cloud_cover_high,wind_speed_10m,wind_direction_10m",
-    forecast_days:"7",timezone:"Asia/Taipei",models:"ecmwf_ifs"
+    forecast_days:"7",timezone:"Asia/Taipei",models:"ecmwf_ifs",temperature_unit:"celsius",wind_speed_unit:"kmh"
   });
 }
 
@@ -13,6 +13,7 @@ function newOutlook(received=Date.now()) {
 }
 
 function addOutlookBatch(result,batch,data) {
+  if(batch.length===1 && data && !Array.isArray(data))data=[data];
   if(!Array.isArray(data)||data.length!==batch.length)throw Error("Unexpected forecast count");
   batch.forEach((spot,i)=>{
     const {hourly,elevation,latitude,longitude,utc_offset_seconds}=data[i];
