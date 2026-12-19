@@ -1813,7 +1813,7 @@ body.foldTime #foldBtn{bottom:calc(var(--dock) + 6px)}
       <button class="btn-tool" style="color:#f87171;" onclick="clearCwaKey()">清除金鑰</button>
     </div>
 
-    <div style="font-size:13.5px;font-weight:700;color:#60a5fa;margin-bottom:5px;">📹 進階來源 TDX（選用）</div>
+    <div style="font-size:13.5px;font-weight:700;color:#60a5fa;margin-bottom:5px;">📹 TDX 有金鑰自動啟用，並搭配公路局</div>
     <div class="stat-label" style="margin-bottom:6px;">在 CCTV 圖層顯示國道、省道及地圖中心附近縣市道路鏡頭；縣市資料按鄰近區域載入，最多顯示 30 支。</div>
     <label for="tdxIdInput" class="stat-label">TDX Client ID</label>
     <input type="text" id="tdxIdInput" autocomplete="off" spellcheck="false">
@@ -3090,8 +3090,18 @@ async function findAim(){
 function selectAim(i){if(aimOptions[i])applyAim(aimOptions[i])}
 
 let roadState = "idle", roadCameras = [];
-function useOpenRoads() {
-  return !tdxCredentials.id || !tdxCredentials.secret || tdxState === "failed";
+function hasTdxCredentials() {
+  return Boolean(tdxCredentials.id && tdxCredentials.secret);
+}
+function visibleRoadCameras(bounds, center) {
+  const unique = new Map();
+  for (const cam of [ ...tdxCameras, ...roadCameras ]) {
+    if (!bounds.contains([cam.lat, cam.lon])) continue;
+    const key = cam.imgUrl || cam.pageUrl;
+    if (!unique.has(key)) unique.set(key, cam);
+  }
+  return Array.from(unique.values(), cam => ({cam, distance: map.distance(center,[cam.lat,cam.lon])}))
+    .sort((a,b) => a.distance - b.distance).slice(0,40).map(item => item.cam);
 }
 async function loadOpenRoads() {
   roadState = "loading";
@@ -3120,29 +3130,31 @@ function renderCctvMarkers() {
 
   const bounds = map.getBounds().pad(0.2);
   const mapCenter = map.getCenter();
-  const openRoads = useOpenRoads();
-  if (openRoads && roadState === "idle") loadOpenRoads();
-  if (!openRoads && tdxState !== "loading") {
+  const member = hasTdxCredentials();
+  if (member && tdxState !== "failed" && tdxState !== "loading") {
     const wantedCities = getNearbyTdxCities().map(city => city.code);
     if (tdxState === "idle" || wantedCities.some(code => !tdxLoadedCityCodes.has(code)) || !tdxGlobalAttempted) loadTdxCctv();
   }
-  const tdxInView = (openRoads ? roadCameras : tdxCameras).filter(cam => bounds.contains([cam.lat, cam.lon]))
-    .sort((a, b) => map.distance(mapCenter, [a.lat, a.lon]) - map.distance(mapCenter, [b.lat, b.lon]))
-    .slice(0, isMobileViewport() ? 8 : 40);
-  const cameras = tdxInView.filter(cam => bounds.contains([cam.lat, cam.lon]));
-  checkCctvSources(cameras);
+  if (roadState === "idle") loadOpenRoads();
+  const cameras = visibleRoadCameras(bounds, mapCenter);
+  const unchecked = cam => !cctvAvailability.has(cctvSourceKey(cam));
+  const batch = [8,16,40].find(n => cameras.slice(0,n).some(unchecked));
+  if (batch) checkCctvSources(cameras.slice(0,batch));
   const available = cameras.filter(cam => cctvAvailability.get(cctvSourceKey(cam)) === "ready");
-  const pending = (openRoads ? roadState : tdxState) === "loading" || cameras.some(cam => !cctvAvailability.has(cctvSourceKey(cam))
+  const pending = roadState === "loading" || tdxState === "loading" || cameras.some(cam => !cctvAvailability.has(cctvSourceKey(cam))
     || cctvAvailability.get(cctvSourceKey(cam)) === "checking");
   status.hidden = false;
-  status.disabled = pending || available.length > 0;
+  const retryTdx = member && (tdxState === "failed" || Boolean(tdxMessage));
+  status.disabled = pending || (available.length > 0 && !retryTdx);
   status.style.color = available.length ? "#99f6e4" : "#fbbf24";
-  const source = openRoads ? "公路局" : "TDX";
-  status.textContent = available.length ? `📹 ${source}｜${available.length} 支可看，點圖示預覽`
-    : pending ? (cameras.length ? "📹 正在確認附近影像…" : `📹 正在讀取${source}清單…`)
-    : openRoads && roadState === "failed" ? "📹 清單載入失敗｜點此重試"
+  const source = [...new Set(available.map(cam => cam.source))].join("＋");
+  const suffix = tdxState === "loading" ? "TDX 載入中" : retryTdx && !pending ? "TDX 異常，點此重試" : "點圖示預覽";
+  status.textContent = available.length ? `📹 ${source} ${available.length} 支｜${suffix}`
+    : pending ? (tdxState === "loading" ? "📹 TDX 載入中，同步檢查公路局…" : "📹 正在確認附近影像…")
+    : retryTdx ? "📹 TDX 查詢異常｜點此重試"
+    : roadState === "failed" && !cameras.length ? "📹 清單載入失敗｜點此重試"
     : cameras.length ? "📹 附近影像暫時無法播放｜點此重試"
-    : `📹 此範圍無${source}鏡頭｜請縮小地圖`;
+    : "📹 此範圍無鏡頭｜請縮小地圖";
   available.forEach(cam => {
     const m = L.marker([cam.lat, cam.lon], {
       icon: L.divIcon({
@@ -3173,14 +3185,14 @@ function cctvSourceKey(cam) {
 function handleCctvMapStatusClick() {
   if (roadState === "failed") roadState = "idle";
   const bounds = map.getBounds().pad(0.2);
-  for (const cam of (useOpenRoads() ? roadCameras : tdxCameras)) {
+  for (const cam of [...tdxCameras, ...roadCameras]) {
     if (bounds.contains([cam.lat, cam.lon]) && cctvAvailability.get(cctvSourceKey(cam)) === "unavailable") {
       cctvAvailability.delete(cctvSourceKey(cam));
     }
   }
   tdxGlobalAttempted = false;
   tdxLoadedCityCodes.clear();
-  
+  if (tdxState === "failed") tdxState = "idle";
   renderCctvMarkers();
   showToast("正在重新檢查目前地圖範圍的 CCTV");
 }
@@ -3450,7 +3462,12 @@ function enableAndLoadTdx() {
   layerPrefs.cctv = true;
   saveLayerPrefs();
   syncLayerCheckboxesUI();
-  loadTdxCctv();
+  if (!tdxRequest) {
+    tdxState = "idle";
+    tdxGlobalAttempted = false;
+    tdxLoadedCityCodes.clear();
+    loadTdxCctv();
+  }
   updateAll(true);
 }
 
@@ -3476,8 +3493,10 @@ function parseTdxCameras(payload, networkLabel = "道路") {
     const image = usableCameraUrl(row.VideoImageURL || row.ImageURL);
     const pageUrl = image || stream;
     if (!pageUrl) continue;
-    const imagePath = new URL(image || stream).pathname;
-    const imgUrl = image || (/\.(?:jpe?g|png|gif|webp|mjpeg|mjpg)$/i.test(imagePath) ? stream : "");
+    const endpoint = new URL(image || stream);
+    const imagePath = endpoint.pathname;
+    const snapshot = endpoint.hostname.endsWith(".thb.gov.tw") && imagePath.endsWith("/snapshot");
+    const imgUrl = image || (snapshot || /\.(?:jpe?g|png|gif|webp|mjpeg|mjpg)$/i.test(imagePath) ? stream : "");
     const roadName = String(row.RoadName || "").trim();
     let location = String(row.SurveillanceDescription || row.LocationDescription || row.CCTVID || "監視器").trim();
     if (roadName && location.startsWith(roadName)) location = location.slice(roadName.length).trim();
@@ -3522,14 +3541,15 @@ function updateTdxStatus() {
   let message = tdxMessage || (tdxCredentials.id && tdxCredentials.secret
     ? "已設定 TDX 金鑰。開啟 CCTV 圖層即可載入。"
     : "公路局省道影像免金鑰，直接點地圖 📹。");
-  if (tdxState === "ready") {
+  if (tdxState === "loading") message = "TDX 正在查詢國道、省道及附近縣市道路…";
+  if (tdxState === "ready" && !tdxMessage) {
     const states = getNearbyTdxCameras().map(cam => cctvAvailability.get(cctvSourceKey(cam)));
     const count = states.filter(state => state === "ready").length;
     if (!layerPrefs.cctv) message = "TDX｜CCTV 圖層已關閉。";
     else if (states.some(state => !state || state === "checking")) {
       message = `TDX｜正在檢查附近影像，已確認 ${count} 支可預覽。`;
-    } else message = count ? `TDX｜目前機位 15 公里內顯示 ${count} 支可預覽的國道監視器。`
-      : "TDX｜目前機位 15 公里內無可預覽的國道監視器。";
+    } else message = count ? `TDX｜目前機位 15 公里內顯示 ${count} 支可預覽的道路監視器。`
+      : "TDX｜目前機位 15 公里內無可預覽的道路監視器。";
   }
   if (status.textContent !== message) status.textContent = message;
 }
