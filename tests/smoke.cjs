@@ -122,3 +122,6 @@ console.log('PASS: 16 wind bearings, sector boundaries, missing values, calm uni
 
 // Mock forecast exporter: no calls to public weather APIs during CI.
 require("node:child_process").execFileSync(process.execPath,["--test","tests/photo-outlook.test.cjs"],{stdio:"inherit"});
+
+// CWA observation fixtures: strict numeric fields, age, and source deduplication.
+require("node:child_process").execFileSync(process.execPath,["--test","tests/cwa-observation.test.cjs"],{stdio:"inherit"});

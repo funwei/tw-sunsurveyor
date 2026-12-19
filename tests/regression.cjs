@@ -43,18 +43,20 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
       16: { lat: 23.3228, lon: 121.3155 },
       17: { lat: 22.8715, lon: 121.2278 },
     };
+    const observationTime=new Date(Date.now()-61*60000+28800000).toISOString().slice(0,19)+"+08:00";
     const stations = ids.map((i) => ({
       StationName: towns[i][2],
+      StationId: "FIX"+String(i).padStart(3,"0"),
       GeoInfo: {
         StationAltitude: 100,
         Coordinates: [
           { CoordinateName: "WGS84", StationLatitude: points[i].lat, StationLongitude: points[i].lon },
         ],
       },
-      ObsTime: { DateTime: day(0) + "T10:00:00+08:00" },
+      ObsTime: { DateTime: observationTime },
       WeatherElement: {
         AirTemperature: 20,
-        RelativeHumidity: 80,
+        RelativeHumidity: i===0?"80invalid":80,
         WindSpeed: 2,
         Now: { Precipitation: 0 },
       },
@@ -131,6 +133,10 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
       cwaApiKey = "fixture";
       return refreshCwaObservations(true);
     });
+    assert.equal(await p.evaluate(()=>cwaStationsCache.length),ids.length,"duplicate CWA stations");
+    assert.ok(await p.evaluate(()=>cwaStationsCache.every(st=>st._dataset==="O-A0003-001")),"equal-time source preference");
+    assert.equal(await p.evaluate(()=>cwaStationsCache.find(st=>st.StationId==="FIX000").WeatherElement.RelativeHumidity),null);
+    assert.match(await p.innerText("#cwaObservationSummary"),/觀測過期/);
     await p.evaluate(async()=>{
       const original=window.fetch;
       const w=currentWxData;
