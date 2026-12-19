@@ -2239,6 +2239,7 @@ async function smartLocateUser() {
 <script src="./js/map/clouds.js?v=20261218m3b"></script>
 <script src="./js/map/wind.js?v=20261218m3"></script>
 <script src="./js/map/astronomy.js?v=20261218m3"></script>
+<script src="./js/ui/photo-brief.js?v=20261219v2"></script>
 <script>
 
 let hasTarget = false;
@@ -4498,6 +4499,7 @@ function showReading(){
  const w=currentWxData,now=new Date(Date.now()+28800000).toISOString().slice(0,10);
  const key=[date,clock,planner.spot.label,now,planner.spot.lat,planner.spot.lon].join('/');
  if(oldReadKey===key&&w===oldReadData)return;
+ window.resetPhotoBrief?.();
  oldReadKey=key;oldReadData=w;
  if(planner.spot!==window.lastDisplayedSpot){rd('gpsNotice').hidden=true;window.lastDisplayedSpot=planner.spot;}
  rd('whereRead').textContent='📍 機位 · '+planner.spot.label+' ▾';
@@ -4548,6 +4550,7 @@ setNowTime();
 if(!mobileStart)selectSpotFromDropdown();
 readTab("weather");
 if(mobileStart){showReading();smartLocateUser();}
+installPhotoBrief("https://tw-sunsurveyor-ai.funwei-yu.workers.dev/brief");
 </script>
 </body>
 </html>
