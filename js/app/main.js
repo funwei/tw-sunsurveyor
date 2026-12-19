@@ -69,7 +69,7 @@ function calcAtmosphericRefractionDeg(altDeg) {
 function updateDataModeBanner() {
   const banner = document.getElementById("dataModeBanner");
   if (!banner) return;
-  const hasWx = !!currentWxData;
+  const hasWx = freshForecast(currentWxData);
   const hasDem = !!(currentDemProfile && currentDemProfile.isOnlineDem);
   const netTag = isBrowserOnline ? "線上" : "📴 離線";
   if (isBrowserOnline && hasWx && hasDem) {
@@ -347,7 +347,13 @@ function fmtMinToHHMM(totalMin) {
 }
 
 function forceReloadWeather() {
-  wxCache.clear();
+  if(!isBrowserOnline){
+    showToast("目前離線，保留尚有效的機位快取。連線後可手動更新。");
+    updateDataModeBanner();renderHourlyWeather();return;
+  }
+  // Refresh the current point only; preserve other offline caches and do not
+  // erase its displayed valid forecast until a replacement arrives.
+  wxCache.delete(weatherPointKey(planner.spot.lat,planner.spot.lon));
   showToast("🔄 正在重新抓取機位與遠端光路氣象...");
   fetchWeatherForecast(planner.spot.lat, planner.spot.lon, true);
 }
@@ -1397,6 +1403,13 @@ function handleImportSpotsJson(ev) {
   };
   reader.readAsText(file);
 }
+
+function refreshNetworkState(){
+  isBrowserOnline=navigator.onLine;
+  updateDataModeBanner();renderHourlyWeather();
+}
+window.addEventListener("online",refreshNetworkState);
+window.addEventListener("offline",refreshNetworkState);
 
 window.addEventListener("resize", () => {
   syncSpotMapLayout();

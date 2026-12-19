@@ -37,6 +37,7 @@ function dayBrief(w,day){
  return {sky:skyLabel(w?._daily?.weather_code?.[ix]),pop:prob.length===24?Math.max(...prob)+'%':'—',sum:rain.length===24?rain.reduce((a,b)=>a+b,0).toFixed(1)+' mm':'—'}
 }
 function lightBrief(w,date,rs,now=Date.now()){
+ const fresh=freshForecast(w,now);if(!fresh)w=null;
  const fmt=t=>String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0');
  const light=[['晨光',rs.rise,-30,20],['夕光',rs.set,-30,20]].map(([name,event,a,b])=>{
  if(!event)return null;
@@ -50,7 +51,7 @@ function lightBrief(w,date,rs,now=Date.now()){
  const valid=upcoming.filter(x=>x.rank!==null);
  const eligible=valid.filter(x=>!x.fog&&x.rain<50&&x.low<80).sort((a,b)=>a.rank-b.rank);
  const best=eligible[0];
- const suggest=!upcoming.length?"拍攝時段已過，僅供回顧":!freshForecast(w,now)?"預報過期或未取得，暫不推薦":
+ const suggest=!upcoming.length?"拍攝時段已過，僅供回顧":!fresh?"預報過期或未取得，暫不推薦":
  !valid.length?"資料不足，暫不排名":!best?"已知時段雲雨或霧風險偏高，暫不推薦":
  eligible[1]?.rank===best.rank?"兩時段條件相近":"優先考慮"+best.name+" · 降雨 "+best.rain+"%／低雲 "+best.low+"%"+(valid.length<upcoming.length?" · 其他時段缺資料":"");
  return '<div class="readCard"><b>晨昏拍攝時段推估</b>'+light.map(x=>'<div class="readPair">'+x.desc+(x.fog?'（霧或結露風險）':'')+(x.past?'（已過）':'')+'</div>').join('')+'<p style="color:var(--mint);margin:12px 0 4px">'+suggest+'</p><div class="readMeta">取日出、日落前 30 至後 20 分鐘，依該小時降雨機率與低雲量合計比較。未計山脊遮蔽。</div></div>'
@@ -59,7 +60,7 @@ function renderCompactWeather(w,date,clock){
  const hour=clock.slice(0,2)+":00",i=w?.time?.indexOf(date+"T"+hour)??-1;
  const fresh=freshForecast(w),valid=fresh&&i>=0;
  rd("compactSpot").textContent=planner.spot.label;
- rd("compactForecastState").textContent=date+" "+hour+" 預報 · "+(!fresh?(w?"資料過期":"尚無資料"):i<0?"該時段缺資料":w._source==="MET Norway"?"MET Norway":"Open-Meteo");
+ rd("compactForecastState").textContent=(!isBrowserOnline?"離線 · ":"")+(lastWxErrorMsg&&isBrowserOnline?"更新未完整成功 · ":"")+date+" "+hour+" 預報 · "+(!fresh?(w?"資料過期":"尚無資料"):i<0?"該時段缺資料":w._source==="MET Norway"?"MET Norway":"Open-Meteo");
  const values=[["compactLow","cloud_cover_low","%",0,100],["compactMid","cloud_cover_mid","%",0,100],["compactHigh","cloud_cover_high","%",0,100],["compactRain","precipitation_probability","%",0,100],["compactWind","wind_speed_10m"," km/h",0,500],["compactVisibility","visibility"," m",0,200000]];
  for(const [id,key,unit,min,max] of values){
    const value=valid?w[key]?.[i]:null;
@@ -71,12 +72,12 @@ function showReading(){
  if(!date||!document.body.dataset.view)return;
  renderSpotComparePanel();
  renderMoonlessCalendar();
- const w=currentWxData,now=new Date(Date.now()+28800000).toISOString().slice(0,10);
- const key=[date,clock,freshForecast(w),planner.spot.label,now,planner.spot.lat,planner.spot.lon].join('/');
- renderCompactWeather(w,date,clock);
- if(oldReadKey===key&&w===oldReadData)return;
+ const raw=currentWxData,fresh=freshForecast(raw),w=fresh?raw:null,now=new Date(Date.now()+28800000).toISOString().slice(0,10);
+ const key=[date,clock,fresh,planner.spot.label,now,planner.spot.lat,planner.spot.lon].join('/');
+ renderCompactWeather(raw,date,clock);
+ if(oldReadKey===key&&raw===oldReadData)return;
  window.resetPhotoBrief?.();
- oldReadKey=key;oldReadData=w;
+ oldReadKey=key;oldReadData=raw;
  if(planner.spot!==window.lastDisplayedSpot){rd('gpsNotice').hidden=true;window.lastDisplayedSpot=planner.spot;}
  rd('whereRead').textContent='📍 機位 · '+planner.spot.label+' ▾';
  rd('readDate').value=date;rd('readTime').value=clock;
@@ -87,7 +88,7 @@ function showReading(){
  const rs=ensureDailyAstroCache(date).sunRS;
  const dailyBrief=dayBrief(w,date);
  const sunBelow=getSunPosition(planner.spot.lat,planner.spot.lon,new Date(date+'T'+hour+':00:00+08:00')).alt<0;
- rd('readingNow').innerHTML='<div class="readHero"><div class="readMeta">📍 '+escapeHtmlStr(planner.spot.label)+' · '+planner.spot.lat.toFixed(4)+'°N, '+planner.spot.lon.toFixed(4)+'°E · 海拔 '+(Number.isFinite(planner.spot.elev)?planner.spot.elev+' m':'暫無資料')+'</div><div>'+date+'　'+hour+':00 預報</div><div style="margin-top:10px">'+skyLabel(w?.weather_code?.[i],sunBelow)+'</div><strong>'+value('temperature_2m',i,'°C')+'</strong><div>降雨機率 '+value('precipitation_probability',i,'%')+'　濕度 '+value('relative_humidity_2m',i,'%')+'</div><div class="readMeta">'+(i<0?'該時段暫無資料':(w._source==='MET Norway'?'MET Norway':'Open-Meteo · '+(w._model||'ECMWF IFS'))+' · 台灣時間'+(w._received?' · 取得於 '+new Date(w._received).toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false}):''))+'</div><div id="cwaObservationSummary" class="readMeta" role="status"></div><div class="readMeta"><span id="townWeekNow"></span>降雨機率為預報。鄰站累積雨量無法判斷此刻是否下雨。</div></div>'+
+ rd('readingNow').innerHTML='<div class="readHero"><div class="readMeta">📍 '+escapeHtmlStr(planner.spot.label)+' · '+planner.spot.lat.toFixed(4)+'°N, '+planner.spot.lon.toFixed(4)+'°E · 海拔 '+(Number.isFinite(planner.spot.elev)?planner.spot.elev+' m':'暫無資料')+'</div><div>'+date+'　'+hour+':00 預報</div><div style="margin-top:10px">'+skyLabel(w?.weather_code?.[i],sunBelow)+'</div><strong>'+value('temperature_2m',i,'°C')+'</strong><div>降雨機率 '+value('precipitation_probability',i,'%')+'　濕度 '+value('relative_humidity_2m',i,'%')+'</div><div class="readMeta">'+(i<0?(raw&&!fresh?'預報資料過期，已隱藏舊數值':'該時段暫無資料'):(w._source==='MET Norway'?'MET Norway':'Open-Meteo · '+(w._model||'ECMWF IFS'))+' · 台灣時間'+(w._received?' · 取得於 '+new Date(w._received).toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false}):''))+'</div><div id="cwaObservationSummary" class="readMeta" role="status"></div><div class="readMeta"><span id="townWeekNow"></span>降雨機率為預報。鄰站累積雨量無法判斷此刻是否下雨。</div></div>'+
  '<div id="cloudSeaBadge" class="readCard cloud-sea-card" role="status" hidden></div><div id="homeLight"></div><div class="readCard">'+metric('低雲','cloud_cover_low','%')+metric('中雲','cloud_cover_mid','%')+metric('高雲','cloud_cover_high','%')+metric('風速','wind_speed_10m',' km/h')+metric('陣風','wind_gusts_10m',' km/h')+'<div class="readPair"><span>風向（來向）</span><b>'+windDirectionText(w?.wind_direction_10m?.[i],w?.wind_speed_10m?.[i])+'</b></div>'+metric('小時降水量','precipitation',' mm')+metric('能見度','visibility',' m')+metric('露點'+(w?._source==='MET Norway'?'（推估）':''),'dew_point_2m','°C')+'</div>';
  updateCwaObservationSummary();
  updateTownNow(date,clock);

@@ -13,6 +13,10 @@ function renderMapWind() {
   const summary = document.getElementById("mapWindStatus");
   const hour = fmtMinToHHMM(Math.floor(planner.minutes / 60) * 60);
   const date = planner.date;
+  if(!freshForecast(currentWxData)){
+    summary.textContent=`風向｜${hour} ${currentWxData?"預報過期":"暫無資料"}`;
+    clearMapWind();return;
+  }
   const index = currentWxData?.time?.indexOf(`${date}T${hour}`) ?? -1;
   const speed = currentWxData?.wind_speed_10m?.[index];
   const from = currentWxData?.wind_direction_10m?.[index];

@@ -536,8 +536,45 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
       window.fetch = orig;
       window.setTimeout = timer;
     });
+    // Weak network: old data cannot leak back into detailed hourly/week cards,
+    // manual refresh offline preserves other caches, and actual network events
+    // update the UI without initiating a fresh request.
+    await p.evaluate(async()=>{
+      const origFetch=window.fetch,originalData=currentWxData,originalOnline=isBrowserOnline;
+      const key=weatherPointKey(planner.spot.lat,planner.spot.lon);
+      const date=planner.date,clock=planner.clock.slice(0,2)+":00";
+      const probe={_source:"Open-Meteo",_received:Date.now(),time:[date+"T"+clock],temperature_2m:[42.7],wind_speed_10m:[20],wind_direction_10m:[100],cloud_cover_low:[77],relative_humidity_2m:[87],precipitation_probability:[67]};
+      const keepKey=weatherPointKey(22.34567,120.34567);
+      let calls=0;
+      try{
+        wxCache.set(key,probe);wxCache.set(keepKey,probe);currentWxData=probe;
+        showReading();
+        if(!rd("readingNow").textContent.includes("42.7°C"))throw Error("fixture detailed data");
+        Object.defineProperty(navigator,"onLine",{configurable:true,value:false});
+        window.fetch=async(url,options)=>{if(/open-meteo|api\.met\.no/.test(String(url))){calls++;throw Error("unexpected fetch")}return origFetch(url,options)};
+        window.dispatchEvent(new Event("offline"));
+        if(isBrowserOnline||!rd("compactForecastState").textContent.includes("離線"))throw Error("offline event");
+        forceReloadWeather();
+        if(!wxCache.has(key)||!wxCache.has(keepKey)||currentWxData!==probe)throw Error("offline refresh cleared valid data");
+        if(await fetchHourlyWithFallback(planner.spot.lat,planner.spot.lon)!==probe)throw Error("offline cache");
+        let failed=false;
+        try{await fetchHourlyWithFallback(21.23456,119.12345)}catch(e){failed=e.message.includes("離線")}
+        if(!failed||calls)throw Error("offline network attempt");
+        probe._received=Date.now()-31*60000;
+        renderHourlyWeather();
+        if(!rd("mapWindStatus").textContent.includes("過期")||rd("readingNow").textContent.includes("42.7°C")||rd("readingNow").textContent.includes("77%")||rd("hourRows").textContent.includes("67%")||!rd("readingNow").textContent.includes("預報資料過期")||rd("compactLow").textContent!=="—")throw Error("stale detailed data");
+        Object.defineProperty(navigator,"onLine",{configurable:true,value:true});
+        window.dispatchEvent(new Event("online"));
+        if(!isBrowserOnline||rd("compactForecastState").textContent.includes("離線")||calls)throw Error("online event");
+      }finally{
+        delete navigator.onLine;window.fetch=origFetch;isBrowserOnline=originalOnline;
+        wxCache.delete(key);wxCache.delete(keepKey);currentWxData=originalData;
+        if(originalData&&freshForecast(originalData))wxCache.set(key,originalData);
+        renderHourlyWeather();
+      }
+    });
     assert.deepEqual(errors, []);
-    console.log("PASS: browser workflow, diverse and degraded data, three viewport sizes");
+    console.log("PASS: browser workflow, diverse and degraded data, three viewport sizes and weak network");
     // CCTV discovery only loads catalog metadata; media is selected explicitly.
     await p.setViewportSize({width:390,height:844});
     await p.evaluate(()=>{

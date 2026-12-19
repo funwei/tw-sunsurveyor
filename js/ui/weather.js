@@ -1,6 +1,7 @@
 // 將機位及遠端光路預報送至目前畫面，忽略舊請求。
 async function fetchWeatherForecast(lat, lon, forceRemote = false) {
   const revision = ++weatherRevision;
+  lastWxErrorMsg="";
   const dateStr = planner.date;
   const mins = planner.minutes;
   const desiredAz = getDesiredRemoteProbeAz(lat, lon, dateStr, mins);
@@ -35,6 +36,7 @@ async function fetchWeatherForecast(lat, lon, forceRemote = false) {
         wxCache.set(localKey, batchJson[0].hourly);
         wxCache.set(remKey, batchJson[1].hourly);
         savePersistentCache(STORAGE_KEY_WX_CACHE, wxCache, 25);
+        lastWxErrorMsg="";
         currentWxData = batchJson[0].hourly;
         remoteWxData = batchJson[1].hourly;
         updateDataModeBanner();
@@ -47,6 +49,7 @@ async function fetchWeatherForecast(lat, lon, forceRemote = false) {
   try {
     const localData = await fetchHourlyWithFallback(lat, lon);
     if (revision !== weatherRevision) return;
+    lastWxErrorMsg="";
     currentWxData = localData;
     updateDataModeBanner();
     renderHourlyWeather();

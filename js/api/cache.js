@@ -36,7 +36,7 @@ try {
   const savedWx = JSON.parse(localStorage.getItem(STORAGE_KEY_WX_CACHE) || "{}");
   const nowMs = Date.now();
   Object.entries(savedWx).forEach(([k, v]) => {
-    if (k.startsWith("point:") && v?.ts && nowMs - v.ts < SPOT_WEEK_CACHE_TTL && v.data)
+    if (k.startsWith("point:") && v?.ts === v?.data?._received && freshForecast(v?.data,nowMs))
       wxCache.set(k, v.data);
   });
 } catch (e) {}
