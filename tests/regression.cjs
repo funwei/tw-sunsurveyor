@@ -280,6 +280,44 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
       [1440, 900],
     ]) {
       await p.setViewportSize({ width, height });
+      // Every reading tab uses the same interactive map. Verify real bounds
+      // and the map's Leaflet size after layout changes, not only display CSS.
+      for(const view of ["weather","astro","photo"]){
+        await p.click('[data-tab="'+view+'"]');
+        await p.waitForFunction(()=>{
+          const el=rd("mapContainer"),sz=map.getSize();
+          return el.clientWidth>0&&el.clientHeight>0&&sz.x===el.clientWidth&&sz.y===el.clientHeight;
+        });
+        const boxes=await p.evaluate(()=>{
+          const rect=s=>{const r=document.querySelector(s).getBoundingClientRect();return {l:r.left,t:r.top,r:r.right,b:r.bottom,w:r.width,h:r.height}};
+          return {map:rect("#visualStage"),panel:rect(".control-panel"),nav:rect("#readingNav"),summary:rect(".split-summary"),same:document.querySelectorAll("#mapContainer").length===1};
+        });
+        const {map:m,panel:d,nav:n,summary:k}=boxes;
+        assert.ok(boxes.same&&m.w>=200&&m.h>=200&&d.w>=250&&d.h>=200,"split usable "+JSON.stringify(boxes));
+        assert.ok(m.b<=n.t+1&&d.b<=n.t+1,"split nav overlap "+JSON.stringify(boxes));
+        assert.ok(m.b<=d.t+1||d.r<=m.l+1,"split map/data overlap "+JSON.stringify(boxes));
+        assert.ok(k.t>=d.t-1&&k.b<=d.b+1,"summary offscreen "+JSON.stringify(boxes));
+      }
+      await p.evaluate(()=>{
+        restoreSpotView();layerPrefs.sun=true;layerPrefs.fov=true;
+        chooseHour("07:00");
+        const ray=()=>overlayGroup.getLayers().find(l=>l.options?.color==="#fbbf24")?.getLatLngs()?.map(x=>[x.lat,x.lng]);
+        const first=ray();
+        chooseHour("17:00");
+        if(!first||JSON.stringify(first)===JSON.stringify(ray())||!ray())throw Error("split sun line did not follow time");
+        if(!overlayGroup.getLayers().some(l=>l.options?.color==="#06b6d4"))throw Error("split FOV missing");
+        if(rd("readTime").value!=="17:00"||!rd("compactForecastState").textContent.includes("17:00"))throw Error("split timeline desync");
+        const sample={_received:Date.now(),_source:"Open-Meteo",time:[planner.date+"T17:00"],cloud_cover_low:[0],cloud_cover_mid:[null],cloud_cover_high:[120],precipitation_probability:[55],wind_speed_10m:[10],visibility:[1000]};
+        renderCompactWeather(sample,planner.date,"17:00");
+        if(rd("compactLow").textContent!=="0%"||rd("compactMid").textContent!=="—"||rd("compactHigh").textContent!=="—"||rd("compactRain").textContent!=="55%")throw Error("split number guard");
+        sample._received=Date.now()-31*60000;renderCompactWeather(sample,planner.date,"17:00");
+        if(rd("compactLow").textContent!=="—"||!rd("compactForecastState").textContent.includes("過期"))throw Error("split stale value");
+        renderCompactWeather(currentWxData,planner.date,planner.clock);
+      });
+      await p.click('[data-tab="map"]');
+      assert.equal(await p.locator(".control-panel").isVisible(),false);
+      assert.equal(await p.locator("#foldBtn").isVisible(),true);
+      await p.click('[data-tab="photo"]');
       await p.evaluate(
         async ({ ids, towns, dates }) => {
           const chk = (v, msg) => {
