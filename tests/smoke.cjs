@@ -119,3 +119,6 @@ windRun('currentWxData.wind_speed_10m[0]=10;currentWxData.wind_direction_10m[0]=
 assert.equal(windRun('mapWindRenderKey'),'');
 assert.match(windRun('status.textContent'),/來向未取得/);
 console.log('PASS: 16 wind bearings, sector boundaries, missing values, calm units, downwind vector and map arrow');
+
+// Mock forecast exporter: no calls to public weather APIs during CI.
+require("node:child_process").execFileSync(process.execPath,["--test","tests/photo-outlook.test.cjs"],{stdio:"inherit"});
