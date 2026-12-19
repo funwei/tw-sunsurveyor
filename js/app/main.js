@@ -367,7 +367,7 @@ function renderHourlyWeather() {
   document.getElementById("afterglowWindowText").textContent = `晨 ${mornStr} ｜ 晚 ${eveStr}`;
 
   const at=currentWxData?.time?.indexOf(planner.date+'T'+planner.clock.slice(0,2)+':00')??-1;
-  const complete=freshForecast(currentWxData)&&at>=0&&['temperature_2m','relative_humidity_2m','dew_point_2m','precipitation_probability','wind_speed_10m','wind_direction_10m','cloud_cover_low','cloud_cover_mid','cloud_cover_high'].every(k=>Number.isFinite(currentWxData[k]?.[at]));
+  const complete=freshForecast(currentWxData)&&at>=0&&photoWeatherKeys().every(k=>validPhotoWeatherValue(k,currentWxData[k]?.[at]));
   rd('wxDetailBox').hidden=!complete;
   rd('remoteProbeValue').textContent='—';
   if(!complete){
