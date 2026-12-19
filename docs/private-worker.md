@@ -17,6 +17,9 @@
 - CWA 授權碼只在請求氣象署的 Authorization header，拒絕轉址、
   任意資料集、任意 URL、上游回傳錯誤、超過大小的結果。有效 CWA
   資料共用短期快取；每次仍檢查身份與配額。
+  海岸卡按需請求 F-A0021-001（滿／乾潮預報）及 F-D0047-095（沿海三小時風浪預報）；兩者均使用既有 CWA 配額，不新增加值服務。
+  逐時潮高年度原始資料 F-C0036-001 尚未取得實際授權下載檔，不新增猜測 REST 路徑或插值。
+  F-D0047-095 格式、時效與欄位依官方文件測試；真實 REST 授權及回傳格式仍須驗收，不宣稱已實際取得資料。
 - 單一 SQLite Durable Object 原子交易計數：每日全站共 220 次、
   每個帳號共 50 次；其中 CWA 全站 200 / 帳號 45，AI 全站 40 / 帳號
   10，TDX 全站 30 / 帳號 12。這些是初始保守的應用程式請求上限，不是 Cloudflare 的帳單或
@@ -67,6 +70,9 @@
 - https://developers.cloudflare.com/durable-objects/platform/pricing/
 - https://developers.cloudflare.com/workers-ai/platform/pricing/
 - https://opendata.cwa.gov.tw/opendatadoc/CWA_Opendata_API_V1.3.pdf
+- https://opendata.cwa.gov.tw/dataset/forecast/F-C0036-001
+- https://opendata.cwa.gov.tw/dataset/forecast/F-D0047-095
+- https://opendata.cwa.gov.tw/opendatadoc/Forecast/F-D0047-095_096.pdf
 
 - https://tdx.transportdata.tw/topic/detail/2d3cd077-8b13-496e-908f-665d6736d67d
 - https://tdx.transportdata.tw/api-service/swagger/basic/7f07d940-91a4-495d-9465-1c9df89d709c
