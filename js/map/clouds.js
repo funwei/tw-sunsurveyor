@@ -127,8 +127,8 @@ async function showWeatherPointPopup(lat, lon, revision, retryAfterCooldown = tr
         `${fmt(value("precipitation"), " mm", 1)} / ${fmt(value("precipitation_probability"), "%")}`,
       ],
       [
-        "風速 / 風向",
-        `${fmt(value("wind_speed_10m"), " km/h", 1)} / ${fmt(value("wind_direction_10m"), "°")}`,
+        "風速 / 風向（來向）",
+        `${validWindSpeed(value("wind_speed_10m")) ? fmt(value("wind_speed_10m"), " km/h", 1) : "無資料"} / ${windDirectionText(value("wind_direction_10m"), value("wind_speed_10m"))}`,
       ],
     ];
     const sampledAt = Number.isFinite(point.retrievedAt)

@@ -16,17 +16,22 @@ function renderMapWind() {
   const index = currentWxData?.time?.indexOf(`${date}T${hour}`) ?? -1;
   const speed = currentWxData?.wind_speed_10m?.[index];
   const from = currentWxData?.wind_direction_10m?.[index];
-  if (!Number.isFinite(speed) || speed < 0 || !Number.isFinite(from) || from < 0 || from > 360) {
-    summary.textContent = `風向｜${hour} 預報未取得`;
+  if (!validWindSpeed(speed)) {
+    summary.textContent = `風向｜${hour} 風速未取得`;
     clearMapWind();
     return;
   }
-  const to = (from + 180) % 360;
-  const calm = speed < 1;
-  summary.textContent = calm
-    ? `風向｜${hour} 近靜風 ${speed.toFixed(1)} km/h`
-    : `風向｜${hour} ${getCompassDirName(from)}風 ${speed.toFixed(0)} km/h → ${getCompassDirName(to)}`;
-  if (calm || visualMode !== "map" || !layerPrefs.wind) {
+  const calm = isCalmWind(speed);
+  const to = windToDegrees(from);
+  if (calm || to === null) {
+    summary.textContent = calm
+      ? `風向｜${hour} 近靜風 ${speed.toFixed(1)} km/h`
+      : `風向｜${hour} ${speed.toFixed(1)} km/h・來向未取得`;
+    clearMapWind();
+    return;
+  }
+  summary.textContent = `風向｜${hour} ${windDirectionText(from,speed)} ${speed.toFixed(1)} km/h → ${windBearingText(to)}`;
+  if (visualMode !== "map" || !layerPrefs.wind) {
     clearMapWind();
     return;
   }
@@ -124,17 +129,10 @@ function windVectorsForHour(hourly, stamp) {
     const index = sample?.time?.indexOf(stamp) ?? -1;
     const speed = sample?.wind_speed_10m?.[index];
     const direction = sample?.wind_direction_10m?.[index];
-    if (
-      !Number.isFinite(speed) ||
-      speed < 0 ||
-      !Number.isFinite(direction) ||
-      direction < 0 ||
-      direction > 360
-    ) {
-      return null;
-    }
-    const radians = (direction * Math.PI) / 180;
-    return { east: -speed * Math.sin(radians), south: speed * Math.cos(radians) };
+    if (!validWindSpeed(speed) || !validWindDirection(direction)) return null;
+    // Both the spot arrow and regional east/south components point downwind.
+    const radians = windToDegrees(direction) * Math.PI / 180;
+    return { east: speed * Math.sin(radians), south: -speed * Math.cos(radians) };
   });
 }
 
@@ -303,7 +301,7 @@ function windSegmentAt(view, x, y) {
   const wind = sampleRegionalWind(view.field.region, view.vectors, lat, lng);
   if (!wind) return null;
   const speed = Math.hypot(wind.east, wind.south);
-  if (speed < 1) return null;
+  if (isCalmWind(speed)) return null;
   const color = speed < 15 ? 0 : speed < 30 ? 1 : 2;
   const length = Math.min(18, 7 + speed * 0.28);
   const vx = wind.east / speed,

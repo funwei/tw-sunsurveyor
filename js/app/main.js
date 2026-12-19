@@ -56,11 +56,6 @@ function scheduleRender() {
 const RAD = Math.PI / 180.0;
 const DEG = 180.0 / Math.PI;
 
-function getCompassDirName(az) {
-  const dirs = ["正北 N", "北北東 NNE", "東北 NE", "東北東 ENE", "正東 E", "東南東 ESE", "東南 SE", "南南東 SSE", "正南 S", "南南西 SSW", "西南 SW", "西南西 WSW", "正西 W", "西北西 WNW", "西北 NW", "北北西 NNW"];
-  return dirs[Math.round((((az % 360) + 360) % 360) / 22.5) % 16];
-}
-
 function isValidNum(v, minVal = -90, maxVal = 999999) {
   return typeof v === "number" && !isNaN(v) && isFinite(v) && v !== -99 && v !== -999 && v >= minVal && v <= maxVal;
 }
@@ -402,8 +397,8 @@ function renderHourlyWeather() {
   const cMid = safeNum(currentWxData.cloud_cover_mid, idx);
   const cHigh = safeNum(currentWxData.cloud_cover_high, idx);
   const visKm = Number.isFinite(currentWxData.visibility?.[idx])?(currentWxData.visibility[idx]/1000).toFixed(1):"—";
-  const windSpd = safeNum(currentWxData.wind_speed_10m, idx);
-  const windDir = safeNum(currentWxData.wind_direction_10m, idx);
+  const windSpd = currentWxData.wind_speed_10m?.[idx];
+  const windDir = currentWxData.wind_direction_10m?.[idx];
 
   const spread = Math.max(0, temp - dew);
   const lclAbove = Math.round(spread * 125);
@@ -455,7 +450,7 @@ function renderHourlyWeather() {
 
   document.getElementById("wxTempHum").textContent = `${temp}°C / ${rh}%`;
   const windEl = document.getElementById("wxWindText");
-  windEl.textContent = `${windSpd} km/h (${windDir}°)${windSpd >= 25 ? " ⚠️強風" : ""}`;
+  windEl.textContent = `${validWindSpeed(windSpd) ? windSpd+" km/h" : "風速無資料"} · ${windDirectionText(windDir,windSpd)}${windSpd >= 25 ? " ⚠️強風" : ""}`;
   windEl.style.color = windSpd >= 25 ? "#fb923c" : "#f1f5f9";
   document.getElementById("wxVisRain").textContent = `${visKm} km / ${pop}%`;
 
@@ -760,23 +755,27 @@ function renderSmokeForecast(hour) {
   const speed = hourly.wind_speed_10m?.[index];
   const from = hourly.wind_direction_10m?.[index];
   const source = `Open-Meteo ${hour.replace("T", " ")}（台灣時間）`;
-  if (!Number.isFinite(speed) || speed < 0 || !Number.isFinite(from) || from < 0 || from > 360) {
-    summary.textContent = `${source}｜此時段缺少風速或風向。`;
+  if (!validWindSpeed(speed)) {
+    summary.textContent = `${source}｜此時段缺少風速。`;
     return;
   }
   if (speed < 1.5) {
-    summary.textContent = `${source}｜弱風 ${speed.toFixed(1)} m/s，煙霧可能滯留施放點附近。`;
+    summary.textContent = `${source}｜${isCalmWind(speed,"m/s") ? "近靜風" : "弱風"} ${speed.toFixed(1)} m/s，${windDirectionText(from,speed,"m/s")}，煙霧可能滯留施放點附近。`;
     return;
   }
 
-  const downwind = (from + 180) % 360;
+  const downwind = windToDegrees(from);
+  if (downwind === null) {
+    summary.textContent = `${source}｜此時段缺少風向，無法推估飄煙方向。`;
+    return;
+  }
   const lengthKm = Math.min(6, 1 + speed * 0.6);
   const angle = 24;
   const camera = computeGeodesicMetrics(targetLat, targetLon, targetElev, planner.spot.lat, planner.spot.lon, planner.spot.elev);
   const offset = Math.abs(((camera.az - downwind + 540) % 360) - 180);
   const inSector = camera.distKm <= lengthKm && (camera.distKm < 0.001 || offset <= angle);
   const verdict = inSector ? "機位落在估計飄煙區" : "機位位於估計飄煙區外";
-  summary.textContent = `${source}｜${speed.toFixed(1)} m/s，飄往${getCompassDirName(downwind)} ${downwind.toFixed(0)}°｜${verdict}。`;
+  summary.textContent = `${source}｜${speed.toFixed(1)} m/s，來向 ${windDirectionText(from,speed,"m/s")}；飄往 ${windBearingText(downwind)}｜${verdict}。`;
   if (!smokeLayerGroup) return;
 
   const points = [[targetLat, targetLon]];

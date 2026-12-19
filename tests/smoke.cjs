@@ -73,3 +73,49 @@ console.log("PASS: framing, angle wrap, seven-day ranking");
 
 // Worker tests use local mock AI/cache/rate-limit services, never paid API calls.
 require("node:child_process").execFileSync(process.execPath,["--test","tests/worker-brief.test.mjs"],{stdio:"inherit"});
+
+// All wind display paths share the same 16 bearings and calm-speed units.
+const windCtx=vm.createContext({window:{matchMedia:()=>({addEventListener(){}})},console});
+const windRun=s=>vm.runInContext(s,windCtx);
+windRun(src('js/ui/common.js'));
+windRun(src('js/map/wind.js'));
+const windNames=["正北","北北東","東北","東北東","正東","東南東","東南","南南東","正南","南南西","西南","西南西","正西","西北西","西北","北北西"];
+for (let i=0;i<16;i++){
+  const a=i*22.5;
+  assert.equal(windRun('windDirectionText('+a+',10)'),windNames[i]+'風 '+a+'°');
+  // Both sides of every sector boundary, including north wrap.
+  const b=(a+11.25)%360;
+  assert.equal(windRun('windDirectionText('+((b-0.001+360)%360)+',10)').split('風')[0],windNames[i]);
+  assert.equal(windRun('windDirectionText('+((b+0.001)%360)+',10)').split('風')[0],windNames[(i+1)%16]);
+}
+assert.equal(windRun('windDirectionText(360,10)'),'正北風 360°');
+assert.equal(windRun('windDirectionText(45,3.59)'),'近靜風（方向不定）');
+assert.equal(windRun('windDirectionText(null,0)'),'近靜風（方向不定）');
+assert.equal(windRun('windDirectionText(45,3.6)'),'東北風 45°');
+assert.equal(windRun('isCalmWind(0.99,"m/s")'),true);
+assert.equal(windRun('isCalmWind(1,"m/s")'),false);
+for(const bad of ['null','undefined','NaN','Infinity','-1','361','"45"']){
+  assert.equal(windRun('windDirectionText('+bad+',10)'),'無資料');
+  assert.equal(windRun('windToDegrees('+bad+')'),null);
+}
+for(const bad of ['null','undefined','NaN','Infinity','-1','"1"'])assert.equal(windRun('validWindSpeed('+bad+')'),false);
+assert.equal(windRun('windToDegrees(45)'),225);
+assert.equal(windRun('windToDegrees(270)'),90);
+assert.equal(windRun('windToDegrees(360)'),180);
+const vec=windRun('windVectorsForHour([0,90,180,270,45,null].map(d=>({time:["t"],wind_speed_10m:[10],wind_direction_10m:[d]})),"t")');
+for(const [v,e,s] of [[vec[0],0,10],[vec[1],-10,0],[vec[2],0,-10],[vec[3],10,0],[vec[4],-Math.sqrt(50),Math.sqrt(50)]]){
+  assert.ok(Math.abs(v.east-e)<1e-8);assert.ok(Math.abs(v.south-s)<1e-8);
+}
+assert.equal(vec[5],null);
+// The spot arrow's first projected destination must be downwind, not from.
+windRun('let status={textContent:""},projected=[],cleared=0;const document={getElementById:()=>status};const planner={date:"2026-06-01",minutes:180,spot:{lat:25,lon:121}};let currentWxData={time:["2026-06-01T03:00"],wind_speed_10m:[10],wind_direction_10m:[45]};const fmtMinToHHMM=()=>"03:00";const visualMode="map",layerPrefs={wind:true};const mapGuideDistance=()=>1,mapGuideFraction=()=>1;const projectDestination=(lat,lon,az,d)=>{projected.push(az);return [lat,lon]};const L={polyline:()=>({addTo(){return this},getElement(){return null}})};mapWindLayer={clearLayers(){cleared++}};');
+windRun('renderMapWind()');
+assert.equal(windRun('projected[0]'),225);
+assert.match(windRun('status.textContent'),/東北風 45°.*西南 225°/);
+windRun('currentWxData.wind_speed_10m[0]=3.59;renderMapWind()');
+assert.equal(windRun('mapWindRenderKey'),'');
+assert.match(windRun('status.textContent'),/近靜風/);
+windRun('currentWxData.wind_speed_10m[0]=10;currentWxData.wind_direction_10m[0]=null;renderMapWind()');
+assert.equal(windRun('mapWindRenderKey'),'');
+assert.match(windRun('status.textContent'),/來向未取得/);
+console.log('PASS: 16 wind bearings, sector boundaries, missing values, calm units, downwind vector and map arrow');
