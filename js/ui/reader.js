@@ -1,0 +1,93 @@
+const rd=id=>document.getElementById(id);
+function readSize(n){
+ if(!['16','18','20'].includes(n))n='18';
+ document.documentElement.style.setProperty('--read',n+'px');rd('readSize').value=n;
+ try{localStorage.setItem('tw_read_size',n)}catch{}
+}
+function readTab(v){
+ if(v==='cloud'){openCamModal('cwa_sat');return}
+ document.body.dataset.view=v;
+ document.querySelectorAll('[data-page]').forEach(el=>el.hidden=el.dataset.page!==v);
+ document.querySelectorAll('#readingNav button').forEach(b=>b.setAttribute('aria-current',b.dataset.tab===v?'page':'false'));
+ document.querySelector('.control-panel').scrollTop=0;
+ switchMobileTab(v==='map'?'map':'data');
+ if(v==='astro')renderMoonlessCalendar();
+ if(v==='map')requestAnimationFrame(()=>{if(map)map.invalidateSize()});
+}
+
+let oldReadKey='',oldReadData,radarStamp='',radarTimer,radarSerial=0;
+function skyLabel(c,dark=false){
+ if(!Number.isFinite(c))return '—';
+ if(c===0)return dark?'🌙 晴朗':'☀️ 晴朗';
+ if(c===1||c===2)return dark?'☁️ 多雲':'⛅ 多雲';
+ if(c===3)return '☁️ 陰天';
+ if([45,48].includes(c))return '🌫️ 霧';
+ if([51,53,55,56,57].includes(c))return '🌦️ 毛毛雨';
+ if([61,63,65,66,67].includes(c))return '🌧️ 雨';
+ if([71,73,75,77,85,86].includes(c))return '❄️ 雪';
+ if([80,81,82].includes(c))return '🌦️ 陣雨';
+ return [95,96,99].includes(c)?'⛈️ 雷雨':'—'
+}
+function dayBrief(w,day){
+ const ids=(w?.time||[]).map((t,j)=>t.startsWith(day+'T')?j:-1).filter(j=>j>=0);
+ const series=k=>ids.map(j=>w[k]?.[j]).filter(Number.isFinite);
+ const prob=series('precipitation_probability'),rain=series('precipitation');
+ const ix=w?._daily?.time?.indexOf(day)??-1;
+ return {sky:skyLabel(w?._daily?.weather_code?.[ix]),pop:prob.length===24?Math.max(...prob)+'%':'—',sum:rain.length===24?rain.reduce((a,b)=>a+b,0).toFixed(1)+' mm':'—'}
+}
+function lightBrief(w,date,rs){
+ const fmt=t=>String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0');
+ const light=[['晨光',rs.rise,-30,20],['夕光',rs.set,-30,20]].map(([name,event,a,b])=>{
+ if(!event)return null;
+ const t=event.min,j=w?.time?.indexOf(date+'T'+fmt(Math.floor(t/60)*60))??-1;
+ const rain=w?.precipitation_probability?.[j],low=w?.cloud_cover_low?.[j];
+ const valid=Number.isFinite(rain)&&Number.isFinite(low);
+ return {name,rank:valid?rain+low:null,rain,low,desc:name+'　'+fmt(t+a)+'–'+fmt(t+b)}
+ }).filter(Boolean);
+ const best=light.length===2&&light.every(x=>x.rank!==null)&&light[0].rank!==light[1].rank?light.slice().sort((a,b)=>a.rank-b.rank)[0]:null;
+ const suggest=best?(best.rain>=50||best.low>=80?'雲雨風險偏高，暫不推薦':'優先考慮'+best.name+' · 降雨 '+best.rain+'%／低雲 '+best.low+'%'):'兩時段接近或資料不足，暫不排名';
+ return '<div class="readCard"><b>晨昏拍攝時段推估</b>'+light.map(x=>'<div class="readPair">'+x.desc+'</div>').join('')+'<p style="color:var(--mint);margin:12px 0 4px">'+suggest+'</p><div class="readMeta">取日出、日落前 30 至後 20 分鐘，依該小時降雨機率與低雲量合計比較。未計山脊遮蔽。</div></div>'
+}
+function showReading(){
+ const date=planner.date,clock=planner.clock,hour=clock.slice(0,2);
+ if(!date||!document.body.dataset.view)return;
+ renderSpotComparePanel();
+ renderMoonlessCalendar();
+ const w=currentWxData,now=new Date(Date.now()+28800000).toISOString().slice(0,10);
+ const key=[date,clock,planner.spot.label,now,planner.spot.lat,planner.spot.lon].join('/');
+ if(oldReadKey===key&&w===oldReadData)return;
+ window.resetPhotoBrief?.();
+ oldReadKey=key;oldReadData=w;
+ if(planner.spot!==window.lastDisplayedSpot){rd('gpsNotice').hidden=true;window.lastDisplayedSpot=planner.spot;}
+ rd('whereRead').textContent='📍 機位 · '+planner.spot.label+' ▾';
+ rd('readDate').value=date;rd('readTime').value=clock;
+ rd('readRank').textContent='台灣機位逐點查詢 · 不執行背景批次掃描';
+ const times=w?.time||[],i=times.indexOf(date+'T'+hour+':00');
+ const value=(k,j,u)=>Number.isFinite(w?.[k]?.[j])?Number(w[k][j].toFixed(1))+u:'—';
+ const metric=(label,k,u)=>'<div class="readPair"><span>'+label+'</span><b>'+value(k,i,u)+'</b></div>';
+ const rs=ensureDailyAstroCache(date).sunRS;
+ const dailyBrief=dayBrief(w,date);
+ const sunBelow=getSunPosition(planner.spot.lat,planner.spot.lon,new Date(date+'T'+hour+':00:00+08:00')).alt<0;
+ rd('readingNow').innerHTML='<div class="readHero"><div class="readMeta">📍 '+escapeHtmlStr(planner.spot.label)+' · '+planner.spot.lat.toFixed(4)+'°N, '+planner.spot.lon.toFixed(4)+'°E · 海拔 '+(Number.isFinite(planner.spot.elev)?planner.spot.elev+' m':'暫無資料')+'</div><div>'+date+'　'+hour+':00 預報</div><div style="margin-top:10px">'+skyLabel(w?.weather_code?.[i],sunBelow)+'</div><strong>'+value('temperature_2m',i,'°C')+'</strong><div>降雨機率 '+value('precipitation_probability',i,'%')+'　濕度 '+value('relative_humidity_2m',i,'%')+'</div><div class="readMeta">'+(i<0?'該時段暫無資料':(w._source==='MET Norway'?'MET Norway':'Open-Meteo · '+(w._model||'ECMWF IFS'))+' · 台灣時間'+(w._received?' · 取得於 '+new Date(w._received).toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false}):''))+'</div><div id="cwaObservationSummary" class="readMeta" role="status"></div><div class="readMeta"><span id="townWeekNow"></span>降雨機率為預報。鄰站累積雨量無法判斷此刻是否下雨。</div></div>'+
+ '<div id="homeLight"></div><div class="readCard">'+metric('低雲','cloud_cover_low','%')+metric('中雲','cloud_cover_mid','%')+metric('高雲','cloud_cover_high','%')+metric('風速','wind_speed_10m',' km/h')+metric('陣風','wind_gusts_10m',' km/h')+metric('風向','wind_direction_10m','°')+metric('小時降水量','precipitation',' mm')+metric('能見度','visibility',' m')+metric('露點'+(w?._source==='MET Norway'?'（推估）':''),'dew_point_2m','°C')+'</div>';
+ updateCwaObservationSummary();
+ updateTownNow(date,clock);
+ const slots=times.map((t,j)=>({t,j})).filter(x=>/^\d{4}-\d\d-\d\dT\d\d:00$/.test(x.t));
+ const row=rd('hourRows');
+ row.innerHTML=slots.filter(x=>x.t.startsWith(date)).map(({t,j})=>'<button class="readerBtn" aria-pressed="'+(j===i)+'" onclick="chooseHour(this.dataset.hour)" data-hour="'+t.slice(11)+'">'+t.slice(11)+'<br><b>'+value('temperature_2m',j,'°')+'</b><br>雨 '+value('precipitation_probability',j,'%')+'</button>').join('')||'暫無逐時預報';
+ row.scrollLeft=Math.max(0,(row.querySelector('[aria-pressed=true]')?.offsetLeft||0)-row.offsetLeft-60);
+ rd('weekRows').innerHTML=Array.from({length:7},(_,n)=>{
+ const d=new Date(Date.parse(now+'T00:00Z')+n*86400000),day=d.toISOString().slice(0,10);
+ const weekDay=dayBrief(w,day);
+ const a=slots.filter(x=>x.t.startsWith(day)).map(x=>w.temperature_2m?.[x.j]).filter(Number.isFinite);
+ return '<button aria-pressed="'+(day===date)+'" data-date="'+day+'" onclick="chooseDay(this.dataset.date)"><span>'+day.slice(5).replace('-','/')+' '+(n?'週'+'日一二三四五六'[d.getUTCDay()]:'今天')+'</span><b>'+(a.length===24?Math.round(Math.min(...a))+' ～ '+Math.round(Math.max(...a))+'°C':a.length?'部分時段':'無資料')+'</b><span class="readMeta" style="flex-basis:100%;display:flex;justify-content:space-between;flex-wrap:wrap"><span>'+weekDay.sky+'</span><span>最高降雨機率 '+weekDay.pop+'</span></span></button>'
+ }).join('');
+ const m=getMoonPosition(planner.spot.lat,planner.spot.lon,new Date(date+'T'+clock+':00+08:00'));
+ const f=m.illum/100,side=m.isWaxing?1:0,r=Math.abs(1-2*f)*38;
+ const phase=f<.01?'近新月':f>.99?'近滿月':Math.abs(f-.5)<.03?(side?'上弦月':'下弦月'):side?(f<.5?'眉月':'盈凸月'):(f<.5?'殘月':'虧凸月');
+ const hero=rd('readingNow').firstElementChild;
+ hero.insertAdjacentHTML('beforeend','<div class="readPair"><span>日出 '+(rs.rise?.time||'—')+'</span><span>日落 '+(rs.set?.time||'—')+'</span></div><div class="readPair"><span>'+phase+'</span><span>照明 '+m.illum.toFixed(1)+'%</span></div><div class="readPair"><span>全日預估降水</span><span>'+dailyBrief.sum+'</span></div>');
+ rd('homeLight').innerHTML=lightBrief(w,date,rs);
+
+ rd('readMoon').innerHTML='<svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="38" fill="#070f1c" stroke="#56728f"/><path fill="#ffedc1" d="M40 2 A38 38 0 0 '+side+' 40 78 A'+r+' 38 0 0 '+(f>.5?side:1-side)+' 40 2"/></svg><b>'+phase+'</b><br>月面照明 '+m.illum.toFixed(1)+'%<div class="readMeta">依所選時間推算 · 明暗示意</div>';
+}

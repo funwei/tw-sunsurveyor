@@ -1,0 +1,171 @@
+function showToast(msg) {
+  const el = document.getElementById("toastBox");
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(el._timer);
+  el._timer = setTimeout(() => el.classList.remove("show"), 2600);
+}
+
+function openModal(id) { document.getElementById(id).style.display = "flex"; }
+function closeModal(id) { document.getElementById(id).style.display = "none"; }
+
+function openSettingsModal() {
+  document.getElementById("cwaKeyInput").value = cwaApiKey;
+  document.getElementById("inputPlaceName").value = planner.spot.label.replace(/^📍\s*/, "");
+  document.getElementById("inputLat").value = planner.spot.lat.toFixed(4);
+  document.getElementById("inputLon").value = planner.spot.lon.toFixed(4);
+  document.getElementById("inputElev").value = planner.spot.elev ?? "";
+  document.getElementById("tdxIdInput").value = tdxCredentials.id;
+  document.getElementById("tdxSecretInput").value = "";
+  updateTdxStatus();
+  openModal("settingsModal");
+}
+
+function isMobileViewport() { return window.innerWidth <= 820; }
+
+function switchMobileTab(tab) {
+  const btnMap = document.getElementById("tabBtnMap");
+  const btnData = document.getElementById("tabBtnData");
+  if (tab === "data") {
+    document.body.classList.remove("mobile-tab-map");
+    document.body.classList.add("mobile-tab-data");
+    btnData.classList.add("active");
+    btnMap.classList.remove("active");
+    syncSpotMapLayout();
+    updateAll(true);
+  } else {
+    document.body.classList.remove("mobile-tab-data");
+    document.body.classList.add("mobile-tab-map");
+    btnMap.classList.add("active");
+    btnData.classList.remove("active");
+    syncSpotMapLayout();
+    setTimeout(() => {
+      if (map && visualMode === "map") map.invalidateSize();
+      updateAll(true);
+    }, 60);
+  }
+}
+
+function setAstroThemeMode(mode) {
+  astroThemeMode = mode;
+  const btnDay = document.getElementById("btnAstroDay");
+  const btnNight = document.getElementById("btnAstroNight");
+  btnDay.className = mode === "day" ? "mode-btn day-active" : "mode-btn";
+  btnNight.className = mode === "night" ? "mode-btn night-active" : "mode-btn";
+
+  if (mode === "day") {
+    layerPrefs.sunrise = true;
+    layerPrefs.sunset = true;
+    layerPrefs.sun = true;
+    layerPrefs.milkyway = false;
+  } else {
+    layerPrefs.sunrise = false;
+    layerPrefs.sunset = false;
+    layerPrefs.sun = false;
+    layerPrefs.moon = true;
+    layerPrefs.milkyway = true;
+  }
+  saveLayerPrefs();
+  syncLayerCheckboxesUI();
+  updateAll(true);
+  renderTopSpotsList();
+  showToast(mode === "day" ? "☀️ 太陽圖層已開啟（含日出／日落方位）" : "🌌 銀河圖層已開啟");
+}
+
+function syncLayerCheckboxesUI() {
+  document.querySelectorAll("#layerPopover input[data-layer-key]").forEach(chk => {
+    const key = chk.getAttribute("data-layer-key");
+    chk.checked = !!layerPrefs[key];
+  });
+  const btnFov = document.getElementById("btnFabFov");
+  const btnCctv = document.getElementById("btnFabCctv");
+  if (btnFov) btnFov.classList.toggle("active", !!layerPrefs.fov);
+  if (btnCctv) btnCctv.classList.toggle("active", !!layerPrefs.cctv);
+}
+
+function toggleLayerPopover(ev) {
+  if (ev) ev.stopPropagation();
+  const pop = document.getElementById("layerPopover");
+  pop.classList.toggle("open");
+}
+
+function onLayerToggleChange(chk) {
+  const key = chk.getAttribute("data-layer-key");
+  layerPrefs[key] = chk.checked;
+  saveLayerPrefs();
+  syncLayerCheckboxesUI();
+  updateAll(true);
+}
+
+function quickToggleLayer(key) {
+  layerPrefs[key] = !layerPrefs[key];
+  saveLayerPrefs();
+  syncLayerCheckboxesUI();
+  updateAll(true);
+  const names = { fov: "鏡頭 FOV 扇形", cctv: "即時監視器圖層", sun: "太陽線", moon: "月亮線", milkyway: "銀心線", wind: "風向圖層" };
+  showToast(`${layerPrefs[key] ? "✅ 已開啟" : "⬜ 已隱藏"}${names[key] || key}`);
+}
+
+function toggleScoreDetails() {
+  readTab("weather");rd("wxDetailBox").closest("details").open=true;
+  const box = document.getElementById("wxDetailBox");
+  if (box) box.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+function navigateToSpot() {
+  const url = `https://www.google.com/maps/dir/?api=1&destination=${planner.spot.lat.toFixed(6)},${planner.spot.lon.toFixed(6)}`;
+  window.location.href = url;
+}
+
+let locationAttempt = 0;
+async function smartLocateUser() {
+  const ticket=++locationAttempt, revision=mapPickRevision, initial=planner.spot;
+  const current=()=>ticket===locationAttempt && revision===mapPickRevision && initial===planner.spot;
+  const notice=document.getElementById("gpsNotice");
+  const message=notice.querySelector("span"),retry=notice.querySelector("button");
+  notice.hidden=false; retry.hidden=true;
+  message.textContent="正在取得目前位置，請允許瀏覽器定位。";
+  const getGeo=opts=>new Promise((resolve,reject)=>{
+    if(!navigator.geolocation) return reject(new Error("unsupported"));
+    navigator.geolocation.getCurrentPosition(resolve,reject,opts);
+  });
+  try{
+    let pos;
+    try{pos=await getGeo({enableHighAccuracy:true,timeout:8000,maximumAge:0})}
+    catch(err){
+      if(!current()||err.code===1||!navigator.geolocation) throw err;
+      pos=await getGeo({enableHighAccuracy:false,timeout:5000,maximumAge:15000});
+    }
+    if(!current())return;
+    const {latitude:lat,longitude:lon,altitude,accuracy}=pos.coords;
+    if(!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180)throw Error("invalid");
+    const label="目前位置"+(Number.isFinite(accuracy)?"（精度約 "+Math.ceil(accuracy)+" 公尺）":"");
+    const elev=Number.isFinite(altitude)?Math.round(altitude):null;
+    const select=document.getElementById("spotSelect");
+    select.querySelector('option[value="current"]')?.remove();
+    select.add(new Option(label,"current"),0);
+    select.value="current";
+    document.getElementById("updateSpotBtn").disabled=true;
+    document.getElementById("deleteSpotBtn").disabled=true;
+    notice.hidden=true;
+    setLocation(lat,lon,elev,null,label,true);
+    showToast("📍 "+label);
+    if(elev===null){
+      const rev=mapPickRevision, saved=planner.spot;
+      const height=await fetchPointElevation(lat,lon,null);
+      if(ticket===locationAttempt&&rev===mapPickRevision&&saved===planner.spot&&Number.isFinite(height))
+        setLocation(lat,lon,height,null,label,false);
+    }
+  }catch(err){
+    if(!current())return;
+    const reason=err.code===1?"未允許定位":err.code===3?"定位逾時":"無法取得位置";
+    const fallback=initial.label.startsWith("預設機位 · ");
+    message.textContent=reason+(fallback?"，下方是預設機位，並非你的所在地。":"，保留原機位。");
+    if(fallback && !currentWxData)fetchWeatherForecast(initial.lat,initial.lon,true);
+    retry.hidden=false;
+    showToast(reason+"，可手動選擇機位");
+  }finally{
+    if(ticket===locationAttempt&&!current())notice.hidden=true;
+  }
+}
+
