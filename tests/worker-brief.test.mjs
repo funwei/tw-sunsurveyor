@@ -7,13 +7,14 @@ const url="https://example.workers.dev/brief";
 const good={hour:3,low:0,mid:10,high:20,rain:0,wind:5,sun:-25,moon:-10,illumination:60,galaxy:35,spread:6,altitude:2000};
 
 function harness({answer={theme:"galaxy",factor:"cloud"},allowed=true,aiError=false}={}) {
-  const saved=new Map(), calls={ai:0,limit:0,cache:0};
+  const saved=new Map(), calls={ai:0,limit:0,cache:0,match:0};
+  let limiterError=false;
   globalThis.caches={default:{
-    match:async key=>saved.get(key.url)?.clone(),
+    match:async key=>{calls.match++;return saved.get(key.url)?.clone()},
     put:async (key,response)=>{calls.cache++;saved.set(key.url,response.clone())}
   }};
   const env={
-    LIMIT:{limit:async()=>{calls.limit++;return {success:allowed}}},
+    LIMIT:{limit:async()=>{calls.limit++;if (limiterError) throw Error("mock limiter unavailable");return {success:allowed}}},
     AI:{run:async (_model,options)=>{
       calls.ai++;assert.equal(options.max_tokens,120);assert.equal(options.response_format.type,"json_schema");
       if (aiError) throw Error("mock unavailable");
@@ -22,6 +23,8 @@ function harness({answer={theme:"galaxy",factor:"cloud"},allowed=true,aiError=fa
   };
   return {
     calls,saved,
+    setAllowed(value){allowed=value},
+    failLimiter(){limiterError=true},
     send:({body=JSON.stringify(good),headers={},method="POST",target=url}={})=>worker.fetch(new Request(target,{
       method,headers:{"Origin":origin,"Content-Type":"application/json",...headers},
       ...(method==="POST"?{body,duplex:"half"}:{})
@@ -37,6 +40,8 @@ test("preflight, unauthorized origin and route, invalid method and media type",a
   assert.equal((await h.send({method:"GET"})).status,405);
   assert.equal((await h.send({headers:{"Content-Type":"application/jsonx"}})).status,405);
   assert.equal(h.calls.ai,0);
+  assert.equal(h.calls.limit,0);
+  assert.equal(h.calls.match,0);
 });
 
 test("valid request without Content-Length preserves structured version 2 response and cache",async()=>{
@@ -52,6 +57,8 @@ test("valid request without Content-Length preserves structured version 2 respon
   assert.equal(h.calls.cache,1);
   assert.deepEqual(await (await h.send()).json(),result);
   assert.equal(h.calls.ai,1);
+  assert.equal(h.calls.limit,2);
+  assert.equal(h.calls.match,2);
 });
 
 test("valid JSON with explicit byte length and charset",async()=>{
@@ -123,4 +130,28 @@ test("rate limit and model outage fail closed without generating/caching invalid
   h=harness({aiError:true});
   assert.equal((await h.send()).status,503);
   assert.equal(h.calls.cache,0);
+});
+
+test("cached requests cannot bypass rate limits",async()=>{
+  const h=harness();
+  assert.equal((await h.send()).status,200);
+  h.setAllowed(false);
+  assert.equal((await h.send()).status,429);
+  assert.equal(h.calls.limit,2);
+  assert.equal(h.calls.match,1);
+  assert.equal(h.calls.ai,1);
+  assert.equal(h.calls.cache,1);
+});
+
+test("limiter failure never serves cache or runs AI",async()=>{
+  const h=harness();
+  assert.equal((await h.send()).status,200);
+  h.setAllowed(null);
+  assert.equal((await h.send()).status,503);
+  h.failLimiter();
+  assert.equal((await h.send()).status,503);
+  assert.equal(h.calls.limit,3);
+  assert.equal(h.calls.match,1);
+  assert.equal(h.calls.ai,1);
+  assert.equal(h.calls.cache,1);
 });
