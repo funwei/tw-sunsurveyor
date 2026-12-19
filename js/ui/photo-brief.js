@@ -4,7 +4,7 @@ function installPhotoBrief(endpoint) {
   if (url.protocol !== "https:" || !url.host.endsWith(".workers.dev") || url.pathname !== "/brief") throw Error("Unexpected endpoint");
   const root=document.createElement("section");
   root.className="spot-compare-card";
-  root.innerHTML='<button type="button" class="btn-tool primary" style="min-height:46px;font-size:17px">AI 分析目前機位</button><p style="font-size:16px;line-height:1.6;white-space:pre-wrap" role="status"></p><small>按下才傳送逐時預報、整點、海拔與天體角度至 Cloudflare，不含地名與座標。AI 僅評估所選整點，並非全日預報或現場觀測。</small>';
+  root.innerHTML='<button type="button" class="btn-tool primary" style="min-height:46px;font-size:17px;width:100%">AI 分析目前機位</button><p style="font-size:16px;line-height:1.6;white-space:pre-wrap" role="status"></p><small>僅分析所選整點預報 · 不含地名與座標</small><details><summary>資料與隱私說明</summary><small>按下才傳送逐時預報、整點、海拔及天體角度至 Cloudflare。結果不代表全日預報或現場觀測。</small></details>';
   document.getElementById("readRank").before(root);
   const button=root.querySelector("button"), output=root.querySelector("p");
   let generation=0,controller;
@@ -35,7 +35,7 @@ function installPhotoBrief(endpoint) {
       const {text,version}=await response.json();
       if(version!==2)throw Error();
       if(typeof text!=="string"||!text.trim())throw Error();
-      if(ticket===generation&&stillCurrent())output.textContent=spot.label+" · "+stamp.replace("T"," ")+" 台灣時間\n"+text;
+      if(ticket===generation&&stillCurrent())output.textContent=spot.label+"\n"+stamp.replace("T"," ")+"（台灣時間）\n\n"+text;
     }catch{
       if(ticket===generation&&stillCurrent())output.textContent="AI 暫時無法使用，請參考原本的氣象資料與條件分數。";
     }finally{clearTimeout(timer);if(ticket===generation)button.disabled=false}
