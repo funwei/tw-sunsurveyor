@@ -258,3 +258,21 @@ test("TDX never caches malformed data, credential echoes or failed upstream; ups
     assert.equal(h.saved.size,0);assert.equal(td.token,1);assert.ok(td.data<=1);
   }
 });
+
+test("coastal forecast relay is an exact identifier, authenticated, quota-gated, and rejects empty or wrong data format",async()=>{
+  const h=harness();h.state.dataset="F-D0047-095";
+  const path="/api/cwa/"+h.state.dataset;
+  const loc={LocationName:"測試沿海",Geocode:"65000010",Latitude:25.1,Longitude:121.4,WeatherElement:[{Time:[{DataTime:"2026-12-20T06:00:00+08:00",ElementValue:[{WaveHeight:1.8}]}]}]};
+  h.state.body={success:"true",records:{Locations:[{Location:[{...loc,WeatherElement:[]}]}]}};
+  assert.equal((await h.send(path)).status,502);assert.equal(h.saved.size,0);
+  h.state.body={success:"true",records:{Locations:[{Location:[{...loc,WeatherElement:[{Time:[{DataTime:"2026-12-20T06:00:00+08:00",ElementValue:[{WaveHeight:-999}]}]}]}]}]}};
+  assert.equal((await h.send(path)).status,502);assert.equal(h.saved.size,0);
+  h.state.body={success:"true",records:{Locations:[{Location:[loc]}]}};
+  assert.equal((await h.send(path)).status,200);assert.equal(h.saved.size,1);
+  const hit=await h.send(path);assert.equal(hit.status,200);assert.equal(h.calls.upstream,3);assert.equal(h.calls.quota,4);
+  assert.ok(!(await hit.text()).includes(secret));
+  assert.equal((await h.send(path+"?secret=bad")).status,400);
+  assert.equal((await h.send("/api/cwa/F-D0047-096")).status,404);
+  h.state.quota=429;
+  assert.equal((await h.send(path)).status,429);assert.equal(h.calls.upstream,3);
+});
