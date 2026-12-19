@@ -62,12 +62,21 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
       },
     }));
     let privateFixture=false;
+    const cameraRequests=[];
+    const cameraFixture=[[25.0805,121.7812,"https://camera-fixture.thb.gov.tw/good.png","測試可用影像"],[25.0806,121.7812,"https://camera-fixture.thb.gov.tw/fail.png","測試無法預覽"],
+      ...Array.from({length:43},(_,i)=>[25.081+i*0.0001,121.7812,"https://camera-fixture.thb.gov.tw/later"+i+".png","候選"+i]),null];
     const privateRequests=[], privateDirectRequests=[];
     await p.route("**/*", async (r) => {
       const u = new URL(r.request().url()),
         path = u.pathname;
       if (u.hostname === "test.invalid" && /^\/(js|css)\/[a-z0-9/-]+\.(js|css)$/.test(path))
         return r.fulfill({ path: path.slice(1) });
+      if(path==="/data/thb-cameras.json")return r.fulfill({json:cameraFixture});
+      if(u.hostname==="camera-fixture.thb.gov.tw"){
+        cameraRequests.push(path);
+        if(path==="/good.png")return r.fulfill({contentType:"image/png",body:Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l1sAAAAASUVORK5CYII=","base64")});
+        return r.fulfill({status:503,body:"Unavailable"});
+      }
       if (path === "/data/photo-outlook.json") {
         const samples = Object.fromEntries(spots.map(({lat,lon},i)=>{
           const normal={min:380,fire:68,sea:72,warning:""};
@@ -505,6 +514,38 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
     });
     assert.deepEqual(errors, []);
     console.log("PASS: browser workflow, diverse and degraded data, three viewport sizes");
+    // CCTV discovery only loads catalog metadata; media is selected explicitly.
+    await p.setViewportSize({width:390,height:844});
+    await p.evaluate(()=>{
+      readTab("map");restoreSpotView();map.setView([25.0805,121.7812],13,{animate:false});
+      roadState="idle";roadCameras=[];layerPrefs.cctv=true;renderCctvMarkers();
+    });
+    await p.waitForFunction(()=>roadState==="ready"&&cctvLayerGroup.getLayers().length===40);
+    assert.deepEqual(cameraRequests,[],"camera discovery must not fetch media");
+    await p.evaluate(()=>cctvLayerGroup.getLayers().find(m=>m.getTooltip().getContent().textContent.includes("測試可用影像")).fire("click"));
+    await p.waitForFunction(()=>rd("cctvPreviewStatus").textContent.includes("剛取得畫面"));
+    assert.equal(await p.locator("#cctvMedia img").isVisible(),true);
+    assert.equal(cameraRequests.length,1);
+    assert.ok((await p.getAttribute("#cctvExtLink","href")).endsWith("/good.png"));
+    await p.evaluate(()=>closeCctvModal());
+    await p.evaluate(()=>cctvLayerGroup.getLayers().find(m=>m.getTooltip().getContent().textContent.includes("測試無法預覽")).fire("click"));
+    await p.waitForFunction(()=>rd("cctvPreviewStatus").textContent.includes("影像無法預覽"));
+    assert.equal(await p.locator("#cctvPreviewModal").isVisible(),true);
+    assert.equal(await p.locator("#cctvExtLink").isVisible(),true);
+    assert.ok((await p.getAttribute("#cctvExtLink","href")).endsWith("/fail.png"));
+    assert.equal(await p.evaluate(()=>cctvLayerGroup.getLayers().length),40,"failed camera should retain fallback marker");
+    const count=cameraRequests.length;
+    await p.click("#cctvRetry");
+    await p.waitForFunction(()=>rd("cctvPreviewStatus").textContent.includes("影像無法預覽"));
+    assert.equal(cameraRequests.length,count+1);
+    await p.evaluate(async()=>{
+      await openCctvPreview({name:"HTTP 測試",pageUrl:"http://camera-fixture.thb.gov.tw/legacy",imgUrl:"http://camera-fixture.thb.gov.tw/legacy",source:"TDX",lat:25,lon:121});
+      if(!rd("cctvPreviewStatus").textContent.includes("不支援安全")||!rd("cctvExtLink").textContent.includes("HTTP 未加密")||!rd("cctvRetry").hidden)throw Error("HTTP camera guard");
+      closeCctvModal();layerPrefs.cctv=false;renderCctvMarkers();readTab("photo");
+    });
+    assert.equal(cameraRequests.length,count+1,"HTTP media must not be requested");
+    assert.deepEqual(errors,[]);
+    console.log("PASS: camera on-demand preview, fallback, retry and mixed content guard");
     // A separate private-mode reload uses same-origin API without reading
     // even pre-existing browser credentials. All network requests are mocked.
     await p.setViewportSize({width:1100,height:800});
