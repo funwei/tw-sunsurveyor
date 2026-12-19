@@ -131,3 +131,6 @@ require("node:child_process").execFileSync(process.execPath,["--test","tests/clo
 
 // Private Worker: actual local SQLite transactions and mocked Access/CWA/AI.
 require("node:child_process").execFileSync(process.execPath,["--test","tests/private-worker.test.mjs"],{stdio:"inherit"});
+
+// Official tide event reference-datum and coastal-relevance fixtures.
+require("node:child_process").execFileSync(process.execPath,["--test","tests/tide.test.cjs"],{stdio:"inherit"});
