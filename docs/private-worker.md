@@ -19,12 +19,16 @@
   資料共用短期快取；每次仍檢查身份與配額。
 - 單一 SQLite Durable Object 原子交易計數：每日全站共 220 次、
   每個帳號共 50 次；其中 CWA 全站 200 / 帳號 45，AI 全站 40 / 帳號
-  10。這些是初始保守的應用程式請求上限，不是 Cloudflare 的帳單或
+  10，TDX 全站 30 / 帳號 12。這些是初始保守的應用程式請求上限，不是 Cloudflare 的帳單或
   CWA API 官方額度。快取命中也計數，SQLite 不存 email 或金鑰，只存
   HMAC 代碼；UTC 00:00（台灣 08:00）重設。另有每帳號每種 API 約 8 次
   / 60 秒區域速率限制，非全站原子配額。超限或配額儲存故障直接拒絕。
-- TDX 私人後端尚未接入，因此私人設定不要求輸入 TDX 金鑰，
-  保留公路局免金鑰來源。舊公開 AI Worker 仍有獨立使用量，尚未切換；
+- TDX 私人後端預設停用，只允許國道、省道、22 縣市道路 CCTV 資料集，
+  不支援任意網址、公車、捷運或單車。私人模式手動載入最多三路網（國道、
+  省道與最近縣市），移動地圖不自動加查，保留公路局免金鑰來源。
+  TDX Client ID/Secret 只在伺服器交換權杖（短暫記憶體），權杖不送瀏覽器。
+  投影必要鏡頭欄位、限制回傳大小、拒絕轉址與金鑰回傳；有效清單共用
+  30 分鐘快取，仍逐次驗身分和配額。舊公開 AI Worker 仍有獨立使用量，尚未切換；
   私人配額不涵蓋舊 Worker 或帳號其他應用的用量。
 - Cloudflare 的帳戶必須實際確認 Workers Free、AI 免費模型、
   Access 可用方案及無付費啟用。不可將請求配額當成保證零帳單。
@@ -44,12 +48,15 @@
    - `ALLOWED_EMAILS`：JSON 陣列，限受邀者的完整 email。
    - `ACCOUNT_HASH_KEY`：至少 32 bytes 的隨機穩定金鑰。
    - `CWA_API_KEY`：使用者自己的 CWA 授權碼。
+   選用 TDX：確認實際方案與額度後，另設 Secrets `TDX_CLIENT_ID`、
+   `TDX_CLIENT_SECRET`，最後才設定 `TDX_ENABLE=1`（預設停用）。
    不要把值貼到聊天、Git、環境變數設定檔或紀錄。撤銷朋友時從
    Access policy 和私有名單移除，並撤銷 Access 已存在的會話。
    不可輪替 HMAC 金鑰來重設當日帳號限額。
 5. 驗收：未登入、非受邀、受邀手機、已撤銷朋友、Access 故障、
    CWA 成功回傳及真實雙站、配額達上限／服務故障都實測；
-   檢查 DevTools 中沒有 CWA/TDX 金鑰、也無跨站 AI 呼叫。
+   檢查 DevTools 中沒有 CWA/TDX 金鑰或 TDX token、也無跨站 AI 呼叫。
+   若啟用 TDX，另驗證實際道路 API、權杖交換、限流、方案費用與鏡頭可用性。
 6. 完成後才能評估舊公開 AI Worker 是否可停用。不要刪除相依服務；
    保留公開 GitHub Pages 的核心 Open-Meteo/天文/地圖降級路徑。
 
@@ -61,6 +68,9 @@
 - https://developers.cloudflare.com/workers-ai/platform/pricing/
 - https://opendata.cwa.gov.tw/opendatadoc/CWA_Opendata_API_V1.3.pdf
 
-本機 Node 測試只驗證模擬 Access/CWA/AI、真正 SQLite 的同步交易、
+- https://tdx.transportdata.tw/topic/detail/2d3cd077-8b13-496e-908f-665d6736d67d
+- https://tdx.transportdata.tw/api-service/swagger/basic/7f07d940-91a4-495d-9465-1c9df89d709c
+
+本機 Node 測試只驗證模擬 Access/CWA/AI/TDX、真正 SQLite 的同步交易、
 客戶端資產建置與 Playwright fixture；不能替代 Cloudflare 執行環境及
 實際帳號、授權政策、免費方案或 CWA 網路資料的驗收。

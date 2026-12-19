@@ -66,6 +66,7 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
     const cameraFixture=[[25.0805,121.7812,"https://camera-fixture.thb.gov.tw/good.png","測試可用影像"],[25.0806,121.7812,"https://camera-fixture.thb.gov.tw/fail.png","測試無法預覽"],
       ...Array.from({length:43},(_,i)=>[25.081+i*0.0001,121.7812,"https://camera-fixture.thb.gov.tw/later"+i+".png","候選"+i]),null];
     const privateRequests=[], privateDirectRequests=[];
+    let tdxFixtureStatus=200;
     await p.route("**/*", async (r) => {
       const u = new URL(r.request().url()),
         path = u.pathname;
@@ -90,7 +91,8 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
         return r.fulfill({json:{received:Date.now(),days:Array.from({length:7},(_,i)=>day(i)),points:samples}});
       }
       if(privateFixture && u.hostname === "test.invalid" && path.startsWith("/api/")) {
-        privateRequests.push({path,search:u.search,method:r.request().method()});
+        privateRequests.push({path,search:u.search,method:r.request().method(),auth:r.request().headers().authorization});
+        if(path.startsWith("/api/tdx/cctv/"))return r.fulfill({status:tdxFixtureStatus,json:[{CCTVID:path,PositionLat:25.12,PositionLon:121.4,VideoImageURL:"https://camera-fixture.thb.gov.tw/tdx.png"}]});
         if(path==="/api/brief") return r.fulfill({status:429,json:{code:"daily_quota"}});
         if(path==="/api/cwa/F-A0021-001") return r.fulfill({json:{success:"true",records:{TideForecasts:{Location:[{
           LocationId:"01010101",LocationName:"測試海岸",Latitude:"25.12",Longitude:"121.40",
@@ -100,7 +102,7 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
           ]}]}
         }]}}}});
       }
-      if(privateFixture && (u.hostname==="opendata.cwa.gov.tw"||u.hostname.endsWith(".workers.dev"))) {
+      if(privateFixture && (u.hostname==="opendata.cwa.gov.tw"||u.hostname.endsWith(".workers.dev")||u.hostname==="tdx.transportdata.tw")) {
         privateDirectRequests.push(u.hostname);return r.abort();
       }
       if (u.hostname === "test.invalid" && !path.startsWith("/api/"))
@@ -603,6 +605,29 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
     assert.deepEqual(privateDirectRequests,[]);
     assert.deepEqual(errors,[]);
     console.log("PASS: on-demand tide, reference datum, missing date and mountain guard");
+    const privateTdxCalls=()=>privateRequests.filter(r=>r.path.startsWith("/api/tdx/cctv/"));
+    assert.equal(privateTdxCalls().length,0,"private TDX must not load in background");
+    await p.evaluate(()=>{openSettingsModal();requestPrivateTdxCctv()});
+    await p.waitForFunction(()=>tdxState==="ready" && !tdxRequest);
+    assert.equal(privateTdxCalls().length,3);
+    assert.ok(privateTdxCalls().some(r=>r.path==="/api/tdx/cctv/Freeway"));
+    assert.ok(privateTdxCalls().some(r=>r.path==="/api/tdx/cctv/Highway"));
+    assert.ok(privateTdxCalls().every(r=>!r.search&&!r.auth&&r.method==="GET"));
+    await p.evaluate(()=>{
+      if(tdxCameras.length!==3||tdxCredentials.id||tdxCredentials.secret)throw Error("TDX relay");
+      closeModal("settingsModal");map.setView([23.5,120.8],10);updateAll(true);
+    });
+    await p.waitForTimeout(300);assert.equal(privateTdxCalls().length,3,"map pans must not spend TDX quota");
+    await p.evaluate(()=>{disablePrivateTdxCctv();if(tdxCameras.length||hasTdxCredentials())throw Error("TDX disable");});
+    tdxFixtureStatus=503;
+    await p.evaluate(()=>requestPrivateTdxCctv());
+    await p.waitForFunction(()=>tdxState==="failed"&&!tdxRequest);
+    assert.equal(privateTdxCalls().length,6);
+    assert.match(await p.locator("#privateTdxStatus").textContent(),/尚未啟用/);
+    await p.evaluate(()=>{updateAll(true);disablePrivateTdxCctv()});
+    assert.equal(privateTdxCalls().length,6);
+    assert.deepEqual(privateDirectRequests,[]);assert.deepEqual(errors,[]);
+    console.log("PASS: private TDX on-demand, no client keys, disable and no repeated request");
     await p.close();
   } finally {
     await b.close();

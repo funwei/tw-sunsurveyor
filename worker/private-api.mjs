@@ -1,6 +1,7 @@
 // Direct Worker invocation only. Cloudflare's Static Assets router does not
 // propagate ctx.access. The private build embeds only browser assets instead.
 import { handleBrief } from "./brief.mjs";
+import {createTdxRelay} from "./tdx.mjs";
 import { reservePrivateQuota,utcQuotaRetryAfter } from "./quota.mjs";
 
 const cwaIds = new Set(["O-A0001-001","O-A0003-001","F-A0021-001",
@@ -113,6 +114,7 @@ async function serveCwa(req,env,id,account) {
 }
 
 export function privateWorker(assets) {
+  const serveTdx=createTdxRelay({boundedText,headers:responseHeaders,deny});
   return {
     async fetch(req,env,ctx) {
       const url=new URL(req.url);
@@ -132,6 +134,7 @@ export function privateWorker(assets) {
             authorize:()=>reservePrivateQuota(env,account,"brief"),cors:false,rateKey:"brief:"+account
           });
         }
+        if(path.startsWith("/api/tdx/cctv/"))return serveTdx(req,env,path.slice("/api/tdx/cctv/".length),account);
         const id=path.slice("/api/cwa/".length);
         if(path.startsWith("/api/cwa/") && cwaIds.has(id) && req.method==="GET")
           return serveCwa(req,env,id,account);

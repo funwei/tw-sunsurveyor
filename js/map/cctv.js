@@ -1,7 +1,7 @@
-let roadState = "idle", roadCameras = [];
+let roadState = "idle", roadCameras = [], privateTdxEnabled=false;
 function tdxLocalKeyAllowed(){return typeof privateMode === "undefined" || !privateMode}
 function hasTdxCredentials() {
-  return tdxLocalKeyAllowed() && Boolean(tdxCredentials.id && tdxCredentials.secret);
+  return tdxLocalKeyAllowed()?Boolean(tdxCredentials.id && tdxCredentials.secret):privateTdxEnabled;
 }
 function visibleRoadCameras(bounds, center) {
   const unique = new Map();
@@ -57,7 +57,7 @@ function renderCctvMarkers() {
   const bounds = map.getBounds().pad(0.2);
   const mapCenter = map.getCenter();
   const member = hasTdxCredentials();
-  if (member && tdxState !== "failed" && tdxState !== "loading") {
+  if (tdxLocalKeyAllowed() && member && tdxState !== "failed" && tdxState !== "loading") {
     const wantedCities = getNearbyTdxCities().map(city => city.code);
     if (tdxState === "idle" || wantedCities.some(code => !tdxLoadedCityCodes.has(code)) || !tdxGlobalAttempted) loadTdxCctv();
   }
@@ -124,6 +124,7 @@ function rememberCameraStatus(cam,state){
 function handleCctvMapStatusClick() {
   if (roadState === "failed") roadState = "idle";
   if (hasTdxCredentials()&&(tdxState==="failed"||tdxMessage)) {
+    if(!tdxLocalKeyAllowed()){requestPrivateTdxCctv();return}
     tdxGlobalAttempted=false;tdxLoadedCityCodes.clear();tdxState="idle";tdxMessage="";
   }
   renderCctvMarkers();
@@ -247,6 +248,16 @@ function resetTdxCctv() {
   tdxMessage = "";
 }
 
+function requestPrivateTdxCctv(){
+  if(tdxLocalKeyAllowed()||tdxRequest)return;
+  privateTdxEnabled=true;resetTdxCctv();
+  layerPrefs.cctv=true;saveLayerPrefs();syncLayerCheckboxesUI();
+  loadTdxCctv();updateAll(true);
+}
+function disablePrivateTdxCctv(){
+  if(tdxLocalKeyAllowed())return;
+  privateTdxEnabled=false;resetTdxCctv();updateAll(true);
+}
 function saveTdxSettings() {
   if(!tdxLocalKeyAllowed())return;
   const id = document.getElementById("tdxIdInput").value.trim();
@@ -369,8 +380,9 @@ function getNearbyTdxCameras() {
 }
 
 function updateTdxStatus() {
-  const status = document.getElementById("tdxStatus");
-  let message = tdxMessage || (tdxCredentials.id && tdxCredentials.secret
+  const status = document.getElementById(tdxLocalKeyAllowed()?"tdxStatus":"privateTdxStatus");
+  if(!status)return;
+  let message = tdxMessage || (!tdxLocalKeyAllowed()?(privateTdxEnabled?"TDX 已選用，按手動載入更新。":"TDX 預設關閉，公路局鏡頭仍可使用。"):tdxCredentials.id && tdxCredentials.secret
     ? "已設定 TDX 金鑰。開啟 CCTV 圖層即可載入。"
     : "公路局省道影像免金鑰，直接點地圖 📹。");
   if (tdxState === "loading") message = "TDX 正在查詢國道、省道及附近縣市道路…";
@@ -384,7 +396,8 @@ function updateTdxStatus() {
 
 async function loadTdxCctv() {
   if (tdxRequest || !hasTdxCredentials()) return;
-  const cities = getNearbyTdxCities().filter(city => !tdxLoadedCityCodes.has(city.code));
+  const relay=!tdxLocalKeyAllowed();
+  const cities = getNearbyTdxCities().slice(0,relay?1:4).filter(city => !tdxLoadedCityCodes.has(city.code));
   const includeGlobal = !tdxGlobalAttempted;
   if (!includeGlobal && cities.length === 0) return;
   if (includeGlobal) tdxGlobalAttempted = true;
@@ -396,6 +409,8 @@ async function loadTdxCctv() {
   updateTdxStatus();
   const timeout = setTimeout(() => request.abort(), 20000);
   try {
+    let token="";
+    if(!relay){
     const tokenResponse = await fetch("https://tdx.transportdata.tw/auth/realms/TDXConnect/protocol/openid-connect/token", {
       method: "POST",
       body: new URLSearchParams({
@@ -404,8 +419,9 @@ async function loadTdxCctv() {
       signal: request.signal
     });
     if (!tokenResponse.ok) throw new Error(`TDX 驗證失敗（HTTP ${tokenResponse.status}）`);
-    const token = (await tokenResponse.json()).access_token;
+    token = (await tokenResponse.json()).access_token;
     if (typeof token !== "string" || !token) throw new Error("TDX 未回傳存取權杖");
+    }
 
     const sources = [];
     if (includeGlobal) sources.push(
@@ -414,11 +430,13 @@ async function loadTdxCctv() {
     );
     for (const city of cities) sources.push({ label: city.name, path: `City/${encodeURIComponent(city.code)}`, cityCode: city.code });
     const results = await Promise.allSettled(sources.map(async source => {
-      const url = `https://tdx.transportdata.tw/api/basic/v2/Road/Traffic/CCTV/${source.path}?$format=JSON`;
+      const url = relay?"/api/tdx/cctv/"+source.path:`https://tdx.transportdata.tw/api/basic/v2/Road/Traffic/CCTV/${source.path}?$format=JSON`;
       const response = await fetch(url, {
-        headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
-        signal: request.signal
+        headers: relay?{Accept:"application/json"}:{Authorization:`Bearer ${token}`,Accept:"application/json"},
+        signal: request.signal,...(relay?{credentials:"same-origin",cache:"no-store"}:{})
       });
+      if(relay&&response.status===429)throw Error("TDX 額度或速率已達上限");
+      if(relay&&response.status===503)throw Error("TDX 私人後端尚未啟用或暫時不可用");
       if (!response.ok) throw new Error(`${source.label} HTTP ${response.status}`);
       return { source, cameras: parseTdxCameras(await response.json(), source.label) };
     }));
