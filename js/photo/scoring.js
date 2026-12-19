@@ -42,7 +42,10 @@ function computePhotographyScore(hourlyData, dateStr, hh, elev, remLow = null, s
   const rh = value("relative_humidity_2m");
   const dew = value("dew_point_2m");
   const pop = value("precipitation_probability");
-  const cTotal = Number.isFinite(hourlyData.cloud_cover?.[idx]) ? hourlyData.cloud_cover[idx] : null;
+  const total=hourlyData.cloud_cover?.[idx];
+  const cTotal = Number.isFinite(total)&&total>=0&&total<=100 ? total : null;
+  // External light-path samples follow the same missing/out-of-range guard.
+  remLow=validPhotoWeatherValue("cloud_cover_low",remLow)?remLow:null;
   const cLow = value("cloud_cover_low");
   const cMid = value("cloud_cover_mid");
   const cHigh = value("cloud_cover_high");
@@ -62,7 +65,7 @@ function computePhotographyScore(hourlyData, dateStr, hh, elev, remLow = null, s
   fireScore -= cLow * 0.45;
   if (remLow !== null && Number.isFinite(remLow)) {
     if (remLow < 20) fireScore += 20;
-    else if (remLow > 65) fireScore -= 35;
+    else if (remLow >= 65) fireScore -= 35;
   }
   if (pop >= 50) fireScore -= 30;
   // Fire-cloud color is a twilight phenomenon; suppress misleading daytime/deep-night scores.
@@ -122,7 +125,7 @@ function computePhotographyScore(hourlyData, dateStr, hh, elev, remLow = null, s
     }
   } else if (seaScore !== null && seaScore >= fireScore && seaScore >= 70) {
     tag = "🌊 高山雲海潛力";
-    verdict = `低雲 ${cLow}%，露點差推估離地雲底約 ${Math.round(lclAboveGround)}m；這是潛力指數，不是雲海機率。`;
+    verdict = `低雲 ${cLow}%，露點差近似凝結高度約 ${Math.round(lclAboveGround)}m（相對起始高度，非實測雲底或雲頂）；這是潛力指數，不是雲海機率。`;
     color = "#38bdf8";
   } else if (fireScore >= 72) {
     tag = "🔥 晨昏霞光條件值得留意";
@@ -130,7 +133,7 @@ function computePhotographyScore(hourlyData, dateStr, hh, elev, remLow = null, s
     color = "#f97316";
   } else if (remLow !== null && remLow >= 65) {
     tag = "🧱 遠端低雲牆遮擋";
-    verdict = `遠方 50km 地平線低雲達 ${remLow}%，低空日出／夕陽容易被雲牆擋住。`;
+    verdict = `晨昏方向約 50 km 格點低雲達 ${remLow}%，可能遮擋低空光路；實際取決於雲高及路徑。`;
     color = "#fb923c";
   }
   if (windSpd >= 25) verdict += ` 💨 風速 ${windSpd} km/h，長焦/長曝請降低腳架重心。`;
