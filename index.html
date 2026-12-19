@@ -8,7 +8,7 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   <link rel="stylesheet" href="./css/base.css?v=20261220layer">
 <link rel="stylesheet" href="./css/mobile-reader.css?v=20261220layer">
-<link rel="stylesheet" href="./css/overlays.css?v=20261220cctv"><link rel="stylesheet" href="./css/outlook.css?v=20261220layer"><link rel="stylesheet" href="./css/map-controls.css?v=20261220layer"></head>
+<link rel="stylesheet" href="./css/overlays.css?v=20261220cctv"><link rel="stylesheet" href="./css/outlook.css?v=20261220validation"><link rel="stylesheet" href="./css/map-controls.css?v=20261220layer"></head>
 <body class="mobile-tab-map spot-map-wide">
 
 <div id="toastBox" class="toast-msg"></div>
@@ -183,7 +183,7 @@
         <span id="legendGc">—</span><span class="astro-legend-state" id="legendGcState"></span>
       </button>
     </details>
-<div id="readMoon" class="readCard"></div><section class="readCard" id="moonlessCalendar"><h3 style="font-size:20px">當月無月光銀河</h3><p style="font-size:15px;color:#cbd5e1">天文條件：太陽 ≤ −18°、月亮 ≤ −1°、銀心 ≥ 10°。每 5 分鐘取樣，按時段切換機位日期時間。有完整逐時預報才評 80 分門檻；未評估光害與地形，仍需現場確認。</p><div class="moonless-results"></div></section>    <div class="section-title">☀️🌙🌌 當日詳細天文時刻</div>
+<div id="readMoon" class="readCard"></div><section class="readCard" id="moonlessCalendar"><h3 style="font-size:20px">當月無月光銀河</h3><p style="font-size:15px;color:#cbd5e1">天文條件：太陽 ≤ −18°、月亮 ≤ −1°、銀心 ≥ 10°。每 5 分鐘取樣，按時段切換機位日期時間。有完整逐時預報才評 80 分門檻；未評估光害與地形，仍需現場確認。</p><button type="button" class="readerBtn" onclick="recordNightValidation()">暫存所選銀河整點預報</button><div id="validationNightStatus" class="readMeta" role="status"></div><div class="moonless-results"></div></section>    <div class="section-title">☀️🌙🌌 當日詳細天文時刻</div>
     <div class="grid-2">
       <div class="stat-card">
         <div class="stat-label">🌅 海平面日出 / 🌇 日落</div>
@@ -227,6 +227,16 @@
     </div>
 </section>
 <section data-page="photo"><button type="button" class="outlook-open">全台拍攝條件地圖　火燒雲・雲海 ↗</button>
+<details id="validationPanel" class="readCard" ontoggle="renderValidationJournal()">
+  <summary>私密出景驗證紀錄</summary>
+  <p class="readMeta">在全台拍攝條件地圖或無月光銀河日曆暫存預報，時段結束後可選填觀察結果；未到場且無可信觀測請選「無法確認」。只記錄預設機位、預報與觀察選項，不含 GPS、相片或金鑰。</p>
+  <p class="readMeta">本頁記憶體暫存，重新整理即清空。需要保留時請匯出 JSON，自行妥善保存；檔案未加密，不會自動上傳或同步。</p>
+  <div class="validation-tools">
+    <button id="validationExport" class="readerBtn" type="button" disabled onclick="exportValidationJournal()">匯出 JSON</button>
+    <label class="readerBtn">匯入 JSON<input id="validationImport" type="file" accept=".json,application/json" onchange="importValidationJournal(this)"></label>
+  </div>
+  <div id="validationStatus" class="readMeta" role="status"></div><div id="validationCount" class="readMeta"></div><div id="validationRows"></div>
+</details>
     <details class="map-fire-panel" id="mapFirePanel" ontoggle="onFirePanelToggle()">
       <summary>火燒雲｜出發前預估</summary>
       <div class="map-fire-body">
@@ -821,7 +831,9 @@
 </dialog>
 <script src="./js/photo/outlook-data.js?v=20261219outlook2"></script>
 <script src="./js/data/outlines.js?v=20261219ui"></script>
-<script src="./js/ui/outlook.js?v=20261219outlook2"></script>
+<script src="./js/photo/validation.js?v=20261220validation"></script>
+<script src="./js/ui/validation.js?v=20261220validation"></script>
+<script src="./js/ui/outlook.js?v=20261220validation"></script>
 <script src="./js/app/main.js?v=20261220lightpath"></script>
 <script src="./js/ui/framing.js?v=20261219ui"></script>
 </body>
