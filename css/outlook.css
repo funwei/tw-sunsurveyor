@@ -37,7 +37,7 @@
 #frame{margin:auto;width:min(580px,98vw);max-width:100%;max-height:96dvh;overflow:auto;background:#0b1c2c;color:#eef6ff;border:1px solid #436073;border-radius:16px;padding:12px;font:16px/1.6 system-ui;overscroll-behavior:contain}
 #frame::backdrop{background:#031220df}
 #frame header,#frame .fr-row{display:flex;align-items:center;gap:6px;justify-content:space-between;margin:6px 0}
-#frame header{position:sticky;top:-12px;background:#0b1c2c;padding:6px 0;z-index:1}
+#frame header{position:sticky;top:-12px;background:#0b1c2c;padding:6px 0;z-index:var(--layer-local)}
 #frame :is(button,input,select){min-height:44px;background:#193449;border:1px solid #476478;border-radius:9px;color:inherit;min-width:0;width:auto;cursor:pointer;padding:4px 7px;font:inherit;margin:0}
 #frame :is(label,select,#frame-time,#frame-aim button){flex:1;min-width:0}
 #frame label :is(input,select),#frame-results button,#frame-find{display:block;width:100%;margin:5px 0}
