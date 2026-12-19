@@ -1,3 +1,17 @@
+// Shared display/scoring/export input guard. Missing and out-of-range data
+// are never converted into zero or included in a photography score.
+const PHOTO_WEATHER_LIMITS = {
+  temperature_2m: [-100, 70], relative_humidity_2m: [0, 100],
+  dew_point_2m: [-100, 70], precipitation_probability: [0, 100],
+  cloud_cover_low: [0, 100], cloud_cover_mid: [0, 100], cloud_cover_high: [0, 100],
+  wind_speed_10m: [0, 500], wind_direction_10m: [0, 360]
+};
+function photoWeatherKeys() { return Object.keys(PHOTO_WEATHER_LIMITS); }
+function validPhotoWeatherValue(key, value) {
+  const limits = PHOTO_WEATHER_LIMITS[key];
+  return !!limits && Number.isFinite(value) && value >= limits[0] && value <= limits[1];
+}
+
 function computePhotographyScore(hourlyData, dateStr, hh, elev, remLow = null, sunAlt = 0, moonIllum = 0, moonAlt = -10, gcAlt = -10) {
   const noData = (tag, verdict) => ({
     score: null, fireScore: null, seaScore: null, astroScore: null,
@@ -12,19 +26,15 @@ function computePhotographyScore(hourlyData, dateStr, hh, elev, remLow = null, s
   }
   // Layered cloud data is essential for these photography scores. Never fabricate
   // low/mid/high cloud cover from total cloud cover or silently substitute defaults.
-  const required = [
-    "temperature_2m", "relative_humidity_2m", "dew_point_2m",
-    "precipitation_probability", "cloud_cover_low", "cloud_cover_mid",
-    "cloud_cover_high", "wind_speed_10m", "wind_direction_10m"
-  ];
-  const missing = required.filter(k => !Array.isArray(hourlyData[k]) || !Number.isFinite(hourlyData[k][idx]));
+  const required = photoWeatherKeys();
+  const missing = required.filter(k => !Array.isArray(hourlyData[k]) || !validPhotoWeatherValue(k,hourlyData[k][idx]));
   if (missing.length) {
     const missingNames = missing.map(k => ({
       temperature_2m: "氣溫", relative_humidity_2m: "濕度", dew_point_2m: "露點",
       precipitation_probability: "降雨機率", cloud_cover_low: "低雲", cloud_cover_mid: "中雲",
       cloud_cover_high: "高雲", wind_speed_10m: "風速", wind_direction_10m: "風向"
     }[k] || k));
-    return noData("⚠️ 預報欄位不完整", `缺少${missingNames.join("、")}資料；為避免錯誤評分，這個時段不列入排名。`);
+    return noData("⚠️ 預報欄位不完整", `缺少或異常的${missingNames.join("、")}資料；為避免錯誤評分，這個時段不列入排名。`);
   }
 
   const value = k => hourlyData[k][idx];
