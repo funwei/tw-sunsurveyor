@@ -186,7 +186,7 @@ function syncRegionalWind() {
     visualMode === "map" &&
     (mapContentMode === "weather" || (forecastCloudOverlayActive && mapContentMode === "spot")) &&
     ["wind", "rain", "clouds", "visibility", "tempHumidity"].includes(selectedWeatherLayer) &&
-    !(isMobileViewport() && document.body.classList.contains("mobile-tab-data"));
+    (!!document.body.dataset.view || !isMobileViewport() || !document.body.classList.contains("mobile-tab-data"));
   const panel = document.getElementById("regionalWindLegend");
   panel.hidden = !active;
   if (!active || regionalWindMoving) {
