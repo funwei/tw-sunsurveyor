@@ -284,7 +284,7 @@ async function inspectCompareSpot(refVal, force = false) {
     updateAll(true);
   }
     const [om,cwa]=await Promise.allSettled([loadCompareOpenMeteo(spot,force,controller.signal),
-      cwaApiKey?loadCwaWeekForecast(spot,controller.signal):null]);
+      cwaAvailable()?loadCwaWeekForecast(spot,controller.signal):null]);
     if(serial!==spotCompareRequestSerial||controller.signal.aborted)return;
     spotWeekErrors.delete(key);
     if(cwa.status==='rejected')spotWeekErrors.set(key,cwa.reason.message);
@@ -304,7 +304,7 @@ async function inspectCompareSpot(refVal, force = false) {
     }
     spotCompareMessages.delete(refVal);
 
-    if (cwaApiKey && !cwa) showToast("⚠️ CWA 週預報暫時無法取得；Open‑Meteo 已分開顯示");
+    if (cwaAvailable() && !cwa) showToast("⚠️ CWA 週預報暫時無法取得；Open‑Meteo 已分開顯示");
   } catch (err) {
     if (serial !== spotCompareRequestSerial) return;
     spotCompareMessages.set(refVal, "資料載入失敗：" + String(err?.message || err) + "。未使用其他機位資料替代。");
@@ -1421,4 +1421,4 @@ setNowTime();
 if(!mobileStart)selectSpotFromDropdown();
 readTab("weather");
 if(mobileStart){showReading();smartLocateUser();}
-installPhotoBrief("https://tw-sunsurveyor-ai.funwei-yu.workers.dev/brief");
+installPhotoBrief(privateMode ? new URL("/api/brief",location.origin).href : "https://tw-sunsurveyor-ai.funwei-yu.workers.dev/brief");

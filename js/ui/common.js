@@ -45,7 +45,9 @@ function openModal(id) { document.getElementById(id).style.display = "flex"; }
 function closeModal(id) { document.getElementById(id).style.display = "none"; }
 
 function openSettingsModal() {
-  document.getElementById("cwaKeyInput").value = cwaApiKey;
+  document.getElementById("localApiSettings").hidden = privateMode;
+  document.getElementById("privateApiInfo").hidden = !privateMode;
+  document.getElementById("cwaKeyInput").value = privateMode ? "" : cwaApiKey;
   document.getElementById("inputPlaceName").value = planner.spot.label.replace(/^📍\s*/, "");
   document.getElementById("inputLat").value = planner.spot.lat.toFixed(4);
   document.getElementById("inputLon").value = planner.spot.lon.toFixed(4);

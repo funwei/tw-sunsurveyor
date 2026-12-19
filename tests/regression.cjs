@@ -61,6 +61,8 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
         Now: { Precipitation: 0 },
       },
     }));
+    let privateFixture=false;
+    const privateRequests=[], privateDirectRequests=[];
     await p.route("**/*", async (r) => {
       const u = new URL(r.request().url()),
         path = u.pathname;
@@ -78,8 +80,16 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
         }));
         return r.fulfill({json:{received:Date.now(),days:Array.from({length:7},(_,i)=>day(i)),points:samples}});
       }
-      if (u.hostname === "test.invalid")
-        return r.fulfill({ path: "index.html", contentType: "text/html" });
+      if(privateFixture && u.hostname === "test.invalid" && path.startsWith("/api/")) {
+        privateRequests.push({path,search:u.search,method:r.request().method()});
+        if(path==="/api/brief") return r.fulfill({status:429,json:{code:"daily_quota"}});
+      }
+      if(privateFixture && (u.hostname==="opendata.cwa.gov.tw"||u.hostname.endsWith(".workers.dev"))) {
+        privateDirectRequests.push(u.hostname);return r.abort();
+      }
+      if (u.hostname === "test.invalid" && !path.startsWith("/api/"))
+        return privateFixture ? r.fulfill({body:fs.readFileSync("index.html","utf8").replace("</head>",'<meta name="tw-private-mode" content="1"></head>'),contentType:"text/html"}) :
+          r.fulfill({ path: "index.html", contentType: "text/html" });
       if (path.endsWith("leaflet.js") || path.endsWith("leaflet.css"))
         return r.fulfill({ path: require.resolve("leaflet/dist/" + path.split("/").pop()) });
       if (path.endsWith("towns-10t.json"))
@@ -450,6 +460,40 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
     });
     assert.deepEqual(errors, []);
     console.log("PASS: browser workflow, diverse and degraded data, three viewport sizes");
+    // A separate private-mode reload uses same-origin API without reading
+    // even pre-existing browser credentials. All network requests are mocked.
+    await p.setViewportSize({width:1100,height:800});
+    await p.evaluate(()=>{
+      localStorage.setItem("tw_sunsurveyor_cwa_apikey_v1","CWA-test-do-not-use");
+      localStorage.setItem("tw_ss_tdx_id","test-id");
+      sessionStorage.setItem("tw_ss_tdx_secret","test-secret");
+    });
+    privateFixture=true;
+    await p.goto("https://test.invalid/");
+    await p.waitForFunction(()=>typeof privateMode!=="undefined"&&privateMode&&currentWxData&&freshForecast(currentWxData));
+    await p.evaluate(async()=>{
+      if(cwaApiKey||tdxCredentials.id||tdxCredentials.secret||!cwaAvailable())throw Error("Private mode leaked local credentials");
+      await refreshCwaObservations(true);
+      if(cwaStationsCache?.length<1)throw Error("Private CWA station relay not used");
+      openSettingsModal();
+      if(!document.getElementById("localApiSettings").hidden||document.getElementById("privateApiInfo").hidden)throw Error("Private credentials not hidden");
+    });
+    await p.setViewportSize({width:390,height:844});
+    assert.equal(await p.locator("#cwaKeyInput").isVisible(),false);
+    assert.equal(await p.locator("#tdxSecretInput").isVisible(),false);
+    assert.equal(await p.locator("#privateApiInfo").isVisible(),true);
+    await p.evaluate(async()=>{
+      closeModal("settingsModal");
+      const button=document.querySelector("section.spot-compare-card button");
+      await button.onclick();
+      if(!button.parentElement.textContent.includes("上午8點"))throw Error("Private AI quota message");
+    });
+    assert.ok(privateRequests.some(r=>r.path==="/api/cwa/O-A0001-001"));
+    assert.ok(privateRequests.some(r=>r.path==="/api/brief"&&r.method==="POST"));
+    assert.ok(privateRequests.every(r=>!r.search));
+    assert.deepEqual(privateDirectRequests,[]);
+    assert.deepEqual(errors,[]);
+    console.log("PASS: private mobile mode and same-origin CWA/AI without client keys");
     await p.close();
   } finally {
     await b.close();

@@ -1,0 +1,5 @@
+worker/generated-private-assets.mjs
+.dev.vars*
+.env*
+node_modules/
+.wrangler/

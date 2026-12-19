@@ -15,8 +15,12 @@ try {
   if (raw) customSpots = JSON.parse(raw) || [];
 } catch (e) { customSpots = []; }
 
+// This marker is added only by the isolated private Worker build.
+const privateMode = typeof document !== "undefined" && typeof document.querySelector === "function" &&
+  Boolean(document.querySelector('meta[name="tw-private-mode"][content="1"]'));
 let cwaApiKey = "";
-try { cwaApiKey = localStorage.getItem(STORAGE_KEY_CWA_API) || ""; } catch (e) {}
+if(!privateMode)try { cwaApiKey = localStorage.getItem(STORAGE_KEY_CWA_API) || ""; } catch (e) {}
+function cwaAvailable(){return privateMode || Boolean(cwaApiKey)}
 
 let layerPrefs = {
   fov: true,

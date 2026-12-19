@@ -633,6 +633,8 @@
 <div id="settingsModal" class="modal-backdrop">
   <div class="modal-card">
     <div class="modal-title">⚙️ 進階設定與機位管理</div>
+    <div id="privateApiInfo" hidden class="stat-label" style="margin-bottom:12px;">私人帳號模式：CWA 與 AI 由後端管理，不需輸入金鑰。TDX 尚未接入私人後端，公路局鏡頭仍可使用。</div>
+    <div id="localApiSettings">
     <div style="font-size:13.5px;font-weight:700;color:#60a5fa;margin-bottom:5px;">🔑 中央氣象署 (CWA) 開放資料授權碼</div>
     <div class="stat-label" style="margin-bottom:6px;">金鑰僅儲存於本機瀏覽器，用於抓取鄰近測站實測數據：</div>
     <input type="password" id="cwaKeyInput" placeholder="貼上 CWA- 開頭的授權碼..." />
@@ -655,6 +657,7 @@
     </div>
     <div id="tdxStatus" class="stat-label" role="status" style="margin-bottom:12px;">Client ID 儲存於本機；Client Secret 僅存於本次工作階段。</div>
 
+    </div>
     <div style="font-size:13.5px;font-weight:700;color:#34d399;margin-bottom:5px;">🧭 新增 / 定位自訂機位</div>
     <div style="display:flex;gap:6px;margin-bottom:6px;">
       <input type="text" id="inputPlaceName" placeholder="輸入地點名稱自動帶入座標..." style="margin-bottom:0;flex:1;" onkeydown="if(event.key==='Enter') lookupPlaceInSettings()" />
@@ -714,26 +717,26 @@
 </div>
 
 <script src="./js/data/spots.js?v=20261219ui"></script>
-<script src="./js/app/config.js?v=20261219ui"></script>
-<script src="./js/ui/common.js?v=20261219wind"></script>
+<script src="./js/app/config.js?v=20261220private"></script>
+<script src="./js/ui/common.js?v=20261220private"></script>
 <script src="./js/state.js?v=20261219ui"></script>
 <script src="./js/api/cache.js?v=20261219ui"></script>
-<script src="./js/api/cwa.js?v=20261219cwa"></script>
+<script src="./js/api/cwa.js?v=20261220private"></script>
 <script src="./js/api/openmeteo.js?v=20261219ui"></script>
 <script src="./js/ui/weather.js?v=20261219ui"></script>
 <script src="./js/photo/cloud-sea.js?v=20261219cloudsea"></script>
-<script src="./js/ui/cwa.js?v=20261219cloudsea"></script>
+<script src="./js/ui/cwa.js?v=20261220private"></script>
 <script src="./js/map/core.js?v=20261219ui"></script>
 <script src="./js/photo/framing.js?v=20261219ui"></script>
 <script src="./js/map/light.js?v=20261219ui"></script>
 <script src="./js/map/clouds.js?v=20261219wind"></script>
 <script src="./js/map/wind.js?v=20261219wind"></script>
 <script src="./js/map/astronomy.js?v=20261219ui"></script>
-<script src="./js/ui/photo-brief.js?v=20261219ui"></script>
+<script src="./js/ui/photo-brief.js?v=20261220private"></script>
 <script src="./js/ui/satellite.js?v=20261219ui"></script>
 <script src="./js/ui/moonless-calendar.js?v=20261219ui"></script>
 <script src="./js/photo/scoring.js?v=20261219outlook"></script>
-<script src="./js/map/cctv.js?v=20261219ui"></script>
+<script src="./js/map/cctv.js?v=20261220private"></script>
 <script src="./js/ui/reader.js?v=20261219cloudsea"></script>
 <dialog id="frame" aria-label="取景構圖">
  <header><strong>取景構圖</strong><button id="frame-close">關閉</button></header>
@@ -775,7 +778,7 @@
 <script src="./js/photo/outlook-data.js?v=20261219outlook2"></script>
 <script src="./js/data/outlines.js?v=20261219ui"></script>
 <script src="./js/ui/outlook.js?v=20261219outlook2"></script>
-<script src="./js/app/main.js?v=20261219outlook"></script>
+<script src="./js/app/main.js?v=20261220private"></script>
 <script src="./js/ui/framing.js?v=20261219ui"></script>
 </body>
 </html>

@@ -21,7 +21,11 @@ function weekPhotoHours(spot,w,topic,now=Date.now()){
 }
 function installPhotoBrief(endpoint) {
   const url = new URL(endpoint);
-  if (url.protocol !== "https:" || !url.host.endsWith(".workers.dev") || url.pathname !== "/brief") throw Error("Unexpected endpoint");
+  const member = typeof privateMode !== "undefined" && privateMode;
+  if (url.protocol !== "https:" || (member ?
+      (url.origin !== location.origin || url.pathname !== "/api/brief") :
+      (url.host !== "tw-sunsurveyor-ai.funwei-yu.workers.dev" || url.pathname !== "/brief")) ||
+      url.search || url.hash || url.username || url.password) throw Error("Unexpected endpoint");
   const root=document.createElement("section");
   root.className="spot-compare-card";
   root.innerHTML='<button type="button" class="btn-tool primary" style="min-height:46px;font-size:17px;width:100%">AI 分析目前機位</button><p style="font-size:16px;line-height:1.6;white-space:pre-wrap" role="status"></p><small>僅傳送整點資料，不含地名與座標</small><details><summary>資料與隱私說明</summary><small>按下才傳送逐時預報、整點、海拔及天體角度至 Cloudflare。結果不代表全日預報或現場觀測。</small></details>';
@@ -99,8 +103,18 @@ function installPhotoBrief(endpoint) {
     const request=controller,timer=setTimeout(()=>request.abort(),18000);
     button.disabled=true;output.textContent="正在分析這個時段…";
     try{
-      const response=await fetch(url,{method:"POST",credentials:"omit",referrerPolicy:"no-referrer",headers:{"Content-Type":"application/json"},body:JSON.stringify(data),signal:request.signal});
-      if(!response.ok)throw Error();
+      const response=await fetch(url,{method:"POST",credentials:member?"same-origin":"omit",redirect:member?"error":"follow",referrerPolicy:"no-referrer",headers:{"Content-Type":"application/json"},body:JSON.stringify(data),signal:request.signal});
+      if(!response.ok){
+        if(ticket===generation&&stillCurrent()&&member&&[401,403,429].includes(response.status)){
+          let reason;
+          if(response.status===429)try{reason=(await response.json()).code}catch{}
+          if(ticket===generation&&stillCurrent())output.textContent=response.status===429?
+            (reason==="daily_quota"?"今日私人分析額度已達上限，台灣時間上午8點重設。":"私人分析暫時限流，請稍後再試。"):
+            "私人帳號授權失效，請重新開啟網站。";
+          return;
+        }
+        throw Error();
+      }
       const {text,version}=await response.json();
       if(version!==undefined&&version!==2)throw Error();
       if(typeof text!=="string"||!text.trim())throw Error();
