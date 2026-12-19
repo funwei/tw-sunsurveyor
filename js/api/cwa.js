@@ -171,20 +171,19 @@ function fetchCwaDataset(id) {
   return promise;
 }
 async function requestCwa(id, controller) {
-  const key = normalizeCwaKey(cwaApiKey);
-  if (!key) throw Error("尚未設定 CWA 授權碼");
+  const key = privateMode ? "" : normalizeCwaKey(cwaApiKey);
+  if (!privateMode && !key) throw Error("尚未設定 CWA 授權碼");
   if (Date.now() < cwaRetryAt) throw Error("HTTP 429 限流，請於 " + twStamp(cwaRetryAt) + " 後重試");
   const previous = cwaFailures.get(id);
   if (previous?.until > Date.now()) throw Error(previous.reason);
   const timeout = setTimeout(() => controller.abort("timeout"), 15000);
   try {
     const response = await fetch(
-      "https://opendata.cwa.gov.tw/api/v1/rest/datastore/" +
-        id +
-        "?Authorization=" +
-        encodeURIComponent(key) +
-        "&format=JSON",
-      { signal: controller.signal, cache: "no-store", referrerPolicy: "no-referrer" },
+      privateMode ? "/api/cwa/" + encodeURIComponent(id) :
+        "https://opendata.cwa.gov.tw/api/v1/rest/datastore/" + id +
+        "?Authorization=" + encodeURIComponent(key) + "&format=JSON",
+      { signal: controller.signal, cache: "no-store", referrerPolicy: "no-referrer",
+        credentials: privateMode ? "same-origin" : "omit", redirect: privateMode ? "error" : "follow" },
     );
     if (response.status === 429) {
       cwaRetryAt = Math.max(cwaRetryAt, retryDeadline(response));
@@ -192,7 +191,9 @@ async function requestCwa(id, controller) {
     }
     if (!response.ok)
       throw Error(
-        "HTTP " + response.status + ([401, 403].includes(response.status) ? " 授權被拒" : " 服務錯誤"),
+        "HTTP " + response.status + ([401, 403].includes(response.status) ?
+          (privateMode ? " 登入或帳號授權失效，請重開私人網站" : " 授權被拒") :
+          (privateMode ? " 私人服務暫無法取得資料" : " 服務錯誤")),
       );
     const json = await response.json();
     if (String(json?.success) === "false") throw Error("CWA 拒絕查詢");
