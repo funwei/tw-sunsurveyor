@@ -47,3 +47,10 @@ body.foldTime #foldBtn{bottom:calc(var(--dock) + 6px)}
 @media(max-height:510px){body[data-view=map] .app-layout{padding-bottom:var(--dock)!important}body[data-view=map]:not(.foldTime) .timeline-bar{box-shadow:0 -6px 24px #0009}.fab-stack,.layer-popover{top:58px!important;max-height:calc(100% - 66px)}}
 #readingNav button[data-tab="photo"]{padding-inline:0;min-width:0}
 #readingNav button[data-tab="photo"] span{white-space:nowrap;font-size:min(4.4vw,1em)}
+
+/* Observation evidence card: text conveys state independent of color. */
+.cloud-sea-card{overflow-wrap:anywhere;border-inline-start-width:4px}
+.cloud-sea-details{white-space:pre-line;margin-top:8px}
+body:not(.red-night) .cloud-sea-card[data-level="green"]{border-inline-start-color:#37cfa4}
+body:not(.red-night) .cloud-sea-card[data-level="yellow"]{border-inline-start-color:#eac56a}
+body:not(.red-night) .cloud-sea-card[data-level="orange"]{border-inline-start-color:#f59e66}
