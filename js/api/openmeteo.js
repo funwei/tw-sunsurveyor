@@ -160,10 +160,24 @@ async function fetchHourlyWithFallback(lat, lon) {
   return reqPromise;
 }
 
-function getDesiredRemoteProbeAz(lat, lon, dateStr, mins) {
-  const sunRS =
-    dailyAstroCache.sunRS.rise || dailyAstroCache.sunRS.set
-      ? dailyAstroCache.sunRS
-      : findDailyCrossing(lat, lon, dateStr, getSunPosition, -0.833);
-  return mins < 720 ? (sunRS.rise ? sunRS.rise.az : 90) : sunRS.set ? sunRS.set.az : 270;
+// Cache the actual sunrise/sunset bearings by location AND date, independently
+// of the map's target and its daily astronomy state. No guessed east/west azimuth.
+let remoteProbeSunCache=null;
+function getRemoteProbePoint(lat,lon,dateStr,mins) {
+  if (![lat,lon,mins].every(Number.isFinite)||!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)||mins<0||mins>=1440) return null;
+  const key=lat+","+lon+","+dateStr;
+  if(remoteProbeSunCache?.key!==key){
+    remoteProbeSunCache={key,sunRS:findDailyCrossing(lat,lon,dateStr,getSunPosition,-0.833)};
+  }
+  const phase=mins<720?"rise":"set";
+  const az=remoteProbeSunCache.sunRS?.[phase]?.az;
+  if(!Number.isFinite(az)||az<0||az>360)return null;
+  const [probeLat,probeLon]=projectDestination(lat,lon,az,50);
+  if(![probeLat,probeLon].every(Number.isFinite))return null;
+  return {phase,az,lat:probeLat,lon:probeLon,key:weatherPointKey(probeLat,probeLon)};
+}
+// Exact-coordinate cache only: changing time, date or spot cannot use a
+// previous bearing's forecast, even if its timestamp is still fresh.
+function getRemoteProbeForecast(probe){
+  return probe?wxCache.get(probe.key)??null:null;
 }
