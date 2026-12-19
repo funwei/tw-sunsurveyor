@@ -1,3 +1,38 @@
+// 顯示層統一十六方位；氣象風向是來向，箭頭表示吹往的方向。
+// 1 m/s = 3.6 km/h；靜風時不畫出具誤導性的方向箭頭。
+const WIND_CALM_KMH = 3.6;
+const COMPASS_16 = ["正北 N", "北北東 NNE", "東北 NE", "東北東 ENE", "正東 E", "東南東 ESE", "東南 SE", "南南東 SSE", "正南 S", "南南西 SSW", "西南 SW", "西南西 WSW", "正西 W", "西北西 WNW", "西北 NW", "北北西 NNW"];
+
+function getCompassDirName(az) {
+  if (!Number.isFinite(az)) return "無資料";
+  return COMPASS_16[Math.round((((az % 360) + 360) % 360) / 22.5) % 16];
+}
+
+function validWindDirection(from) {
+  return Number.isFinite(from) && from >= 0 && from <= 360;
+}
+
+function windToDegrees(from) {
+  return validWindDirection(from) ? (from + 180) % 360 : null;
+}
+
+function windBearingText(degrees) {
+  return validWindDirection(degrees) ? getCompassDirName(degrees).split(" ")[0] + " " + degrees + "°" : "無資料";
+}
+
+function validWindSpeed(speed) {
+  return Number.isFinite(speed) && speed >= 0;
+}
+
+function isCalmWind(speed, unit = "km/h") {
+  return validWindSpeed(speed) && speed < (unit === "m/s" ? 1 : WIND_CALM_KMH);
+}
+
+function windDirectionText(from, speed, unit = "km/h") {
+  if (isCalmWind(speed, unit)) return "近靜風（方向不定）";
+  return validWindDirection(from) ? getCompassDirName(from).split(" ")[0] + "風 " + from + "°" : "無資料";
+}
+
 function showToast(msg) {
   const el = document.getElementById("toastBox");
   el.textContent = msg;
