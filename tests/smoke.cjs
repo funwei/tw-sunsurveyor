@@ -145,3 +145,6 @@ require("node:child_process").execFileSync(process.execPath,["--test","tests/wea
 
 // Light-path direction, complete distance samples and valid cloud ranges.
 require("node:child_process").execFileSync(process.execPath,["--test","tests/light-path.test.cjs"],{stdio:"inherit"});
+
+// Marine forecast: official point samples, strict time, units and location.
+require("node:child_process").execFileSync(process.execPath,["--test","tests/marine.test.cjs"],{stdio:"inherit"});
