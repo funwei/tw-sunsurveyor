@@ -20,7 +20,21 @@ function moonlessMonthWindows(lat,lon,month,positions=[getSunPosition,getMoonPos
   }
   return rows;
 }
-let moonlessKey="",moonlessRows=[];
+function moonlessForecastHours(spot,date,window,w,now=Date.now()){
+  if(!Array.isArray(w?.time)||!Number.isFinite(w._received)||now-w._received>=SPOT_WEEK_CACHE_TTL)return [];
+  const result=[];
+  for(let min=Math.ceil(window.start/60)*60;min<=window.end&&min<1440;min+=60){
+    const hh=String(min/60).padStart(2,"0"),stamp=date+"T"+hh+":00";
+    const t=new Date(stamp+":00+08:00");
+    if(t.getTime()<now||!w.time.includes(stamp))continue;
+    const sun=getSunPosition(spot.lat,spot.lon,t),moon=getMoonPosition(spot.lat,spot.lon,t),gc=getGalacticCenterPosition(spot.lat,spot.lon,t);
+    if(sun.alt>-18||moon.alt>-1||gc.alt<10)continue;
+    const score=computePhotographyScore(w,date,hh,spot.elev,null,sun.alt,moon.illum,moon.alt,gc.alt);
+    if(score.dataValid&&Number.isFinite(score.astroScore))result.push({min,score:score.astroScore});
+  }
+  return result;
+}
+let moonlessKey="",moonlessRows=[],moonlessViewKey="",moonlessWeatherRef;
 function renderMoonlessCalendar(){
   const root=document.getElementById("moonlessCalendar");
   if(!root||document.body.dataset.view!=="astro")return;
@@ -33,8 +47,9 @@ function renderMoonlessCalendar(){
   }
   const head=root.querySelector("h3"),body=root.querySelector(".moonless-results");
   head.textContent=month.replace("-"," 年 ")+" 月 · 無月光銀河";
-  if(body.dataset.key===key&&body.dataset.date===date&&body.dataset.clock===planner.clock&&body.dataset.weather===String(currentWxData?.time?.[0]))return;
-  body.dataset.key=key;body.dataset.date=date;body.dataset.clock=planner.clock;body.dataset.weather=String(currentWxData?.time?.[0]);
+  const basis=key+"/"+Math.floor(Date.now()/60000);
+  if(moonlessViewKey===basis&&moonlessWeatherRef===currentWxData)return;
+  moonlessViewKey=basis;moonlessWeatherRef=currentWxData;
   body.replaceChildren();
   const note=document.createElement("p");
   note.textContent=moonlessRows.length?"本月 "+moonlessRows.length+" 天有天文拍攝時段":"本月沒有符合下列天文條件的時段";
@@ -49,6 +64,11 @@ function renderMoonlessCalendar(){
       btn.style.cssText="min-height:42px;font-size:16px";btn.textContent=fmt(w.start)+"–"+fmt(w.end);
       btn.onclick=()=>{chooseDay(row.date);chooseHour(fmt(w.start));setAstroThemeMode("night");};
       wrap.append(btn);
+      const scores=moonlessForecastHours(spot,row.date,w,currentWxData);
+      const hint=document.createElement("small");hint.style.cssText="font-size:14px;color:#cbd5e1";
+      const passing=scores.filter(x=>x.score>=80);
+      hint.textContent=passing.length?"達 80 分："+passing.map(x=>fmt(x.min)+" "+x.score+"分").join("、"):scores.length?"有預報 "+scores.length+" 整點，未達 80 分":"無有效未來整點預報";
+      wrap.append(hint);
     }
     body.append(wrap);
   }
