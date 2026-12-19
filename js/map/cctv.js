@@ -1,6 +1,7 @@
 let roadState = "idle", roadCameras = [];
+function tdxLocalKeyAllowed(){return typeof privateMode === "undefined" || !privateMode}
 function hasTdxCredentials() {
-  return Boolean(tdxCredentials.id && tdxCredentials.secret);
+  return tdxLocalKeyAllowed() && Boolean(tdxCredentials.id && tdxCredentials.secret);
 }
 function visibleRoadCameras(bounds, center) {
   const unique = new Map();
@@ -221,7 +222,7 @@ function closeCctvModal() {
 const TDX_ID_KEY = "tw_ss_tdx_id";
 const TDX_SECRET_KEY = "tw_ss_tdx_secret";
 const tdxCredentials = { id: "", secret: "" };
-try {
+if(tdxLocalKeyAllowed())try {
   tdxCredentials.id = localStorage.getItem(TDX_ID_KEY) || "";
   tdxCredentials.secret = sessionStorage.getItem(TDX_SECRET_KEY) || "";
   // Remove any legacy persistent secret from local storage.
@@ -246,6 +247,7 @@ function resetTdxCctv() {
 }
 
 function saveTdxSettings() {
+  if(!tdxLocalKeyAllowed())return;
   const id = document.getElementById("tdxIdInput").value.trim();
   const secretInput = document.getElementById("tdxSecretInput");
   const secret = secretInput.value.trim() || (id === tdxCredentials.id ? tdxCredentials.secret : "");
@@ -267,6 +269,7 @@ function saveTdxSettings() {
 }
 
 function clearTdxSettings() {
+  if(!tdxLocalKeyAllowed())return;
   tdxCredentials.id = "";
   tdxCredentials.secret = "";
   document.getElementById("tdxIdInput").value = "";
@@ -283,6 +286,7 @@ function clearTdxSettings() {
 }
 
 function enableAndLoadTdx() {
+  if(!tdxLocalKeyAllowed())return;
   if (!tdxCredentials.id || !tdxCredentials.secret) {
     showToast("請先儲存 TDX 金鑰");
     return;
@@ -383,7 +387,7 @@ function updateTdxStatus() {
 }
 
 async function loadTdxCctv() {
-  if (tdxRequest || !tdxCredentials.id || !tdxCredentials.secret) return;
+  if (tdxRequest || !hasTdxCredentials()) return;
   const cities = getNearbyTdxCities().filter(city => !tdxLoadedCityCodes.has(city.code));
   const includeGlobal = !tdxGlobalAttempted;
   if (!includeGlobal && cities.length === 0) return;
