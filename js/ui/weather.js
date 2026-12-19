@@ -4,15 +4,13 @@ async function fetchWeatherForecast(lat, lon, forceRemote = false) {
   lastWxErrorMsg="";
   const dateStr = planner.date;
   const mins = planner.minutes;
-  const desiredAz = getDesiredRemoteProbeAz(lat, lon, dateStr, mins);
-  remoteProbeAz = desiredAz;
-  const [remLat, remLon] = projectDestination(lat, lon, desiredAz, 50.0);
+  const probe = getRemoteProbePoint(lat,lon,dateStr,mins);
+  const remLat=probe?.lat,remLon=probe?.lon,remKey=probe?.key;
   if (forceRemote) remoteWxData = null;
 
   const localKey = weatherPointKey(lat, lon);
-  const remKey = weatherPointKey(remLat, remLon);
 
-  if (!wxCache.has(localKey) && Date.now() >= openMeteoCooldownUntil && isBrowserOnline) {
+  if (probe && !wxCache.has(localKey) && Date.now() >= openMeteoCooldownUntil && isBrowserOnline) {
     try {
       const batchUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(3)},${remLat.toFixed(3)}&longitude=${lon.toFixed(3)},${remLon.toFixed(3)}&hourly=temperature_2m,relative_humidity_2m,dew_point_2m,precipitation_probability,cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,visibility,wind_speed_10m,wind_direction_10m,weather_code,wind_gusts_10m,precipitation&daily=weather_code&forecast_days=7&timezone=Asia%2FTaipei&models=ecmwf_ifs`;
       const batchJson = await safeOpenMeteoFetch(batchUrl, 8000);
@@ -53,6 +51,8 @@ async function fetchWeatherForecast(lat, lon, forceRemote = false) {
     currentWxData = localData;
     updateDataModeBanner();
     renderHourlyWeather();
+    // No calculated event => local forecast only, never guess a direction.
+    if(!probe)return;
     const remoteData = await fetchHourlyWithFallback(remLat, remLon);
     if (revision !== weatherRevision) return;
     remoteWxData = remoteData;
