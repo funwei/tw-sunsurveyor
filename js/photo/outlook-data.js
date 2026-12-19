@@ -31,3 +31,20 @@ function addOutlookBatch(result,batch,data) {
 function hasOutlookData(result) {
   return Object.values(result.points).some(p=>p.periods.some(e=>e.fire!=null||e.warning));
 }
+
+// Normalize both shared snapshots and local refresh results before ranking.
+// Zero is a valid score; absent/invalid values must never become zero.
+function assessOutlookPeriod(sample,date,now=Date.now()) {
+  const unavailable=(reason,min=null)=>({min,fire:null,sea:null,reason});
+  if(sample==null)return unavailable("尚無有效預報");
+  if(typeof sample!=="object"||Array.isArray(sample))return unavailable("預報資料異常");
+  const min=Number.isInteger(sample.min)&&sample.min>=0&&sample.min<=1440?sample.min:null;
+  const past=min!==null&&Date.parse(date+"T00:00:00+08:00")+(min+60)*60000<now;
+  if(past)return unavailable("時段已過",min);
+  if(sample.warning!=null&&typeof sample.warning!=="string")return unavailable("預報資料異常",min);
+  if(sample.warning?.trim())return unavailable(sample.warning.trim(),min);
+  const validScore=n=>Number.isFinite(n)&&n>=0&&n<=100;
+  if(sample.fire==null)return unavailable("逐時資料不足",min);
+  if(!validScore(sample.fire)||min===null)return unavailable("預報資料異常",min);
+  return {min,fire:sample.fire,sea:validScore(sample.sea)?sample.sea:null,reason:""};
+}
