@@ -7,8 +7,8 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   <link rel="stylesheet" href="./css/base.css?v=20261219ui">
-<link rel="stylesheet" href="./css/mobile-reader.css?v=20261219cloudsea">
-<link rel="stylesheet" href="./css/overlays.css?v=20261219ui"><link rel="stylesheet" href="./css/outlook.css?v=20261219outlook2"><link rel="stylesheet" href="./css/map-controls.css?v=20261219ui"></head>
+<link rel="stylesheet" href="./css/mobile-reader.css?v=20261220split">
+<link rel="stylesheet" href="./css/overlays.css?v=20261219ui"><link rel="stylesheet" href="./css/outlook.css?v=20261219outlook2"><link rel="stylesheet" href="./css/map-controls.css?v=20261220split"></head>
 <body class="mobile-tab-map spot-map-wide">
 
 <div id="toastBox" class="toast-msg"></div>
@@ -16,8 +16,17 @@
 <div class="app-layout">
   <!-- 左側 / 數據與決策儀表板 -->
   <div class="control-panel">
+    <section class="split-summary" aria-label="所選時段氣象摘要">
+      <strong id="compactSpot">目前機位</strong>
+      <div class="compact-state" id="compactForecastState">預報尚未載入</div>
+      <div class="split-metrics">
+        <div>低雲<b id="compactLow">—</b></div><div>中雲<b id="compactMid">—</b></div><div>高雲<b id="compactHigh">—</b></div>
+        <div>雨率<b id="compactRain">—</b></div><div>風速<b id="compactWind">—</b></div><div>能見度<b id="compactVisibility">—</b></div>
+      </div>
+    </section>
+    <div class="readTools split-date"><input type="date" aria-label="選擇日期" id="readDate" onchange="chooseDay(this.value)"><input type="time" aria-label="選擇時間" id="readTime" onchange="chooseHour(this.value)"></div>
     <div class="panel-header">
-      <h1>TW-SunSurveyor · 大字版</h1>
+      <h1>TW-SunSurveyor</h1>
       <div style="display:flex;gap:5px;">
         <button class="btn-tool" id="btnLocateTop" onclick="smartLocateUser()">📍 定位</button>
         <button class="btn-tool" onclick="toggleRedNight()">🔴 紅光</button>
@@ -52,7 +61,6 @@
       <div class="stat-val" id="coordDisplay">25.0805°N, 121.7812°E ｜ 海拔 757m</div>
       <div class="stat-sub" id="dataModeBanner" style="color:#38bdf8;">🌐 資料模式：線上即時預報與 DEM 查詢</div>
     </div></details>
-<div class="readTools"><input type="date" aria-label="選擇日期" id="readDate" onchange="chooseDay(this.value)"><input type="time" aria-label="選擇時間" id="readTime" onchange="chooseHour(this.value)"></div>
 <section data-page="weather"><button type="button" class="outlook-open">全台拍攝條件地圖　火燒雲・雲海 ↗</button>
 <button type="button" class="readerBtn frame-open">取景構圖・搜尋懸日月</button><details id="aimPanel">
 <summary class="readSummary" id="aimTitle">🎯 指定拍攝目標 ▾</summary>
@@ -742,18 +750,18 @@
 <script src="./js/photo/cloud-sea.js?v=20261219cloudsea"></script>
 <script src="./js/ui/cwa.js?v=20261220tide"></script>
 <script src="./js/ui/tide.js?v=20261220tide"></script>
-<script src="./js/map/core.js?v=20261219ui"></script>
+<script src="./js/map/core.js?v=20261220split"></script>
 <script src="./js/photo/framing.js?v=20261219ui"></script>
 <script src="./js/map/light.js?v=20261219ui"></script>
 <script src="./js/map/clouds.js?v=20261219wind"></script>
-<script src="./js/map/wind.js?v=20261219wind"></script>
+<script src="./js/map/wind.js?v=20261220split"></script>
 <script src="./js/map/astronomy.js?v=20261219ui"></script>
 <script src="./js/ui/photo-brief.js?v=20261220private"></script>
 <script src="./js/ui/satellite.js?v=20261219ui"></script>
 <script src="./js/ui/moonless-calendar.js?v=20261219ui"></script>
 <script src="./js/photo/scoring.js?v=20261219outlook"></script>
 <script src="./js/map/cctv.js?v=20261220private"></script>
-<script src="./js/ui/reader.js?v=20261220tide"></script>
+<script src="./js/ui/reader.js?v=20261220split"></script>
 <dialog id="frame" aria-label="取景構圖">
  <header><strong>取景構圖</strong><button id="frame-close">關閉</button></header>
  <div id="frame-title"></div>
@@ -794,7 +802,7 @@
 <script src="./js/photo/outlook-data.js?v=20261219outlook2"></script>
 <script src="./js/data/outlines.js?v=20261219ui"></script>
 <script src="./js/ui/outlook.js?v=20261219outlook2"></script>
-<script src="./js/app/main.js?v=20261220private"></script>
+<script src="./js/app/main.js?v=20261220split"></script>
 <script src="./js/ui/framing.js?v=20261219ui"></script>
 </body>
 </html>
