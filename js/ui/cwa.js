@@ -223,6 +223,9 @@ function updateCwaObservationSummary() {
           ? "—（缺值）"
           : `${rainNumber.toFixed(1)} mm`;
   const time = station.ObsTime?.DateTime || station.ObsTime?.dateTime || "";
+  const age=Math.floor((Date.now()-parseCwaTaiwanTime(time))/60000);
+  const ageText=Number.isFinite(age)&&age>=0?"距今 "+age+" 分鐘":"觀測時間待確認";
+  const difference=Number.isFinite(nearest.elev)&&Number.isFinite(planner.spot.elev)?" · 與機位高差 "+Math.round(Math.abs(nearest.elev-planner.spot.elev))+" m":"";
   const timeText = time ? time.replace("T", " ").slice(0, 16) : "時間缺值";
   const name =
     typeof station.StationName === "string"
@@ -231,7 +234,7 @@ function updateCwaObservationSummary() {
   const tempText = temp === null ? "—" : `${temp.toFixed(1)}°C`;
   const humidityText = humidity === null ? "—" : `${humidity.toFixed(0)}%`;
   const windText = wind === null ? "—" : `${(wind * 3.6).toFixed(1)} km/h`;
-  el.textContent = `📡 CWA 鄰站實測｜海拔 ${nearest.elev ?? "暫無資料"} m · ${Date.now() - cwaLastFetchTime >= 300000 ? "快取過期 · " : ""}${name}（距 ${nearest.distanceKm.toFixed(1)} km）｜觀測 ${timeText}｜取得 ${new Date(cwaLastFetchTime).toLocaleString("zh-TW", { timeZone: "Asia/Taipei", hour12: false })}｜${tempText}／濕度 ${humidityText}／風 ${windText}／觀測日累積雨量 ${rainText}`;
+  el.textContent = `📡 CWA 鄰站實測｜海拔 ${nearest.elev ?? "暫無資料"} m · ${Date.now() - cwaLastFetchTime >= 300000 ? "快取過期 · " : ""}${name}（距 ${nearest.distanceKm.toFixed(1)} km）${difference}｜觀測 ${timeText}（${ageText}）｜取得 ${new Date(cwaLastFetchTime).toLocaleString("zh-TW", { timeZone: "Asia/Taipei", hour12: false })}｜${tempText}／濕度 ${humidityText}／風 ${windText}／觀測日累積雨量 ${rainText}`;
 }
 
 function renderCwaNearestStations() {

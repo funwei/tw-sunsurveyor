@@ -45,3 +45,5 @@ body.foldTime #foldBtn{bottom:calc(var(--dock) + 6px)}
 #readMoon svg{float:right;width:76px;margin-left:8px}
 @media(max-width:480px){.control-panel .score-top-row{flex-wrap:wrap}.control-panel .search-place-row input{min-width:0}.control-panel .panel-header>div{width:100%;justify-content:space-between}.control-panel .panel-header button{padding:0 7px}.control-panel .filter-chips-row{grid-template-columns:1fr}}
 @media(max-height:510px){body[data-view=map] .app-layout{padding-bottom:var(--dock)!important}body[data-view=map]:not(.foldTime) .timeline-bar{box-shadow:0 -6px 24px #0009}.fab-stack,.layer-popover{top:58px!important;max-height:calc(100% - 66px)}}
+#readingNav button[data-tab="photo"]{padding-inline:0;min-width:0}
+#readingNav button[data-tab="photo"] span{white-space:nowrap;font-size:min(4.4vw,1em)}

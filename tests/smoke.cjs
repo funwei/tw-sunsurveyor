@@ -55,3 +55,18 @@ run('hours.relative_humidity_2m.fill(99);addOutlookBatch(example,[point],[respon
 assert.match(run('Object.values(example.points)[0].periods[0].warning'),/結露/);
 assert.equal(run('Object.values(example.points)[0].periods[0].sea'),null);
 console.log('PASS: forecast expiry, fog, moonlight, twilight selection and map data');
+run(src("js/photo/framing.js"));
+const horizontal=run("lensAngles(24,36,24).horizontal");
+assert.ok(Math.abs(horizontal-73.74)<.01);
+assert.equal(horizontal,run("lensAngles(24,36,24,true).vertical"));
+assert.ok(run("lensAngles(24,23.5,15.6).horizontal")<horizontal);
+assert.ok(Math.abs(run("sightOffset({az:359,alt:0},1,0).angle")-2)<.0001);
+assert.equal(run("closestFrame(point,0,{az:0,alt:0},(lat,lon,t)=>({az:0,alt:(+t/60000-333)*.01})).min"),333);
+assert.equal(run("example.days.length"),7);
+assert.equal(run("Object.values(example.points)[0].periods.length"),14);
+run(src("js/ui/photo-brief.js"));
+assert.equal(run('weekPhotoHours(point,{...hours,_received:now},"fireScore",now).length'),0);
+run('hours.relative_humidity_2m.fill(60);hours.cloud_cover_high.fill(45);hours.cloud_cover_mid.fill(25)');
+assert.equal(run('weekPhotoHours(point,{...hours,_received:now},"fireScore",now).length'),1);
+assert.equal(run('weekPhotoHours(point,{...hours,_received:now},"fireScore",now+1800000).length'),0);
+console.log("PASS: framing, angle wrap, seven-day ranking");

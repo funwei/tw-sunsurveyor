@@ -84,6 +84,18 @@ function renderCctvMarkers() {
 }
 
 const cctvAvailability = new Map();
+// Briefly reuse successful image probes. Never cache streams or credentials on disk.
+const recentCctvImages = new Map();
+function keepCameraProbe(key,check){
+  const expire=()=>{
+    if(recentCctvImages.get(key)?.check!==check)return;
+    recentCctvImages.delete(key);
+    check.dispose();
+  };
+  recentCctvImages.set(key,{check,expire,at:Date.now()});
+  setTimeout(expire,15000);
+  if(recentCctvImages.size>8)recentCctvImages.values().next().value.expire();
+}
 let cctvChecksRunning = 0;
 let cctvPreview = null;
 
@@ -157,7 +169,7 @@ function checkCctvSources(cameras) {
     cctvChecksRunning++;
     const check = loadCctvMedia(cam);
     check.ready.then(ok => {
-      check.dispose();
+      if(ok&&cam.imgUrl)keepCameraProbe(key,check);else check.dispose();
       cctvChecksRunning--;
       cctvAvailability.set(key, ok ? "ready" : "unavailable");
       renderCctvMarkers();
@@ -169,7 +181,11 @@ async function openCctvPreview(cam) {
   const key = cctvSourceKey(cam);
   if (cctvAvailability.get(key) !== "ready") return;
   closeCctvModal();
-  const preview = loadCctvMedia(cam, true);
+  const cached=recentCctvImages.get(key);
+  if(cached&&Date.now()-cached.at>=15000)cached.expire();
+  const hit=recentCctvImages.get(key);
+  recentCctvImages.delete(key);
+  const preview=hit?.check??loadCctvMedia(cam,true);
   cctvPreview = preview;
   const ready = await preview.ready;
   if (cctvPreview !== preview) return;
@@ -189,7 +205,7 @@ async function openCctvPreview(cam) {
   preview.media.addEventListener("error", hideUnavailableCamera, { once: true });
   document.getElementById("cctvMedia").replaceChildren(preview.media);
   document.getElementById("cctvModalTitle").textContent = `📹 ${cam.name}`;
-  document.getElementById("cctvModalSub").textContent = `座標：${cam.lat.toFixed(4)}°N, ${cam.lon.toFixed(4)}°E`;
+  document.getElementById("cctvModalSub").textContent = `座標：${cam.lat.toFixed(4)}°N, ${cam.lon.toFixed(4)}°E · ${hit?"最近 15 秒內取得":"剛取得"}，影像拍攝時間待確認`;
   document.getElementById("cctvExtLink").href = cam.pageUrl;
   openModal("cctvPreviewModal");
 }

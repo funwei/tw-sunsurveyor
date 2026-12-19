@@ -43,15 +43,15 @@ function updateMapOverlays(sun, moon, gc, sunRS) {
   }
 
   const camAz = parseInt(document.getElementById("camAzSlider").value, 10);
-  const focalMm = parseFloat(document.getElementById("focalSelect").value);
-  const hfovDeg = 2.0 * Math.atan(36.0 / (2.0 * focalMm)) * DEG;
+  const hfovDeg = cameraLens().horizontal;
   const rayFraction = mapGuideFraction();
   const baseRayKm = mapGuideDistance(camAz, rayFraction);
   const showSpotLines = mapContentMode === "spot";
 
   if (showSpotLines && layerPrefs.fov) {
     const fovPts = [[planner.spot.lat, planner.spot.lon]];
-    for (let a = camAz - hfovDeg / 2; a <= camAz + hfovDeg / 2; a += Math.max(1, hfovDeg / 16)) {
+    for (let step=0; step<=16; step++) {
+      const a=camAz-hfovDeg/2+step*hfovDeg/16;
       fovPts.push(projectDestination(planner.spot.lat, planner.spot.lon, a, baseRayKm));
     }
     fovPts.push([planner.spot.lat, planner.spot.lon]);

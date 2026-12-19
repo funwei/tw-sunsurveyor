@@ -14,22 +14,28 @@
   function periods() {
     const old = period.value;
     period.replaceChildren();
-    for(let i=0;i<3;i++)for(const part of ["dawn","dusk"]){
+    for(let i=0;i<7;i++)for(const part of ["dawn","dusk"]){
       const date=day(i);
       period.add(new Option(date.slice(5)+" "+(part==="dawn"?"晨光":"夕光"),date+"/"+part));
     }
+    period.add(new Option("七天條件排名","best"));
     const hour = new Date(Date.now()+28800000).getUTCHours();
     period.selectedIndex=hour<6?0:hour<18?1:2;
     if([...period.options].some(o=>o.value===old))period.value=old;
   }
 
-  function row(spot) {
-    const [date,part]=period.value.split("/");
+  function row(spot,value=period.value) {
+    if(value==="best"){
+      const all=[...period.options].slice(0,-1).map(o=>row(spot,o.value));
+      const top=all.sort((a,b)=>b.rank-a.rank)[0];
+      return top.rank>=0?top:{...top,reason:"七天內無可排名時段",min:null};
+    }
+    const [date,part]=value.split("/");
     const point=snapshot?.points?.[key(spot)];
-    const elev=spot.elev??point?.elev??null;
+    const elev=spot.elev??(Number.isFinite(point?.elev)?point.elev:null);
     const saved=local.get(key(spot));
     let sample, received;
-    if(freshForecast(saved)){
+    if(freshForecast(saved)&&saved._received>=(snapshot?.received??0)){
       const e=evaluateSpotCompare({...spot,elev},saved,date,part);
       sample={min:e.eventMin,fire:e.fireScore,sea:e.seaScore,warning:e.warning};
       received=saved._received;
@@ -41,9 +47,9 @@
     const past=Number.isFinite(sample?.min)&&Date.parse(date+"T00:00:00+08:00")+(sample.min+60)*60000<Date.now();
     const reason=past?"時段已過":sample?.warning||(!sample?"尚無有效預報":!Number.isFinite(sample.fire)?"逐時資料不足":"");
     const fire=reason?null:sample.fire;
-    const sea=reason?null:sample.sea;
+    const sea=reason||!Number.isFinite(sample.sea)?null:sample.sea;
     const rank=mode.value==="both"?Math.max(fire??-1,sea??-1):(mode.value==="sea"?sea:fire)??-1;
-    return {spot,elev,received,min:sample?.min,fire,sea,rank,reason};
+    return {spot,elev,received,date,part,min:sample?.min,fire,sea,rank,reason};
   }
 
   function scores(r,both=false){
@@ -81,13 +87,14 @@
     if(!r){ card.textContent="沒有相符機位";return; }
     const {spot,elev,min,received}=r;
     const height=elev==null?"海拔未知":(spot.elev==null?"模式估高 ":"海拔 ")+Math.round(elev)+" m";
-    const meta=[height,Number.isFinite(min)?fmtMinToHHMM(min):"",r.reason,
+    const meta=[height,r.min!=null?r.date.slice(5)+(r.part==="dawn"?" 晨光":" 夕光"):"",Number.isFinite(min)?fmtMinToHHMM(min):"",r.reason,
       !r.reason&&r.sea==null?"雲海未評估":"",received?"取得 "+twStamp(received):""].filter(Boolean);
     card.innerHTML="<strong>"+escapeHtmlStr(name(spot))+"</strong><br>火燒雲 / 雲海　"+scores(r,true)+"<br><small>"+escapeHtmlStr(meta.join(" · "))+"</small><br>";
     const use=document.createElement("button");
     use.textContent="帶到機位地圖";
+    use.disabled=period.value==="best"&&r.rank<0;
     use.onclick=()=>{
-      const [date,part]=period.value.split("/");
+      const {date,part}=r;
       const event=findDailyCrossing(spot.lat,spot.lon,date,getSunPosition,-.833)[part==="dawn"?"rise":"set"];
       dialog.close();
       planner.selectTime(date,event?.min??planner.minutes);
@@ -109,63 +116,98 @@
       }
     };
     card.append(use,check);
+    const choices=[...period.options].slice(0,-1).map(o=>row(spot,o.value))
+      .filter(item=>item.rank>=0).sort((a,b)=>b.rank-a.rank).slice(0,3);
+    if(choices.length){
+      const strip=document.createElement("div");
+      strip.className="ol-options";
+      for(const item of choices){
+        const btn=document.createElement("button");
+        btn.innerHTML=item.date.slice(5)+(item.part==="dawn"?" 晨":" 夕")+"<br>"+scores(item);
+        btn.onclick=()=>{period.value=item.date+"/"+item.part;render()};
+        strip.append(btn);
+      }
+      card.append(document.createElement("br"),"本機位七天條件排名",strip);
+    }
   }
 
   function render(){
     const q=normalize(search.value);
-    visible=TAIWAN_SPOTS.filter(s=>normalize(s.name).includes(q)).map(row).sort((a,b)=>b.rank-a.rank);
+    visible=TAIWAN_SPOTS.filter(s=>normalize(s.name).includes(q)).map(s=>row(s)).sort((a,b)=>b.rank-a.rank);
     const current=visible.find(r=>r.spot===selected)??visible[0];
     selected=current?.spot;
     detail(current);
     el("count").textContent=visible.length+" 個機位 · 可排名 "+visible.filter(r=>r.rank>=0).length+" 個"+(mode.value==="both"?" · 按較高分排序":"");
+    const scroll=el("list").scrollTop;
     el("list").replaceChildren(...visible.map(r=>{
       const btn=document.createElement("button");
       btn.innerHTML="<strong>"+scores(r)+"</strong>"+escapeHtmlStr(name(r.spot));
+      if(period.value==="best"&&r.rank>=0)btn.append(document.createElement("br"),r.date.slice(5)+(r.part==="dawn"?" 晨光 ":" 夕光 ")+fmtMinToHHMM(r.min));
       if(r.reason||r.rank<0)btn.append(document.createElement("br"),r.reason||"海拔未達門檻或未知");
       btn.onclick=()=>pick(r,true);
       return btn;
     }));
+    el("list").scrollTop=scroll;
     pins();
     if(!loading)el("status").textContent=!snapshot?"摘要暫不可用，可單點查詢":freshForecast({_received:snapshot.received})?
       "全台摘要取得於 "+twStamp(snapshot.received):"摘要已過期，僅保留有效單點查詢";
   }
 
-  let lastRequest = 0;
+  const storageKey="tw_outlook_week_v1";
+  const current=data=>data?.days?.length===7&&data.days[0]===day(0)&&
+    freshForecast({_received:data.received})&&TAIWAN_SPOTS.every(s=>data.points?.[key(s)]?.periods?.length===14);
+  let lastRequest=0, controller;
   async function refresh(manual=false){
-    if(manual && Date.now()-lastRequest<60000){
-      el("status").textContent="請稍候一分鐘再更新全台預報";
+    if(loading||!dialog.open||document.hidden)return;
+    if(!manual&&current(snapshot))return;
+    if(Date.now()-lastRequest<60000){
+      if(manual)el("status").textContent="請稍候一分鐘再更新全台預報";
       return;
     }
-    if(loading)return;
     loading=true;
+    controller=new AbortController();
+    const {signal}=controller;
     el("refresh").disabled=true;
-    el("status").textContent="讀取全台摘要…";
+    el("status").textContent="讀取七天摘要…";
     let failed=false;
     try{
-      if(manual){
-        lastRequest=Date.now();
-        const next=newOutlook();
-        for(let i=0;i<TAIWAN_SPOTS.length;i+=20){
-          if(!dialog.open)return;
-          const batch=TAIWAN_SPOTS.slice(i,i+20);
-          el("status").textContent="更新全台預報 "+i+" / "+TAIWAN_SPOTS.length;
-          addOutlookBatch(next,batch,await safeOpenMeteoFetch(outlookQuery(batch),15000));
-        }
-        if(!hasOutlookData(next))throw Error();
-        snapshot=next;
-        local.clear();
-        return;
+      if(!manual){
+        try{
+          const saved=JSON.parse(localStorage.getItem(storageKey));
+          if(current(saved)){snapshot=saved;return}
+        }catch{}
+        try{
+          const response=await fetch("./data/photo-outlook.json",{cache:"no-store",signal:AbortSignal.timeout(7000)});
+          const data=await response.json();
+          if(signal.aborted)return;
+          if(response.ok&&current(data)){snapshot=data;return}
+        }catch{}
       }
-      if(snapshot && freshForecast({_received:snapshot.received}))return;
-      const response=await fetch("./data/photo-outlook.json",{cache:"no-store",signal:AbortSignal.timeout(10000)});
-      if(!response.ok)throw Error();
-      const data=await response.json();
-      if(Array.isArray(data.days)&&data.points&&Number.isFinite(data.received))snapshot=data;
-    }catch{failed=true}
+      if(signal.aborted)return;
+      lastRequest=Date.now();
+      const next=newOutlook();
+      for(let i=0;i<TAIWAN_SPOTS.length;i+=20){
+        const batch=TAIWAN_SPOTS.slice(i,i+20);
+        el("status").textContent="更新七天預報 "+i+" / "+TAIWAN_SPOTS.length;
+        const data=await safeOpenMeteoFetch(outlookQuery(batch),15000,signal);
+        if(signal.aborted)return;
+        addOutlookBatch(next,batch,data);
+        await new Promise(resolve=>setTimeout(resolve,0));
+      }
+      if(!current(next)||!hasOutlookData(next))throw Error();
+      snapshot=next;
+      local.clear();
+      try{localStorage.setItem(storageKey,JSON.stringify(next))}catch{}
+    }catch{failed=!signal.aborted}
     finally{
       loading=false;
       el("refresh").disabled=false;
-      if(dialog.open){periods();render();if(failed)el("status").prepend("更新失敗 · ")}
+      if(signal.aborted)lastRequest=0;
+      if(dialog.open){
+        periods();render();
+        if(failed)el("status").prepend("更新失敗 · ");
+        if(signal.aborted)refresh();
+      }
     }
   }
 
@@ -194,9 +236,12 @@
     selected=null;
     render();
     refresh();
-    timer=setInterval(()=>{periods();render()},60000);
+    timer=setInterval(()=>{periods();render();refresh()},60000);
   });
-  dialog.onclose=()=>clearInterval(timer);
+  dialog.onclose=()=>{clearInterval(timer);controller?.abort()};
+  document.addEventListener("visibilitychange",()=>{
+    if(dialog.open&&!document.hidden){periods();render();refresh()}
+  });
   el("close").onclick=()=>dialog.close();
   el("home").onclick=()=>{search.value="";selected=null;home();render()};
   el("refresh").onclick=()=>refresh(true);

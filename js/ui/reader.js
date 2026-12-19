@@ -104,6 +104,7 @@ function refreshReadingTime(){
  if(!freshForecast(currentWxData) || (remoteWxData && !freshForecast(remoteWxData)))renderHourlyWeather();
  const target=rd("homeLight");
  if(target)target.innerHTML=lightBrief(currentWxData,planner.date,ensureDailyAstroCache(planner.date).sunRS);
+ updateCwaObservationSummary();
  renderMoonlessCalendar();
 }
 document.addEventListener("visibilitychange",refreshReadingTime);

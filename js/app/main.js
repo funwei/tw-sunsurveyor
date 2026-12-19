@@ -857,8 +857,7 @@ function drawRadarCanvas(sun, moon, gc, sunRS, moonRS, sunTrack, gcTrack) {
   }
 
   const camAz = parseInt(document.getElementById("camAzSlider").value, 10);
-  const focalMm = parseFloat(document.getElementById("focalSelect").value);
-  const hfovDeg = 2.0 * Math.atan(36.0 / (2.0 * focalMm)) * DEG;
+  const hfovDeg = cameraLens().horizontal;
   ctx.beginPath();
   ctx.moveTo(cx, cy);
   ctx.arc(cx, cy, R, (camAz - hfovDeg / 2 - 90) * RAD, (camAz + hfovDeg / 2 - 90) * RAD);

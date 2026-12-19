@@ -60,10 +60,10 @@ const { chromium } = require("playwright-core"),
         if (u.hostname === "test.invalid" && /^\/(js|css)\/[a-z0-9/-]+\.(js|css)$/.test(path))
           return r.fulfill({ path: path.slice(1) });
         if (path === "/data/photo-outlook.json") {
-          const samples = Object.fromEntries(Object.values(points).map(({lat,lon})=>[lat+"_"+lon,{
-            elev:900,periods:Array(6).fill({min:380,fire:68,sea:72,warning:""})
+          const samples = Object.fromEntries(require("node:vm").runInNewContext(fs.readFileSync("js/data/spots.js","utf8")+";TAIWAN_SPOTS").map(({lat,lon})=>[lat+"_"+lon,{
+            elev:900,periods:Array(14).fill({min:380,fire:68,sea:72,warning:""})
           }]));
-          return r.fulfill({json:{received:Date.now(),days:[day(0),day(1),day(2)],points:samples}});
+          return r.fulfill({json:{received:Date.now(),days:Array.from({length:7},(_,i)=>day(i)),points:samples}});
         }
         if (u.hostname === "test.invalid")
           return r.fulfill({ path: "index.html", contentType: "text/html" });
@@ -138,8 +138,22 @@ const { chromium } = require("playwright-core"),
           }finally{window.fetch=original;w._received=Date.now()}
         });
         await p.setViewportSize({width:390,height:844});
+        await p.evaluate(()=>setMapTarget(planner.spot.lat+0.01,planner.spot.lon+0.05,820,"test"));
+        await p.click(".frame-open:visible",{timeout:3000});
+        await p.selectOption("#frame-sensor","23.5,15.6");
+        await p.selectOption("#frame-pose","vertical");
+        await p.selectOption("#frame-mm","200");
+        assert.ok(await p.evaluate(()=>cameraLens().horizontal<cameraLens().vertical));
+        await p.click("#frame-aim button:last-child",{timeout:2000});
+        await p.click("#frame-find",{timeout:2000});
+        await p.waitForFunction(()=>/符合/.test(document.querySelector("#frame-results").textContent),null,{timeout:10000});
+        await p.click("#frame-close");
+        await p.evaluate(()=>{clearTarget();rd("frame-sensor").selectedIndex=0;rd("frame-pose").selectedIndex=0;rd("focalSelect").value="24"});
         await p.click(".outlook-open:visible",{timeout:3000});
         await p.waitForSelector("#ol-status:has-text('全台摘要取得')",{timeout:3000});
+        await p.selectOption("#ol-period","best");
+        assert.equal(await p.locator("#ol-period option").count(),15);
+        assert.equal(await p.locator(".ol-options button").count(),3);
         await p.selectOption("#ol-period",{index:2});
         await p.selectOption("#ol-mode","sea");
         assert.equal(await p.locator("#ol-list button").count(),98);

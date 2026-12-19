@@ -1,18 +1,68 @@
-// Single-hour AI photo briefing.
+// Rank locally, keeping at most one eligible hour per Taiwan civil day.
+function weekPhotoHours(spot,w,topic,now=Date.now()){
+  if(!freshForecast(w,now))return [];
+  const days=new Map(), today=new Date(now+28800000).toISOString().slice(0,10);
+  const end=Date.parse(today+"T00:00:00+08:00")+7*86400000;
+  for(const stamp of w.time||[]){
+    const instant=new Date(stamp+":00+08:00");
+    if(!Number.isFinite(+instant)||instant<now||instant>=end)continue;
+    const [date,clock]=stamp.split("T"),hour=clock.slice(0,2);
+    const pos=fn=>fn(spot.lat,spot.lon,instant);
+    const sun=pos(getSunPosition),moon=pos(getMoonPosition),gc=pos(getGalacticCenterPosition);
+    if(topic==="astroScore" ? (sun.alt>-18||moon.alt>-1||gc.alt<10) : (sun.alt < -12||sun.alt>6))continue;
+    if(topic==="seaScore"&&!(spot.elev>=600))continue;
+    const result=computePhotographyScore(w,date,hour,spot.elev,null,sun.alt,moon.illum,moon.alt,gc.alt);
+    const score=result[topic];
+    if(!Number.isFinite(score)||result.isFog||score<(topic==="astroScore"?80:65)||
+       w.precipitation_probability[w.time.indexOf(stamp)]>=50)continue;
+    if(!days.has(date)||days.get(date).score<score)days.set(date,{stamp,score});
+  }
+  return [...days.values()].sort((a,b)=>b.score-a.score).slice(0,3);
+}
 function installPhotoBrief(endpoint) {
   const url = new URL(endpoint);
   if (url.protocol !== "https:" || !url.host.endsWith(".workers.dev") || url.pathname !== "/brief") throw Error("Unexpected endpoint");
   const root=document.createElement("section");
   root.className="spot-compare-card";
-  root.innerHTML='<button type="button" class="btn-tool primary" style="min-height:46px;font-size:17px;width:100%">AI 分析目前機位</button><p style="font-size:16px;line-height:1.6;white-space:pre-wrap" role="status"></p><small>僅分析所選整點預報 · 不含地名與座標</small><details><summary>資料與隱私說明</summary><small>按下才傳送逐時預報、整點、海拔及天體角度至 Cloudflare。結果不代表全日預報或現場觀測。</small></details>';
+  root.innerHTML='<button type="button" class="btn-tool primary" style="min-height:46px;font-size:17px;width:100%">AI 分析目前機位</button><p style="font-size:16px;line-height:1.6;white-space:pre-wrap" role="status"></p><small>僅傳送整點資料，不含地名與座標</small><details><summary>資料與隱私說明</summary><small>按下才傳送逐時預報、整點、海拔及天體角度至 Cloudflare。結果不代表全日預報或現場觀測。</small></details>';
   document.getElementById("readRank").before(root);
   const button=root.querySelector("button"), output=root.querySelector("p");
+  const week=document.createElement("div");
+  week.innerHTML='<div class="readTools"><select aria-label="七天拍攝題材"><option value="fireScore">火燒雲</option><option value="seaScore">雲海</option><option value="astroScore">無月光銀河</option></select><button class="readerBtn">七天篩選</button></div><small>每日最多一個未來整點，取前三名。晨昏至少 65 分，銀河至少 80 分。未查遠端光路、地形和光害。</small><div role="status"></div>';
+  root.append(week);
+  const topic=week.querySelector("select"),results=week.lastElementChild;
+  function showWeek(){
+    results.replaceChildren();
+    if(!freshForecast(currentWxData)){results.textContent="請先更新機位氣象資料";return}
+    if(topic.value==="seaScore"&&!(planner.spot.elev>=600)){results.textContent="雲海篩選需有 600 m 以上的機位海拔";return}
+    const rows=weekPhotoHours(planner.spot,currentWxData,topic.value);
+    if(!rows.length){results.textContent="現有預報中沒有達標整點，或資料不足。";return}
+    for(const row of rows){
+      const line=document.createElement("div"),jump=document.createElement("button"),ask=document.createElement("button");
+      line.className="readTools";jump.className=ask.className="readerBtn";
+      jump.textContent=row.stamp.slice(5).replace("T"," ")+" · "+row.score+" 分";
+      jump.onclick=()=>{
+        if(!freshForecast(currentWxData)||Date.parse(row.stamp+":00+08:00")<Date.now()){showWeek();return}
+        const [date,clock]=row.stamp.split("T");
+        planner.selectTime(date,Number(clock.slice(0,2))*60);
+        setAstroThemeMode(topic.value==="astroScore"?"night":"day");
+        onDateChanged();
+      };
+      ask.textContent="AI 解讀此時";
+      ask.onclick=()=>{if(Date.parse(row.stamp+":00+08:00")<Date.now()||!freshForecast(currentWxData)){showWeek();return}analyze(row.stamp)};
+      line.append(jump,ask);results.append(line);
+    }
+  }
+  week.querySelector("button").onclick=topic.onchange=showWeek;
   let generation=0,controller;
-  window.resetPhotoBrief=()=>{generation++;controller?.abort();output.textContent="";button.disabled=false};
-  button.onclick=async()=>{
-    const {spot,date,clock}=planner, hour=Number(clock.slice(0,2));
+  window.resetPhotoBrief=()=>{results.replaceChildren();generation++;controller?.abort();output.textContent="";button.disabled=false};
+  button.onclick=()=>analyze();
+  async function analyze(chosen){
+    controller?.abort();
+    const {spot,date,clock}=planner;
     const stillCurrent=()=>planner.spot===spot&&planner.date===date&&planner.clock===clock;
-    const stamp=date+"T"+clock.slice(0,2)+":00";
+    const stamp=chosen||date+"T"+clock.slice(0,2)+":00";
+    const hour=Number(stamp.slice(11,13));
     if(!freshForecast(currentWxData)){
       button.disabled=true;
       output.textContent="預報需更新，正在重新查詢…";
@@ -52,7 +102,7 @@ function installPhotoBrief(endpoint) {
       const response=await fetch(url,{method:"POST",credentials:"omit",referrerPolicy:"no-referrer",headers:{"Content-Type":"application/json"},body:JSON.stringify(data),signal:request.signal});
       if(!response.ok)throw Error();
       const {text,version}=await response.json();
-      if(version!==2)throw Error();
+      if(version!==undefined&&version!==2)throw Error();
       if(typeof text!=="string"||!text.trim())throw Error();
       if(ticket===generation&&stillCurrent()&&!freshForecast(w))output.textContent="預報已過期，請重新分析。";
       else if(ticket===generation&&stillCurrent())output.textContent=spot.label+"\n"+stamp.replace("T"," ")+"（台灣時間）\n\n"+text;
