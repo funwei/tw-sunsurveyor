@@ -154,6 +154,36 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
       }finally{window.fetch=original;w._received=Date.now()}
     });
     await p.setViewportSize({width:390,height:844});
+    await p.evaluate(()=>{
+      const before={spot:planner.spot,date:planner.date,minutes:planner.minutes,stations:cwaStationsCache,forecast:currentWxData};
+      try{
+        const profile=CLOUD_SEA_PROFILES[3];
+        planner.selectSpot(profile.lat,profile.lon,2450,"雙層測站測試");
+        planner.now();
+        const now=Date.now(),stamp=planner.date+"T"+planner.clock.slice(0,2)+":00";
+        const station=(entry,rh)=>normalizeCwaStationObservation({
+          StationId:entry[0],StationName:entry[1],GeoInfo:{StationAltitude:entry[4],Coordinates:[{CoordinateName:"WGS84",StationLatitude:entry[2],StationLongitude:entry[3]}]},
+          ObsTime:{DateTime:new Date(now-600000).toISOString()},WeatherElement:{AirTemperature:15,RelativeHumidity:rh,WindSpeed:2,WindDirection:45,Weather:"晴",VisibilityDescription:">30"}
+        },"O-A0003-001",now);
+        currentWxData={_source:"Open-Meteo",_received:now,time:[stamp],temperature_2m:[20],dew_point_2m:[12],relative_humidity_2m:[60],cloud_cover_low:[60],cloud_cover_mid:[20],cloud_cover_high:[30],visibility:[20000]};
+        cwaStationsCache=[station(profile.high[0],65),station(profile.low[0],92)];
+        renderCloudSeaBadge();
+        const card=document.getElementById("cloudSeaBadge");
+        if(card.hidden||card.dataset.level!=="green"||!card.textContent.includes("資料信心：較高（觀測資料）")||!card.textContent.includes("LCL 約 1000 m"))throw Error("cloud sea complete fixture: "+card.textContent);
+        if(card.scrollWidth>card.clientWidth)throw Error("cloud sea card overflow");
+        cwaStationsCache=[station(profile.high[0],95)];
+        renderCloudSeaBadge();
+        if(card.dataset.level!=="orange"||!card.textContent.includes("白牆風險"))throw Error("white wall guard");
+        const tomorrow=new Date(Date.parse(planner.date+"T00:00Z")+86400000).toISOString().slice(0,10);
+        planner.selectTime(tomorrow,planner.minutes);
+        renderCloudSeaBadge();
+        if(card.dataset.level!=="neutral"||!card.textContent.includes("不套用"))throw Error("forecast time separation");
+      }finally{
+        planner.selectSpot(before.spot.lat,before.spot.lon,before.spot.elev,before.spot.label);
+        planner.selectTime(before.date,before.minutes);
+        cwaStationsCache=before.stations;currentWxData=before.forecast;renderCloudSeaBadge();
+      }
+    });
     await p.evaluate(()=>setMapTarget(planner.spot.lat+0.01,planner.spot.lon+0.05,820,"test"));
     await p.click(".frame-open:visible",{timeout:3000});
     await p.selectOption("#frame-sensor","23.5,15.6");
