@@ -1,0 +1,13 @@
+{
+  "name": "tw-sunsurveyor-private",
+  "main": "worker/private-entry.mjs",
+  "compatibility_date": "2026-12-20",
+  "workers_dev": true,
+  "preview_urls": false,
+  "build": {"command": "node scripts/build-private.cjs"},
+  "ai": {"binding": "AI"},
+  "ratelimits": [{"name": "LIMIT", "namespace_id": "64130", "simple": {"limit": 8, "period": 60}}],
+  "durable_objects": {"bindings": [{"name": "QUOTA", "class_name": "DailyQuota"}]},
+  "migrations": [{"tag": "v1", "new_sqlite_classes": ["DailyQuota"]}],
+  "observability": {"enabled": false}
+}
