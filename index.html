@@ -66,7 +66,21 @@
 <div id="aimCard" hidden class="readCard" style="margin-top:0">
 <div id="aimReport" style="white-space:pre-line"></div>
 <div class="readTools"><button id="aimView" class="readerBtn" onclick="viewAim()">看連線</button><button id="aimLock" class="readerBtn" onclick="lockCameraToTarget();viewAim()">鏡頭對準目標</button><button class="readerBtn" onclick="clearTarget()">清除目標</button></div></div>
-<div id="readingNow"></div><h2 class="readTitle">逐時預報</h2><div id="hourRows" class="readScroll"></div>
+<div id="readingNow"></div>
+<details id="tidePanel" class="readCard" ontoggle="renderTidePanel()">
+  <summary>海岸攝影｜潮汐預報</summary>
+  <button id="tideLoad" class="readerBtn" type="button" onclick="loadTideForecast()">載入／更新潮汐</button>
+  <div id="tideStatus" class="readMeta" role="status"></div>
+  <div id="tideControls" hidden>
+    <label for="tideStation">潮汐代表點</label>
+    <select id="tideStation" onchange="selectTideLocation(this.value)" style="width:100%;max-width:100%"></select>
+    <label for="tideDatum">潮高基準</label>
+    <select id="tideDatum" onchange="renderTidePanel()" style="width:100%;max-width:100%"><option value="msl">相對當地平均海平面</option><option value="chart">相對海圖基準面</option><option value="twvd">相對台灣高程基準</option></select>
+  </div>
+  <div id="tideResults" role="status"></div>
+  <p class="readMeta">只列官方滿、乾潮事件，代表點與機位可能不同。不推算逐時潮高；海象、湧浪及封閉警示須另查，非岸際通行或下水安全依據。</p>
+</details>
+<h2 class="readTitle">逐時預報</h2><div id="hourRows" class="readScroll"></div>
 <h2 class="readTitle">未來七天</h2><div class="readMeta">點日期看詳情 · 圖示取當日最劇烈天氣，降雨機率取逐時最高值</div><div id="weekRows"></div>
 <button class="readerBtn" onclick="currentWxData=null;showReading();forceReloadWeather()">更新機位預報</button>
     <div class="section-title">
@@ -721,11 +735,13 @@
 <script src="./js/ui/common.js?v=20261220private"></script>
 <script src="./js/state.js?v=20261219ui"></script>
 <script src="./js/api/cache.js?v=20261219ui"></script>
-<script src="./js/api/cwa.js?v=20261220private"></script>
+<script src="./js/photo/tide.js?v=20261220tide"></script>
+<script src="./js/api/cwa.js?v=20261220tide"></script>
 <script src="./js/api/openmeteo.js?v=20261219ui"></script>
 <script src="./js/ui/weather.js?v=20261219ui"></script>
 <script src="./js/photo/cloud-sea.js?v=20261219cloudsea"></script>
-<script src="./js/ui/cwa.js?v=20261220private"></script>
+<script src="./js/ui/cwa.js?v=20261220tide"></script>
+<script src="./js/ui/tide.js?v=20261220tide"></script>
 <script src="./js/map/core.js?v=20261219ui"></script>
 <script src="./js/photo/framing.js?v=20261219ui"></script>
 <script src="./js/map/light.js?v=20261219ui"></script>
@@ -737,7 +753,7 @@
 <script src="./js/ui/moonless-calendar.js?v=20261219ui"></script>
 <script src="./js/photo/scoring.js?v=20261219outlook"></script>
 <script src="./js/map/cctv.js?v=20261220private"></script>
-<script src="./js/ui/reader.js?v=20261219cloudsea"></script>
+<script src="./js/ui/reader.js?v=20261220tide"></script>
 <dialog id="frame" aria-label="取景構圖">
  <header><strong>取景構圖</strong><button id="frame-close">關閉</button></header>
  <div id="frame-title"></div>
