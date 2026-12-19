@@ -99,7 +99,7 @@ async function renderModalSatImage(autoPlayAfterLoad = false) {
 
   const recent = new Map();
   const suffix={TWI:"003",LCC:"002",FDK:"001"}[cwaSatRegion];
-  const product={IR1_CR:"O-B0028",IR1_Gray:"O-B0029",VIS_Gray:"O-B0031"}[cwaSatType];
+  const product={IR1_CR:"O-B0028",IR1_Gray:"O-B0029",VIS_Gray:"O-B0031",IR1_MB:"O-B0030"}[cwaSatType];
   const sourceUrl=product&&suffix?"https://cwaopendata.s3.ap-northeast-1.amazonaws.com/Observation/"+product+"-"+suffix+".jpg":null;
   const latestUrls=[sourceUrl,CWA_SAT_ROOT+code+"/"+code+".jpg"].filter(Boolean);
   const latest=await Promise.any(latestUrls.map(async u=>{
