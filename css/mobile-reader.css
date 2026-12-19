@@ -1,12 +1,39 @@
 
-:root{--read:18px;--dock:calc(69px + var(--safe-bottom));--mint:#67e8cc}
-#readingNav{position:fixed;z-index:795;bottom:0;left:0;right:0;background:#0c1729;border-top:1px solid #34445b;display:grid;grid-template-columns:repeat(5,1fr);padding:5px max(4px,calc((100vw - 780px)/2)) var(--safe-bottom);height:var(--dock)}
+:root{--read:18px;--dock:calc(69px + var(--safe-bottom));--mint:#67e8cc;--read-panel:#0a1323;--nav-layer:795;--time-height:100px}
+#readingNav{position:fixed;z-index:var(--nav-layer);bottom:0;left:0;right:0;background:#0c1729;border-top:1px solid #34445b;display:grid;grid-template-columns:repeat(5,1fr);padding:5px max(4px,calc((100vw - 780px)/2)) var(--safe-bottom);height:var(--dock)}
 #readingNav button,.readerBtn,#weekRows button{background:transparent;color:#ccd8e8;border:0;border-radius:12px;font:inherit;cursor:pointer;min-height:48px}
 #readingNav button{font-size:clamp(16px,var(--read),19px);font-weight:650;display:grid;justify-items:center;align-content:center;gap:3px}
 #readingNav svg{width:23px;height:23px;stroke:currentColor;stroke-width:1.8;fill:none;stroke-linejoin:round;stroke-linecap:round}
 #readingNav [aria-current=page],#weekRows [aria-pressed=true]{background:#163b43;color:var(--mint)}
-body[data-view]:not([data-view=map]) .timeline-bar,body[data-view]:not([data-view=map]) .visual-stage,body[data-view=map] .control-panel,.mobile-tab-bar,#spotDashboardToggle{display:none!important}
-body[data-view]:not([data-view=map]) .control-panel{display:block!important;position:fixed;inset:0 0 var(--dock);margin:auto;transform:none;opacity:1;pointer-events:auto;width:min(100%,760px);max-width:none;max-height:none;height:auto;padding:calc(14px + var(--safe-top)) 16px 36px;background:#0a1323;border:0;border-radius:0;box-shadow:none;font-size:var(--read);line-height:1.55;overflow-x:hidden;overscroll-behavior:contain}
+/* Data tabs keep the same live map, not a second map instance or screenshot.
+   Grid owns the viewport; the data panel alone scrolls. */
+body[data-view]:not([data-view=map]) .timeline-bar,body[data-view=map] .control-panel,.mobile-tab-bar,#spotDashboardToggle{display:none!important}
+body[data-view]:not([data-view=map]) .app-layout{
+  display:grid;grid-template-areas:"map" "data";grid-template-columns:minmax(0,1fr);
+  grid-template-rows:minmax(0,44fr) minmax(0,56fr);padding:0 0 var(--dock)!important;
+}
+body[data-view]:not([data-view=map]) .visual-stage{
+  grid-area:map;display:flex;position:relative;inset:auto;width:100%;height:100%;min-width:0;min-height:0
+}
+body[data-view]:not([data-view=map]) .control-panel{
+  grid-area:data;display:block;position:relative;inset:auto;z-index:auto;margin:0;
+  transform:none;transition:none;opacity:1;pointer-events:auto;width:100%;max-width:none;
+  height:100%;max-height:none;min-width:0;min-height:0;padding:10px 12px 36px;
+  background:var(--read-panel);border:0;border-top:1px solid var(--border-color);border-radius:0;
+  box-shadow:none;font-size:var(--read);line-height:1.55;overflow:auto;overflow-x:hidden;overscroll-behavior:contain;scroll-padding-top:66px
+}
+@media (min-width:821px),(orientation:landscape) and (min-width:560px){
+  body[data-view]:not([data-view=map]) .app-layout{grid-template-areas:"data map";grid-template-columns:minmax(0,clamp(260px,39vw,500px)) minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+  body[data-view]:not([data-view=map]) .control-panel{padding-top:calc(10px + var(--safe-top));border-top:0;border-right:1px solid var(--border-color)}
+}
+.split-summary{padding:10px 12px;background:#102039;border:1px solid #294452;border-radius:14px;min-width:0}
+.split-summary strong{display:block;overflow-wrap:anywhere;font-size:var(--read);line-height:1.4}
+.split-summary .compact-state{font-size:15px;color:#b5cbe0;overflow-wrap:anywhere}
+.split-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 8px;margin-top:8px}
+.split-metrics div{min-width:0;border-top:1px solid #ffffff1a;padding-top:5px;font-size:14px;color:#b5cbe0;overflow-wrap:anywhere}
+.split-metrics b{display:block;font-size:max(16px,calc(var(--read) - 2px));line-height:1.35;color:#eff6ff}
+.split-date{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px!important;margin:6px 0 12px!important;padding:4px 0;position:sticky;top:0;z-index:2;background:var(--read-panel)}
+.split-date>*{width:100%;min-width:0;margin:0!important;color-scheme:dark}
 body[data-view=map] .visual-stage{display:flex!important;height:100%;position:relative}
 body[data-view=map] .app-layout{padding-bottom:calc(var(--dock) + 128px)!important}
 body[data-view=map] .timeline-bar{bottom:var(--dock);height:128px!important;overflow:auto;padding:6px 10px}
