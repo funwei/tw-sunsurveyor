@@ -1,3 +1,5 @@
+import { utcQuotaRetryAfter } from "./quota.mjs";
+
 // Source synchronized with the deployed structured-response worker (brief-v4).
 // Keep the UI response contract at version 2. Origin is a browser CORS check,
 // not authentication; account authorization and global quota remain separate work.
@@ -47,11 +49,10 @@ async function readInput(req) {
   }
 }
 
-export default {
-  async fetch(req,env) {
-    if (req.headers.get("Origin")!==origin || new URL(req.url).pathname!=="/brief") return new Response(null,{status:403});
-    const headers={"Access-Control-Allow-Origin":origin,"Access-Control-Allow-Methods":"POST, OPTIONS","Access-Control-Allow-Headers":"Content-Type","Cache-Control":"no-store"};
-    const reply=(status,body={})=>Response.json(body,{status,headers});
+export async function handleBrief(req,env,{allowedOrigin=origin,pathname="/brief",authorize=null,cors=true,rateKey=null}={}) {
+    if (req.headers.get("Origin")!==allowedOrigin || new URL(req.url).pathname!==pathname) return new Response(null,{status:403});
+    const headers={"Cache-Control":"no-store",...(cors?{"Access-Control-Allow-Origin":allowedOrigin,"Access-Control-Allow-Methods":"POST, OPTIONS","Access-Control-Allow-Headers":"Content-Type"}:{})};
+    const reply=(status,body={},extra={})=>Response.json(body,{status,headers:{...headers,...extra}});
     if (req.method==="OPTIONS") return new Response(null,{status:204,headers});
     if (req.method!=="POST" || req.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase()!=="application/json") return reply(405);
     const {input,status}=await readInput(req);
@@ -60,11 +61,15 @@ export default {
       // Every valid POST counts, even a cache hit. OPTIONS and rejected
       // input do not consume the rate limit. This is only a per-IP,
       // per-location approximate limit, not authorization or a global quota.
-      const {success}=await env.LIMIT.limit({key:req.headers.get("CF-Connecting-IP")||"unknown"});
-      if (success===false) return reply(429);
+      const {success}=await env.LIMIT.limit({key:rateKey||req.headers.get("CF-Connecting-IP")||"unknown"});
+      if (success===false) return authorize?reply(429,{code:"rate_limited"},{"Retry-After":"60"}):reply(429);
       if (success!==true) return reply(503);
+      if (authorize) {
+        const status=await authorize();
+        if(status!==200)return status===429?reply(429,{code:"daily_quota"},{"Retry-After":utcQuotaRetryAfter()}):reply(503);
+      }
       // Version the cache independently of the publicly consumed response shape.
-      const key=new Request(origin+"/tw-sunsurveyor/brief-v5?"+new URLSearchParams(input));
+      const key=new Request(allowedOrigin+"/tw-sunsurveyor/brief-v5?"+new URLSearchParams(input));
       const cached=await caches.default.match(key);
       if (cached) return reply(200,await cached.json());
       const themes={wait:"暫緩出發，先看最新雲況"};
@@ -105,5 +110,5 @@ export default {
       await caches.default.put(key,Response.json(body,{headers:{"Cache-Control":"public,max-age=1800"}})).catch(()=>{});
       return reply(200,body);
     } catch {return reply(503)}
-  }
-};
+}
+export default {fetch:(req,env)=>handleBrief(req,env)};
