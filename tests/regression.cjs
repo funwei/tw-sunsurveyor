@@ -277,6 +277,35 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
     assert.ok((await p.innerText("#mapFireHeading")).includes(day(2)+" 日落"));
     await p.selectOption("#fireDay",day(1));
     await p.click("#mapFirePanel summary");
+    // Simulate a morning-only cache, then move the clock to the opposite
+    // bearing. The old 50 km value must not appear or affect the new score.
+    await p.evaluate(()=>{
+      const {lat,lon}=planner.spot, date=planner.date, minutes=planner.minutes;
+      const rise=getRemoteProbePoint(lat,lon,date,360),set=getRemoteProbePoint(lat,lon,date,1080);
+      if(!rise||!set||rise.key===set.key)throw Error("distinct solar probes");
+      const saved=currentWxData, before=[wxCache.get(rise.key),wxCache.get(set.key)];
+      const data={_received:Date.now(),_source:"Open-Meteo",time:[date+"T06:00",date+"T18:00"],
+        temperature_2m:[20,20],relative_humidity_2m:[60,60],dew_point_2m:[10,10],
+        precipitation_probability:[0,0],cloud_cover:[50,50],cloud_cover_low:[10,10],
+        cloud_cover_mid:[30,30],cloud_cover_high:[50,50],visibility:[20000,20000],
+        wind_speed_10m:[10,10],wind_direction_10m:[90,90]};
+      try{
+        wxCache.set(rise.key,{...data,cloud_cover_low:[17,17]});wxCache.delete(set.key);
+        currentWxData=data;planner.selectTime(date,360);renderHourlyWeather();
+        if(!rd("remoteProbeLabel").textContent.includes("日出")||!rd("remoteProbeValue").textContent.includes("17%"))throw Error("morning probe cache");
+        planner.selectTime(date,1080);renderHourlyWeather();
+        if(!rd("remoteProbeLabel").textContent.includes("日落")||!rd("remoteProbeValue").textContent.includes("無有效快取")||remoteWxData)throw Error("morning value leaked to dusk");
+        wxCache.set(set.key,{...data,cloud_cover_low:[101,101],cloud_cover_high:[-1,-1]});renderHourlyWeather();
+        if(!rd("remoteProbeValue").textContent.includes("缺資料"))throw Error("invalid cloud display");
+        wxCache.set(set.key,{...data,cloud_cover_low:[85,85]});renderHourlyWeather();
+        if(!rd("remoteProbeValue").textContent.includes("85%"))throw Error("dusk cache missing");
+      }finally{
+        for(const [i,k] of [rise.key,set.key].entries()){
+          wxCache.delete(k);if(before[i])wxCache.set(k,before[i]);
+        }
+        currentWxData=saved;planner.selectTime(date,minutes);updateAll(true);
+      }
+    });
     await p.click("[data-tab=weather]");
     await p.click("[data-tab=photo]", { timeout: 2000 });
     for (const i of ids) await p.evaluate((i) => inspectCompareSpot("builtin:" + i), i);
