@@ -93,6 +93,14 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
       if(privateFixture && u.hostname === "test.invalid" && path.startsWith("/api/")) {
         privateRequests.push({path,search:u.search,method:r.request().method(),auth:r.request().headers().authorization});
         if(path.startsWith("/api/tdx/cctv/"))return r.fulfill({status:tdxFixtureStatus,json:[{CCTVID:path,PositionLat:25.12,PositionLon:121.4,VideoImageURL:"https://camera-fixture.thb.gov.tw/tdx.png"}]});
+        if(path.startsWith("/api/tdx/road/")){
+          const t=Date.now(),kind=path.slice("/api/tdx/".length),planned=kind.includes("planned");
+          const row={id:"road-fixture",title:"台8線 測試落石",description:"測試交通管制",type:6,subtype:603,begin:t-60000,end:null,published:t-60000,updated:t-1000,
+            road:"台8線",direction:"雙向",startKM:"100",endKM:"101",start:null,endSection:null,other:null,interchange:null,
+            severity:2,regulations:[1],block:2,impact:"測試封閉",lanes:null,durationStart:null,durationEnd:null,plannedStart:planned?"08:00":null,plannedEnd:planned?"17:00":null,
+            plannedDates:[],plannedDays:[],detour:null,source:"測試公路"};
+          return r.fulfill({json:{kind,authority:"THB",received:t,updated:t-1000,sourceUpdated:t-1000,count:2,limited:true,rows:[row]}});
+        }
         if(path.startsWith("/api/tdx/rail/")){
           const t=Date.now(),live=path.includes("/live/"),date=live?null:path.split("/")[5],trainNo=path.split("/").at(-1);
           const row=live?{trainNo,type:"自強",stationId:"1000",station:"臺北",delay:0,updated:t-1000,status:1}:
@@ -311,6 +319,11 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
       rd("railPanel").open=true;renderRailPanel();
       if(!rd("railControls").hidden||!rd("railStatus").textContent.includes("私人後端"))throw Error("public rail must not use API");
       rd("railPanel").open=false;
+    });
+    await p.evaluate(()=>{
+      readTab("weather");rd("roadPanel").open=true;renderRoadPanel();
+      if(!rd("roadControls").hidden||!rd("roadStatus").textContent.includes("未查詢 TDX"))throw Error("public road must not use API");
+      rd("roadPanel").open=false;
     });
     await p.evaluate(()=>{rd("validationPanel").open=false;readTab("map")});
     console.log("PASS: private forecast journal, dedupe, local download/import, temporal observation and no persistent record");
@@ -800,6 +813,27 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
     assert.equal(railCalls().length,2);assert.ok(railCalls().every(r=>r.method==="GET"&&!r.search&&!r.auth));
     assert.deepEqual(privateDirectRequests,[]);assert.deepEqual(errors,[]);
     console.log("PASS: private railway manual queries, date identity, cache and expired live data");
+    const roadCalls=()=>privateRequests.filter(r=>r.path.startsWith("/api/tdx/road/"));
+    assert.equal(roadCalls().length,0);
+    await p.evaluate(async()=>{
+      readTab("weather");rd("roadPanel").open=true;renderRoadPanel();
+      if(rd("roadControls").hidden||rd("roadLoad").disabled)throw Error("road controls");
+      await loadRoadEvents();const out=rd("roadResults");
+      if(!out.textContent.includes("全封閉")||!out.textContent.includes("落石")||!out.textContent.includes("回傳可能不完整"))throw Error("road closure / coverage");
+      if(out.scrollWidth>out.clientWidth+1)throw Error("road overflow");
+      rd("roadFilter").value="台9線";renderRoadPanel();
+      if(!out.textContent.includes("不代表路線無事故")||out.textContent.includes("全封閉"))throw Error("road local filter");
+      rd("roadFilter").value="";renderRoadPanel();await loadRoadEvents();
+      rd("roadKind").value="road/planned/Highway";renderRoadPanel();
+      if(out.textContent.includes("全封閉"))throw Error("road exact dataset");
+      await loadRoadEvents();if(!out.textContent.includes("不推算本刻")||!out.textContent.includes("08:00"))throw Error("road planned");
+      roadCache.get("road/planned/Highway").received=Date.now()-900001;renderRoadPanel();
+      if(!out.textContent.includes("過期")||out.textContent.includes("全封閉"))throw Error("road expiry");
+      rd("roadPanel").open=false;
+    });
+    assert.equal(roadCalls().length,2);assert.ok(roadCalls().every(r=>r.method==="GET"&&!r.search&&!r.auth));
+    assert.deepEqual(privateDirectRequests,[]);assert.deepEqual(errors,[]);
+    console.log("PASS: private road events, closure, local filter, coverage and expiry");
     const privateTdxCalls=()=>privateRequests.filter(r=>r.path.startsWith("/api/tdx/cctv/"));
     assert.equal(privateTdxCalls().length,0,"private TDX must not load in background");
     await p.evaluate(()=>{openSettingsModal();requestPrivateTdxCctv()});
