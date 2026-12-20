@@ -34,6 +34,11 @@ test("age distinguishes fresh delayed expired future and unknown observation",()
   const a=norm(fixture());assert.match(ctx.cwaObservationAgeText(a,now),/距今 10 分鐘$/);
   assert.match(ctx.cwaObservationAgeText(a,now+21*60000),/觀測延遲/);
   assert.match(ctx.cwaObservationAgeText(a,now+51*60000),/觀測過期/);
+  // Rule boundaries use actual elapsed time, not rounded display minutes.
+  assert.doesNotMatch(ctx.cwaObservationAgeText(a,now+20*60000),/觀測延遲/);
+  assert.match(ctx.cwaObservationAgeText(a,now+20*60000+1),/觀測延遲/);
+  assert.doesNotMatch(ctx.cwaObservationAgeText(a,now+50*60000),/觀測過期/);
+  assert.match(ctx.cwaObservationAgeText(a,now+50*60000+1),/觀測過期/);
   for(const dateTime of ["","not a date","2026-12-19T11:00:00+08:00",null]){
     const st=norm(fixture({ObsTime:{DateTime:dateTime}}));
     assert.equal(st._obsMs,null);assert.equal(st.ObsTime.DateTime,null);assert.match(ctx.cwaObservationAgeText(st,now),/待確認/);
