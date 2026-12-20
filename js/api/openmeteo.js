@@ -132,7 +132,14 @@ async function fetchHourlyWithFallback(lat, lon, {force=false}={}) {
         wxCache.set(cacheKey,hourly);
         savePersistentCache(STORAGE_KEY_WX_CACHE,wxCache,25);
         return hourly;
-      } catch (e) {}
+      } catch (error) {
+        // A failed refresh must not replace a still-valid IFS forecast with
+        // MET compact data that lacks the cloud layers and visibility needed
+        // for photography. Keep the original receipt time and report failure.
+        const previous = wxCache.get(cacheKey);
+        if (previous?._source === "Open-Meteo")
+          throw Error("Open-Meteo 更新失敗，保留原有效預報");
+      }
       const metHourly = await fetchMetNorwayHourly(lat, lon);
       wxCache.set(cacheKey, metHourly);
       savePersistentCache(STORAGE_KEY_WX_CACHE, wxCache, 25);
