@@ -34,6 +34,21 @@ run(src('js/api/cache.js'));
 run('const document={addEventListener(){}},setInterval=()=>{}');
 run(src('js/ui/reader.js'));
 
+ // Missing or expired forecast must still render the reading view.
+ const readerCtx=vm.createContext({console});
+ vm.runInContext(`
+ const nodes=new Map();
+ const document={body:{dataset:{view:"weather"}},addEventListener(){},getElementById(id){if(!nodes.has(id))nodes.set(id,{style:{},firstElementChild:{insertAdjacentHTML(){}},querySelector(){return null}});return nodes.get(id)}};
+ const window={},setInterval=()=>{},planner={date:"2026-06-01",clock:"03:00",spot:{label:"test",lat:25,lon:121}},isBrowserOnline=true,lastWxErrorMsg="";
+ let currentWxData=null;
+ const freshForecast=()=>false,renderSpotComparePanel=()=>{},renderMoonlessCalendar=()=>{},renderRailLightPanel=()=>{},renderAdvancedWeatherPanel=()=>{},ensureDailyAstroCache=()=>({sunRS:{}}),getSunPosition=()=>({alt:-20}),getMoonPosition=()=>({illum:0,isWaxing:true}),escapeHtmlStr=s=>s,windDirectionText=()=>"—",updateCwaObservationSummary=()=>{},renderCwaTownCache=()=>{},renderTidePanel=()=>{},renderMarinePanel=()=>{},renderParkingPanel=()=>{};
+ `,readerCtx);
+ vm.runInContext(src('js/ui/reader.js'),readerCtx);
+ vm.runInContext('showReading(true);currentWxData={_received:1};showReading(true)',readerCtx);
+ assert.match(vm.runInContext('nodes.get("readingNow").innerHTML',readerCtx),/預報資料過期/);
+ console.log('PASS: reader renders missing and expired forecast');
+
+
 // The weekly maximum is a single hourly value, not the daily probability.
 // Equal peaks report first time and number of samples, not rain duration.
 run('const rainDay={time:Array.from({length:24},(_,i)=>"2026-06-01T"+String(i).padStart(2,"0")+":00"),precipitation_probability:Array(24).fill(15),precipitation:Array(24).fill(0)};');
