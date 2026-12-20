@@ -31,11 +31,16 @@ function skyLabel(c,dark=false){
  return [95,96,99].includes(c)?'⛈️ 雷雨':'—'
 }
 function dayBrief(w,day){
- const ids=(w?.time||[]).map((t,j)=>t.startsWith(day+'T')?j:-1).filter(j=>j>=0);
- const series=k=>ids.map(j=>w[k]?.[j]).filter(Number.isFinite);
- const prob=series('precipitation_probability'),rain=series('precipitation');
+ const ids=(w?.time||[]).map((t,j)=>typeof t==='string'&&t.startsWith(day+'T')?j:-1).filter(j=>j>=0);
+ const expected=Array.from({length:24},(_,h)=>day+'T'+String(h).padStart(2,'0')+':00');
+ const complete=ids.length===24&&expected.every(t=>ids.some(j=>w.time[j]===t));
+ const series=(k,valid)=>complete?expected.map(t=>w[k]?.[w.time.indexOf(t)]).filter(valid):[];
+ const prob=series('precipitation_probability',v=>Number.isFinite(v)&&v>=0&&v<=100);
+ const rain=series('precipitation',v=>Number.isFinite(v)&&v>=0);
+ const max=prob.length===24?Math.max(...prob):null;
+ const peak=max>0?expected.filter((_,h)=>prob[h]===max):[];
  const ix=w?._daily?.time?.indexOf(day)??-1;
- return {sky:skyLabel(w?._daily?.weather_code?.[ix]),pop:prob.length===24?Math.max(...prob)+'%':'—',sum:rain.length===24?rain.reduce((a,b)=>a+b,0).toFixed(1)+' mm':'—'}
+ return {sky:skyLabel(w?._daily?.weather_code?.[ix]),pop:max===null?'—':max+'%',peak:peak.length?(peak.length>1?'首次最高值 ':'最高值 ')+peak[0].slice(11)+(peak.length>1?'（共 '+peak.length+' 筆整點）':''):'',sum:rain.length===24?rain.reduce((a,b)=>a+b,0).toFixed(1)+' mm':'—'}
 }
 // Bracket each remaining twilight window using all intersecting hourly forecast
 // samples, including the next boundary (precipitation probability is over an interval).
@@ -135,7 +140,7 @@ function showReading(cacheOnly=false){
  const d=new Date(Date.parse(now+'T00:00Z')+n*86400000),day=d.toISOString().slice(0,10);
  const weekDay=dayBrief(w,day);
  const a=slots.filter(x=>x.t.startsWith(day)).map(x=>w.temperature_2m?.[x.j]).filter(Number.isFinite);
- return '<button aria-pressed="'+(day===date)+'" data-date="'+day+'" onclick="chooseDay(this.dataset.date)"><span>'+day.slice(5).replace('-','/')+' '+(n?'週'+'日一二三四五六'[d.getUTCDay()]:'今天')+'</span><b>'+(a.length===24?Math.round(Math.min(...a))+' ～ '+Math.round(Math.max(...a))+'°C':a.length?'部分時段':'無資料')+'</b><span class="readMeta" style="flex-basis:100%;display:flex;justify-content:space-between;flex-wrap:wrap"><span>'+weekDay.sky+'</span><span>最高降雨機率 '+weekDay.pop+'</span></span></button>'
+ return '<button aria-pressed="'+(day===date)+'" data-date="'+day+'" onclick="chooseDay(this.dataset.date)"><span>'+day.slice(5).replace('-','/')+' '+(n?'週'+'日一二三四五六'[d.getUTCDay()]:'今天')+'</span><b>'+(a.length===24?Math.round(Math.min(...a))+' ～ '+Math.round(Math.max(...a))+'°C':a.length?'部分時段':'無資料')+'</b><span class="readMeta" style="flex-basis:100%;display:flex;justify-content:space-between;flex-wrap:wrap"><span>'+weekDay.sky+'</span><span>逐時最高降雨機率 '+weekDay.pop+'</span></span>'+(weekDay.peak?'<span class="readMeta" style="flex-basis:100%;text-align:right">'+weekDay.peak+'</span>':'')+'</button>'
  }).join('');
  const m=getMoonPosition(planner.spot.lat,planner.spot.lon,new Date(date+'T'+clock+':00+08:00'));
  const f=m.illum/100,side=m.isWaxing?1:0,r=Math.abs(1-2*f)*38;
