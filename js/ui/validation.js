@@ -36,6 +36,7 @@ function renderValidationJournal(){
   const observed=validationRows.filter(r=>Object.values(r.observations).some(Boolean)).length;
   count.textContent=validationRows.length+" 筆預報 · "+observed+" 筆已填觀測（非命中率）";
   document.getElementById("validationExport").disabled=!validationRows.length;
+  renderValidationSummary();
   root.replaceChildren();
   const make=(tag,txt)=>{const n=document.createElement(tag);n.textContent=txt;return n};
   for(const r of validationRows){
@@ -81,4 +82,23 @@ async function importValidationJournal(input){
     validationRows=next;renderValidationJournal();
     status.textContent="已載入本機檔案；未傳送任何資料。";
   }catch(e){status.textContent="匯入失敗："+e.message}
+}
+
+function renderValidationSummary(){
+  const root=document.getElementById("validationSummary"),groups=validationSummary(validationRows);
+  root.replaceChildren();
+  if(!groups.length){root.textContent="尚無預報樣本；匯入或暫存後顯示。";return}
+  const make=(tag,txt)=>{const el=document.createElement(tag);el.textContent=txt;return el};
+  for(const g of groups){
+    const section=make("div","");section.className="validation-entry";
+    section.append(make("strong",validationLabels[g.kind]+" · "+validationSources[g.source]),
+      make("small",g.lead==="within-day"?"時段開始前 24 小時內":"時段開始前超過 24 小時"));
+    for(const [key,label] of [["high","80 分以上"],["low","未滿 80 分"],["risk","已知氣象／霧風險"]]){
+      const b=g[key],total=Object.values(b).reduce((a,n)=>a+n,0);
+      if(!total)continue;
+      section.append(make("div",label+"："+total+" 筆｜看到 "+b.seen+"／未看到 "+b.unseen+
+        "／不確定 "+b.uncertain+"／未登記 "+b.unlogged+"／時段未結束 "+b.future));
+    }
+    root.append(section);
+  }
 }
