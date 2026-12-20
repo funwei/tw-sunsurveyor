@@ -13,7 +13,7 @@ function readTab(v){
  document.querySelector('.control-panel').scrollTop=0;
  switchMobileTab(v==='map'?'map':'data');
  if(v==='astro')renderMoonlessCalendar();
- if(v==='photo')renderFireCloudPanel();
+ if(v==='photo'){renderFireCloudPanel();renderRailPanel()}
 }
 
 let oldReadKey='',oldReadData,radarStamp='',radarTimer,radarSerial=0;
@@ -117,6 +117,7 @@ function showReading(){
 // Recheck time gates without fetching data in the background.
 function refreshReadingTime(){
  if(document.hidden)return;
+ if(typeof renderRailPanel==="function")renderRailPanel();
  renderCompactWeather(currentWxData,planner.date,planner.clock);
  if(!currentWxData){updateCwaObservationSummary();if(typeof renderTidePanel==="function")renderTidePanel();if(typeof renderMarinePanel==="function")renderMarinePanel();return}
  if(!freshForecast(currentWxData) || (remoteWxData && !freshForecast(remoteWxData)))renderHourlyWeather();
