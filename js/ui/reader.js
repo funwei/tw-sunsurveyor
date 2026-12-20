@@ -12,7 +12,7 @@ function readTab(v){
  document.querySelectorAll('#readingNav button').forEach(b=>b.setAttribute('aria-current',b.dataset.tab===v?'page':'false'));
  document.querySelector('.control-panel').scrollTop=0;
  switchMobileTab(v==='map'?'map':'data');
- if(v==='weather')renderRoadPanel();
+ if(v==='weather'){renderRoadPanel();renderParkingPanel()}
  if(v==='astro')renderMoonlessCalendar();
  if(v==='photo'){renderFireCloudPanel();renderRailPanel()}
 }
@@ -95,6 +95,7 @@ function showReading(){
  updateTownNow(date,clock);
  renderTidePanel();
  renderMarinePanel();
+ renderParkingPanel();
  const slots=times.map((t,j)=>({t,j})).filter(x=>/^\d{4}-\d\d-\d\dT\d\d:00$/.test(x.t));
  const row=rd('hourRows');
  row.innerHTML=slots.filter(x=>x.t.startsWith(date)).map(({t,j})=>'<button class="readerBtn" aria-pressed="'+(j===i)+'" onclick="chooseHour(this.dataset.hour)" data-hour="'+t.slice(11)+'">'+t.slice(11)+'<br><b>'+value('temperature_2m',j,'°')+'</b><br>雨 '+value('precipitation_probability',j,'%')+'</button>').join('')||'暫無逐時預報';
