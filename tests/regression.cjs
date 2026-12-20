@@ -232,6 +232,13 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
         cwaStationsCache=[station(profile.high[0],95)];
         renderCloudSeaBadge();
         if(card.dataset.level!=="orange"||!card.textContent.includes("白牆風險"))throw Error("white wall guard");
+        for(const nearby of CLOUD_SEA_PROFILES.slice(4)){
+          planner.selectSpot(nearby.lat,nearby.lon,nearby.name==="塔塔加遊客中心"?2610:nearby.high[0][4]-100,nearby.name);
+          cwaStationsCache=[station(nearby.high[0],65),station(nearby.low[0],92)];
+          renderCloudSeaBadge();
+          if(card.hidden||card.dataset.level!=="yellow"||!card.textContent.includes("資料信心：低")||!card.textContent.includes("地形代表性未經實地驗證")||card.scrollWidth>card.clientWidth)throw Error("limited mountain evidence");
+        }
+        planner.selectSpot(profile.lat,profile.lon,2450,"雙層測站測試");
         const tomorrow=new Date(Date.parse(planner.date+"T00:00Z")+86400000).toISOString().slice(0,10);
         planner.selectTime(tomorrow,planner.minutes);
         renderCloudSeaBadge();
