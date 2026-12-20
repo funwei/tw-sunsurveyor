@@ -8,7 +8,7 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   <link rel="stylesheet" href="./css/base.css?v=20261220layer">
 <link rel="stylesheet" href="./css/mobile-reader.css?v=20261220layer">
-<link rel="stylesheet" href="./css/overlays.css?v=20261220cctv"><link rel="stylesheet" href="./css/outlook.css?v=20261220afr"><link rel="stylesheet" href="./css/map-controls.css?v=20261220layer"></head>
+<link rel="stylesheet" href="./css/overlays.css?v=20261220cctv"><link rel="stylesheet" href="./css/outlook.css?v=20261220railnotice"><link rel="stylesheet" href="./css/map-controls.css?v=20261220layer"></head>
 <body class="mobile-tab-map spot-map-wide">
 
 <div id="toastBox" class="toast-msg"></div>
@@ -256,6 +256,13 @@
     <p class="readMeta">每機位、時段、題材及來源只統計最早保存的一份預報，未登記不以未出景計。分開顯示 24 小時內及更早的預報；有風險者另列。80 分為對照門檻，不是出景機率。兩來源可能來自同一場景，勿合計；自願抽樣不能當成整體準確率。</p>
     <div id="validationSummary" aria-live="polite"></div>
   </details><div id="validationRows"></div>
+</details>
+<details id="railNoticePanel" class="readCard" ontoggle="renderRailNoticePanel()">
+  <summary>鐵道攝影｜官方特殊／加開班次摘錄</summary>
+  <div class="road-controls"><label>公告行駛日期<input type="date" id="railNoticeDate" onchange="renderRailNoticePanel()"></label></div>
+  <div id="railNoticeStatus" class="readMeta" role="status"></div><div id="railNoticeResults"></div>
+  <p class="readMeta">2026-12-20 核對官方公告，僅收錄有明確日期及車次的部分加開班次，並非完整時刻表或即時資料。加班車、車種不代表彩繪車身或特定編組；實際行駛以臺鐵當日公告為準。</p>
+  <p class="readMeta">寶可夢 30 週年彩繪常態營運原公告至 2026-12-13，已過期；不推測後續班次。<a href="https://tip.railway.gov.tw/tra-tip-web/tip/tip009/tip911/newsDtl?newsNo=8ae4cac2a0cfb55601a0d3373b9c04fd" target="_blank" rel="noopener noreferrer">原公告</a> · <a href="https://www.railway.gov.tw/tra-tip-web/tip" target="_blank" rel="noopener noreferrer">當日班次查詢</a></p>
 </details>
     <details id="railPanel" class="readCard" ontoggle="renderRailPanel()">
   <summary>鐵道攝影｜臺鐵車次查詢</summary>
@@ -909,12 +916,12 @@
 <script src="./js/data/outlines.js?v=20261219ui"></script>
 <script src="./js/photo/validation.js?v=20261220validationstats"></script>
 <script src="./js/ui/validation.js?v=20261220validationstats"></script>
-<script src="./js/photo/rail.js?v=20261220afr"></script>
+<script src="./js/photo/rail.js?v=20261220railnotice"></script>
 <script src="./js/photo/road.js?v=20261220road"></script>
 <script src="./js/ui/road.js?v=20261220road"></script>
 <script src="./js/photo/parking.js?v=20261220parking"></script>
 <script src="./js/ui/parking.js?v=20261220parking"></script>
-<script src="./js/ui/rail.js?v=20261220afr"></script>
+<script src="./js/ui/rail.js?v=20261220railnotice"></script>
 <script src="./js/photo/rail-light.js?v=20261220raillight"></script>
 <script src="./js/ui/rail-light.js?v=20261220raillight"></script>
 <script src="./js/ui/outlook.js?v=20261220validation"></script>

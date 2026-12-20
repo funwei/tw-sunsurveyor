@@ -80,3 +80,6 @@
 .rail-light-confirm input{width:22px;height:22px;flex:none}
 
 .rail-general-entry{border-top:1px solid #426074;padding:10px 0;display:grid;gap:5px;min-width:0}
+#railNoticeResults{display:grid;gap:5px;min-width:0;overflow-wrap:anywhere;font-size:var(--read,18px)}
+#railNoticeResults .readerBtn{width:100%;min-height:44px}
+#railNoticePanel .readMeta{overflow-wrap:anywhere}

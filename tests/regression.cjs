@@ -335,6 +335,17 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
       rd("railPanel").open=true;renderRailPanel();
       if(!rd("railControls").hidden||!rd("railStatus").textContent.includes("私人後端"))throw Error("public rail must not use API");
       rd("railPanel").open=false;
+      rd("railNoticePanel").open=true;
+      const noticeNow=Date.parse("2026-12-20T12:00:00+08:00");
+      rd("railNoticeDate").value="2026-12-25";renderRailNoticePanel(noticeNow);
+      const noticeOut=rd("railNoticeResults");
+      if(!noticeOut.textContent.includes("5372")||!noticeOut.textContent.includes("5208")||noticeOut.querySelector("button")||noticeOut.querySelectorAll("a").length!==2)throw Error("public dated notice");
+      if(!rd("railNoticePanel").textContent.includes("已過期"))throw Error("old livery warning");
+      rd("railNoticeDate").value="2026-12-13";renderRailNoticePanel(noticeNow);
+      if(noticeOut.children.length||!rd("railNoticeStatus").textContent.includes("過期"))throw Error("expired notice");
+      rd("railNoticeDate").value="2026-12-26";renderRailNoticePanel(noticeNow);
+      if(noticeOut.children.length||!rd("railNoticeStatus").textContent.includes("不代表"))throw Error("no inferred special train");
+      rd("railNoticePanel").open=false;
       rd("afrPanel").open=true;renderAfrPanel();
       if(!rd("afrControls").hidden||!rd("afrStatus").textContent.includes("官方時刻表"))throw Error("public AFR");
       rd("afrPanel").open=false;
@@ -925,6 +936,18 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
     assert.equal(railCalls().filter(r=>r.path.includes("/afr/")).length,1);
     assert.deepEqual(privateDirectRequests,[]);assert.deepEqual(errors,[]);
     console.log("PASS: AFR general timetable manual only, unknown weekday and expiry");
+    await p.evaluate(()=>{
+      rd("railNoticePanel").open=true;
+      rd("railNoticeDate").value="2026-12-25";
+      renderRailNoticePanel(Date.parse("2026-12-20T12:00:00+08:00"));
+      const out=rd("railNoticeResults");
+      if(out.querySelectorAll("button").length!==2||!out.textContent.includes("不發送"))throw Error("private rail notice preparation");
+      rd("railNoticeDate").value="2027-01-01";renderRailNoticePanel(Date.parse("2026-12-20T12:00:00+08:00"));
+      if(out.querySelector("button")||!out.textContent.includes("5372"))throw Error("notice outside TDX horizon");
+      rd("railNoticePanel").open=false;
+    });
+    assert.equal(railCalls().length,3);
+    console.log("PASS: official notices manual preparation, horizon and no API calls");
     const roadCalls=()=>privateRequests.filter(r=>r.path.startsWith("/api/tdx/road/"));
     assert.equal(roadCalls().length,0);
     await p.evaluate(async()=>{
