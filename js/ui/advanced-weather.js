@@ -24,6 +24,7 @@ function renderAdvancedWeatherPanel(){
   const make=(tag,value)=>{const el=document.createElement(tag);el.textContent=value;return el;};
   if(!row){out.append(make("p","所選時段無有效進階預報。"));return;}
   out.append(make("p",planner.spot.label+" · "+row.time.replace("T"," ")+" 預報"));
+  out.append(make("p","100 m 為模型離地高度，非海拔或現場實測；80／120／180 m 尚無已驗證資料，不以 100 m 代替。"));
   const text=(v,unit)=>Number.isFinite(v)?Number(v.toFixed(1))+unit:"無資料";
   const wind=row.wind_speed_100m,direction=row.wind_direction_100m;
   const pairs=[

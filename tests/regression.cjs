@@ -298,7 +298,7 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
     await p.evaluate(async()=>{
       await Promise.all([loadAdvancedWeather(),loadAdvancedWeather()]);
       const out=rd("advancedWeatherResults").textContent;
-      if(!out.includes("100 m")||!out.includes("近靜風")||!out.includes("1013 hPa")||!out.includes("無資料"))throw Error("Advanced weather zero/missing fields");
+      if(!out.includes("80／120／180 m 尚無已驗證資料")||!out.includes("非海拔或現場實測")||!out.includes("100 m")||!out.includes("近靜風")||!out.includes("1013 hPa")||!out.includes("無資料"))throw Error("Advanced weather zero/missing fields");
       const key=advancedWeatherPoint(),cache=advancedWeatherCache.get(key);
       if(!cache)throw Error("Advanced weather point cache");
       await loadAdvancedWeather();
