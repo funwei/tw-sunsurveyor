@@ -71,3 +71,24 @@ test("AFR only documented general timetable, preserves date validity, service fl
   assert.equal(run('afrResultValid(v,"01",now+900000)'),false);assert.equal(run('afrResultValid({...v,expire:"2026-12-19"},"01",now)'),false);
   assert.equal(run('railResultValid(v,"timetable","01","2026-12-20",now)'),false);
 });
+
+test("official notice dates are exact, Taiwan-local, future publication and expired occurrences excluded",()=>{
+  const c=vm.createContext({now});vm.runInContext(fs.readFileSync("js/photo/rail.js","utf8"),c);
+  const run=s=>vm.runInContext(s,c);
+  const nums=d=>Array.from(run('railOfficialNotices('+JSON.stringify(d)+',now)'),r=>r.no);
+  assert.deepEqual(nums("2026-12-20"),["5263"]);
+  assert.deepEqual(nums("2026-12-25"),["5208","5372"]);
+  assert.deepEqual(nums("2027-01-01"),["5208","5372"]);
+  assert.deepEqual(nums("2026-12-27"),["5225"]);
+  assert.deepEqual(nums("2027-01-03"),["5225"]);
+  for(const d of ["2026-12-19","2026-12-13","2026-12-26","2027-01-10","2027-02-30","2026-12-2","2027-12-25",null])assert.deepEqual(nums(d),[]);
+  assert.equal(run('railOfficialNotices("2026-12-20",Date.parse("2026-12-21T00:00:00+08:00")).length'),0);
+  assert.equal(run('railOfficialNotices("2026-11-21",Date.parse("2026-11-12T23:59:59+08:00")).length'),0);
+  assert.equal(run('railOfficialNotices("2026-11-21",Date.parse("2026-11-13T00:00:00+08:00")).length'),1);
+  for(const n of run('railOfficialNotices("2026-12-25",now)')){
+    assert.equal(new URL(n.url).hostname,"www.railway.gov.tw");
+    assert.equal(n.published,"2026-11-20");assert.equal(n.livery,undefined);
+  }
+  assert.equal(run('railNoticeDateValid("2027-01-19",now)'),true);
+  assert.equal(run('railNoticeDateValid("2027-01-20",now)'),false);
+});
