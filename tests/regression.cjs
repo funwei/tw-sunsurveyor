@@ -66,7 +66,8 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
     const cameraFixture=[[25.0805,121.7812,"https://camera-fixture.thb.gov.tw/good.png","測試可用影像"],[25.0806,121.7812,"https://camera-fixture.thb.gov.tw/fail.png","測試無法預覽"],
       ...Array.from({length:43},(_,i)=>[25.081+i*0.0001,121.7812,"https://camera-fixture.thb.gov.tw/later"+i+".png","候選"+i]),null];
     const privateRequests=[], privateDirectRequests=[];
-    let tdxFixtureStatus=200;
+    let tdxFixtureStatus=200,outlookFixtureStatus=200;
+    const outlookBatchRequests=[],outlookSummaryRequests=[];
     await p.route("**/*", async (r) => {
       const u = new URL(r.request().url()),
         path = u.pathname;
@@ -79,6 +80,8 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
         return r.fulfill({status:503,body:"Unavailable"});
       }
       if (path === "/data/photo-outlook.json") {
+        outlookSummaryRequests.push(path);
+        if(outlookFixtureStatus!==200)return r.fulfill({status:outlookFixtureStatus,body:"Unavailable"});
         const samples = Object.fromEntries(spots.map(({lat,lon},i)=>{
           const normal={min:380,fire:68,sea:72,warning:""};
           const period=i===0?{...normal,fire:null,sea:null}:
@@ -175,6 +178,7 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
         return r.fulfill({json:{latitude:+u.searchParams.get("latitude"),longitude:+u.searchParams.get("longitude"),utc_offset_seconds:28800,hourly:{time,...Object.fromEntries(Object.entries(values).map(([k,v])=>[k,time.map(()=>v)]))},hourly_units:{wind_speed_100m:"km/h",wind_direction_100m:"°",pressure_msl:"hPa",cape:"J/kg",total_column_integrated_water_vapour:"kg/m²",shortwave_radiation:"W/m²"}}});
       }
       if (path.endsWith("/forecast")) {
+        if(u.searchParams.get("hourly")?.split(",").length===9)outlookBatchRequests.push(u);
         let a = u.searchParams
           .get("latitude")
           .split(",")
@@ -1273,6 +1277,46 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
     assert.equal(privateTdxCalls().length,6);
     assert.deepEqual(privateDirectRequests,[]);assert.deepEqual(errors,[]);
     console.log("PASS: private TDX on-demand, no client keys, disable and no repeated request");
+    // A failed shared summary is not authorization for a per-visitor nationwide scan.
+    privateFixture=false;outlookFixtureStatus=503;
+    await p.setViewportSize({width:1200,height:800});
+    await p.goto("https://test.invalid/");
+    await p.waitForFunction(()=>currentWxData&&freshForecast(currentWxData));
+    await p.evaluate(()=>{
+      localStorage.removeItem("tw_outlook_week_v1");
+      const original=window.setInterval;
+      window.setInterval=(fn,ms,...args)=>{
+        if(ms===60000)window.testOutlookTick=fn;
+        return original(fn,ms,...args);
+      };
+    });
+    const beforeSummary=outlookSummaryRequests.length,beforeBatch=outlookBatchRequests.length;
+    await p.click(".outlook-open:visible");
+    await p.waitForFunction(()=>rd("ol-status").textContent.includes("摘要暫不可用")&&!rd("ol-refresh").disabled);
+    assert.equal(outlookSummaryRequests.length,beforeSummary+1);
+    assert.equal(outlookBatchRequests.length,beforeBatch,"automatic summary failure started all-spot API");
+    await p.evaluate(()=>{window.testOutlookTick();window.testOutlookTick()});
+    assert.equal(outlookSummaryRequests.length,beforeSummary+1,"timer hammered shared JSON");
+    assert.equal(outlookBatchRequests.length,beforeBatch);
+    await p.evaluate(async()=>{
+      const original=loadCompareOpenMeteo;let calls=0,finish;
+      const check=()=>[...rd("ol-card").querySelectorAll("button")].find(b=>/單點查詢|查詢中/.test(b.textContent));
+      loadCompareOpenMeteo=async()=>{calls++;return new Promise(resolve=>finish=()=>resolve({hourly:{...currentWxData,_received:Date.now()}}))};
+      try{
+        const a=check().onclick();
+        if(!check().disabled||!rd("ol-refresh").disabled||calls!==1)throw Error("outlook single-point lock");
+        window.testOutlookTick();await check().onclick();await rd("ol-refresh").onclick();
+        if(!check().disabled||calls!==1)throw Error("outlook rerender released request lock");
+        finish();await a;
+        if(check().disabled||rd("ol-refresh").disabled)throw Error("outlook lock not released");
+      }finally{loadCompareOpenMeteo=original}
+    });
+    await p.click("#ol-refresh");
+    await p.waitForFunction(()=>rd("ol-status").textContent.includes("全台摘要取得")&&!rd("ol-refresh").disabled);
+    assert.equal(outlookBatchRequests.length-beforeBatch,Math.ceil(spots.length/20),"only explicit full refresh may issue batches");
+    await p.click("#ol-close");
+    assert.deepEqual(errors,[]);
+    console.log("PASS: shared-summary failure and timer do not batch; one manual-only batch sequence and single-point lock");
     await p.close();
   } finally {
     await b.close();
