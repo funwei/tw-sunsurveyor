@@ -9,11 +9,12 @@ const STORAGE_KEY_LAYERS = "tw_sunsurveyor_layer_prefs_v1";
 let isBrowserOnline = (typeof navigator !== "undefined" && typeof navigator.onLine === "boolean") ? navigator.onLine : true;
 
 
-let customSpots = [];
+let customSpots=[],customSpotsRecoveryRaw=null,customSpotsRecoveryIssue=null;
 try {
-  const raw = localStorage.getItem(STORAGE_KEY_CUSTOM_SPOTS);
-  if (raw) customSpots = JSON.parse(raw) || [];
-} catch (e) { customSpots = []; }
+  const raw=localStorage.getItem(STORAGE_KEY_CUSTOM_SPOTS),restored=restoreCustomSpotList(raw);
+  customSpots=restored.spots;
+  if(restored.issue){customSpotsRecoveryRaw=raw;customSpotsRecoveryIssue=restored.issue}
+}catch{}
 
 // This marker is added only by the isolated private Worker build.
 const privateMode = typeof document !== "undefined" && typeof document.querySelector === "function" &&
@@ -54,7 +55,12 @@ let astroThemeMode = "day";
 let radarFilterMode = "fire";
 let spotRadarScores = [];
 
-function persistCustomSpots() {
-  try { localStorage.setItem(STORAGE_KEY_CUSTOM_SPOTS, JSON.stringify(customSpots)); } catch (e) {}
+function commitCustomSpots(next,{repair=false}={}){
+  if(customSpotsRecoveryRaw!==null&&!repair)throw Error("收藏原檔異常，請先備份並修復");
+  const rows=normalizeSpotList(next),serialized=JSON.stringify(rows);
+  if(new TextEncoder().encode(serialized).length>MAX_SPOT_JSON_BYTES)throw Error("收藏資料超過 512 KB");
+  try{localStorage.setItem(STORAGE_KEY_CUSTOM_SPOTS,serialized)}catch{throw Error("本機儲存失敗；原收藏未變更")}
+  customSpots=rows;
+  if(repair){customSpotsRecoveryRaw=null;customSpotsRecoveryIssue=null}
+  return rows;
 }
-
