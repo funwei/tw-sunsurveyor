@@ -887,6 +887,14 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
       await loadTideForecast();
       const out=document.getElementById("tideResults");
       if(!out.textContent.includes("06:14")||!out.textContent.includes("-10 cm")||!out.textContent.includes("不是所選時刻的潮高"))throw Error("Tide result");
+      if(!out.textContent.includes("日月升落與潮汐")||!out.textContent.includes("月出")||!out.textContent.includes("月落"))throw Error("Tide astronomy rows");
+      const savedOnline=isBrowserOnline,cache=tideCache;
+      try{
+        isBrowserOnline=false;renderTidePanel();
+        if(!rd("tideLoad").disabled||!rd("tideStatus").textContent.includes("離線快取"))throw Error("Tide offline cache");
+        tideCache=null;await loadTideForecast();
+        if(!rd("tideStatus").textContent.includes("離線，無有效潮汐快取")||out.textContent)throw Error("Tide offline no data");
+      }finally{isBrowserOnline=savedOnline;tideCache=cache;renderTidePanel()}
       document.getElementById("tideDatum").value="chart";renderTidePanel();
       if(!out.textContent.includes("0 cm")||out.textContent.includes("-10 cm"))throw Error("Tide datum");
       document.getElementById("tideDatum").value="twvd";renderTidePanel();
