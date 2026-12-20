@@ -97,7 +97,7 @@ function renderCompactWeather(w,date,clock){
    rd(id).textContent=Number.isFinite(value)&&value>=min&&value<=max?Number(value.toFixed(1))+unit:"—";
  }
 }
-function showReading(){
+function showReading(cacheOnly=false){
  const date=planner.date,clock=planner.clock,hour=clock.slice(0,2);
  if(!date||!document.body.dataset.view)return;
  renderSpotComparePanel();
@@ -123,7 +123,7 @@ function showReading(){
  rd('readingNow').innerHTML='<div class="readHero"><div class="readMeta">📍 '+escapeHtmlStr(planner.spot.label)+' · '+planner.spot.lat.toFixed(4)+'°N, '+planner.spot.lon.toFixed(4)+'°E · 海拔 '+(Number.isFinite(planner.spot.elev)?planner.spot.elev+' m':'暫無資料')+'</div><div>'+date+'　'+hour+':00 預報</div><div style="margin-top:10px">'+skyLabel(w?.weather_code?.[i],sunBelow)+'</div><strong>'+value('temperature_2m',i,'°C')+'</strong><div>降雨機率 '+value('precipitation_probability',i,'%')+'　濕度 '+value('relative_humidity_2m',i,'%')+'</div><div class="readMeta">'+(i<0?(raw&&!fresh?'預報資料過期，已隱藏舊數值':'該時段暫無資料'):(w._source==='MET Norway'?'MET Norway':'Open-Meteo · '+(w._model||'ECMWF IFS'))+' · 台灣時間'+(w._received?' · 取得於 '+new Date(w._received).toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false}):''))+'</div><div id="cwaObservationSummary" class="readMeta" role="status"></div><div class="readMeta"><span id="townWeekNow"></span>降雨機率為預報。鄰站累積雨量無法判斷此刻是否下雨。</div></div>'+
  '<div id="cloudSeaBadge" class="readCard cloud-sea-card" role="status" hidden></div><div id="homeLight"></div><div class="readCard">'+metric('低雲','cloud_cover_low','%')+metric('中雲','cloud_cover_mid','%')+metric('高雲','cloud_cover_high','%')+metric('風速','wind_speed_10m',' km/h')+metric('陣風','wind_gusts_10m',' km/h')+'<div class="readPair"><span>風向（來向）</span><b>'+windDirectionText(w?.wind_direction_10m?.[i],w?.wind_speed_10m?.[i])+'</b></div>'+metric('小時降水量','precipitation',' mm')+metric('能見度','visibility',' m')+metric('露點'+(w?._source==='MET Norway'?'（推估）':''),'dew_point_2m','°C')+'</div>';
  updateCwaObservationSummary();
- updateTownNow(date,clock);
+ if(cacheOnly)renderCwaTownCache(date,clock);else updateTownNow(date,clock);
  renderTidePanel();
  renderMarinePanel();
  renderParkingPanel();
@@ -153,11 +153,12 @@ function refreshReadingTime(){
  if(typeof renderRailPanel==="function")renderRailPanel();
  if(typeof renderRailLightPanel==="function")renderRailLightPanel();
  renderCompactWeather(currentWxData,planner.date,planner.clock);
- if(!currentWxData){updateCwaObservationSummary();if(typeof renderTidePanel==="function")renderTidePanel();if(typeof renderMarinePanel==="function")renderMarinePanel();return}
- if(!freshForecast(currentWxData) || (remoteWxData && !freshForecast(remoteWxData)))renderHourlyWeather();
+ if(!currentWxData){renderCwaNearestStations();renderCwaTownCache();if(typeof renderTidePanel==="function")renderTidePanel();if(typeof renderMarinePanel==="function")renderMarinePanel();return}
+ if(!freshForecast(currentWxData) || (remoteWxData && !freshForecast(remoteWxData)))renderHourlyWeather(true);
  const target=rd("homeLight");
  if(target)target.innerHTML=lightBrief(currentWxData,planner.date,ensureDailyAstroCache(planner.date).sunRS);
- updateCwaObservationSummary();
+ renderCwaNearestStations();
+ renderCwaTownCache();
  if(typeof renderTidePanel==="function")renderTidePanel();
  if(typeof renderMarinePanel==="function")renderMarinePanel();
  renderMoonlessCalendar();
