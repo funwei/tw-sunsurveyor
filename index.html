@@ -251,7 +251,11 @@
     <button id="validationExport" class="readerBtn" type="button" disabled onclick="exportValidationJournal()">匯出 JSON</button>
     <label class="readerBtn">匯入 JSON<input id="validationImport" type="file" accept=".json,application/json" onchange="importValidationJournal(this)"></label>
   </div>
-  <div id="validationStatus" class="readMeta" role="status"></div><div id="validationCount" class="readMeta"></div><div id="validationRows"></div>
+  <div id="validationStatus" class="readMeta" role="status"></div><div id="validationCount" class="readMeta"></div><details class="readCard">
+    <summary>預報與實際觀測對照</summary>
+    <p class="readMeta">每機位、時段、題材及來源只統計最早保存的一份預報，未登記不以未出景計。分開顯示 24 小時內及更早的預報；有風險者另列。80 分為對照門檻，不是出景機率。兩來源可能來自同一場景，勿合計；自願抽樣不能當成整體準確率。</p>
+    <div id="validationSummary" aria-live="polite"></div>
+  </details><div id="validationRows"></div>
 </details>
     <details id="railPanel" class="readCard" ontoggle="renderRailPanel()">
   <summary>鐵道攝影｜臺鐵車次查詢</summary>
@@ -894,8 +898,8 @@
 </dialog>
 <script src="./js/photo/outlook-data.js?v=20261219outlook2"></script>
 <script src="./js/data/outlines.js?v=20261219ui"></script>
-<script src="./js/photo/validation.js?v=20261220validation"></script>
-<script src="./js/ui/validation.js?v=20261220validation"></script>
+<script src="./js/photo/validation.js?v=20261220validationstats"></script>
+<script src="./js/ui/validation.js?v=20261220validationstats"></script>
 <script src="./js/photo/rail.js?v=20261220raillight"></script>
 <script src="./js/photo/road.js?v=20261220road"></script>
 <script src="./js/ui/road.js?v=20261220road"></script>

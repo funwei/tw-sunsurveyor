@@ -84,3 +84,37 @@ function validationParse(text,now=Date.now()){
   return validationMerge([],rows);
 }
 function validationStringify(rows){return JSON.stringify({schema:VALIDATION_SCHEMA,records:rows},null,2)}
+
+// One first-saved snapshot per event, kind and source, even if not yet observed.
+// Do not pick a later forecast merely because it has a known outcome.
+function validationSummary(rows,now=Date.now()){
+  const chosen=new Map();
+  for(const raw of rows){
+    const r=validationRecord(raw,now);
+    if(!r)continue;
+    for(const kind of validationKinds(r)){
+      const event=[r.spot,r.date,r.period,r.period==="night"?r.minute:"",kind,r.source,r.method].join("|");
+      const old=chosen.get(event);
+      if(!old||r.saved<old.r.saved||(r.saved===old.r.saved&&r.received<old.r.received)){
+        chosen.set(event,{r,kind});
+      }
+    }
+  }
+  const groups=new Map();
+  for(const {r,kind} of chosen.values()){
+    const window=validationWindow(r.date,r.minute,r.period);
+    const hours=(window.start-r.saved)/3600000;
+    const lead=hours<=24?"within-day":"over-day";
+    const key=[kind,r.source,r.method,lead].join("|");
+    if(!groups.has(key)){
+      const counts=()=>({seen:0,unseen:0,uncertain:0,unlogged:0,future:0});
+      groups.set(key,{kind,source:r.source,method:r.method,lead,high:counts(),low:counts(),risk:counts()});
+    }
+    const group=groups.get(key);
+    const bucket=r.risk!=="none"?"risk":r[kind]>=80?"high":"low";
+    const state=r.observations[kind]?.state;
+    const outcome=window.end>now?"future":state==="seen"?"seen":state==="not-seen"?"unseen":state==="uncertain"?"uncertain":"unlogged";
+    group[bucket][outcome]++;
+  }
+  return [...groups.values()].sort((a,b)=>[a.kind,a.source,a.method,a.lead].join("|").localeCompare([b.kind,b.source,b.method,b.lead].join("|")));
+}

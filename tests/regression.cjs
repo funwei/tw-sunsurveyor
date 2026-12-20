@@ -314,6 +314,10 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
     await pastRow.locator("select").first().selectOption("not-seen");
     assert.match(await p.innerText("#validationCount"),/1 筆已填觀測/);
     assert.equal(await p.evaluate(()=>validationRows.find(x=>x.fire===0).observations.fire.state),"not-seen");
+    await p.locator("#validationPanel summary").filter({hasText:"預報與實際觀測對照"}).click();
+    assert.match(await p.innerText("#validationSummary"),/未滿 80 分：\d+ 筆｜看到 0／未看到 1/);
+    assert.match(await p.innerText("#validationSummary"),/時段未結束 1/);
+    assert.ok(await p.evaluate(()=>rd("validationPanel").scrollWidth<=rd("validationPanel").clientWidth),"validation summary overflow");
     await p.setInputFiles("#validationImport",{name:"bad.json",mimeType:"application/json",buffer:Buffer.from('{"schema":"bad","records":[]}')});
     await p.waitForFunction(()=>rd("validationStatus").textContent.includes("匯入失敗"));
     assert.equal(await p.evaluate(()=>validationRows.length),2);
