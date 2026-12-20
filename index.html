@@ -8,7 +8,7 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   <link rel="stylesheet" href="./css/base.css?v=20261220layer">
 <link rel="stylesheet" href="./css/mobile-reader.css?v=20261220layer">
-<link rel="stylesheet" href="./css/overlays.css?v=20261220cctv"><link rel="stylesheet" href="./css/outlook.css?v=20261220parking"><link rel="stylesheet" href="./css/map-controls.css?v=20261220layer"></head>
+<link rel="stylesheet" href="./css/overlays.css?v=20261220cctv"><link rel="stylesheet" href="./css/outlook.css?v=20261220raillight"><link rel="stylesheet" href="./css/map-controls.css?v=20261220layer"></head>
 <body class="mobile-tab-map spot-map-wide">
 
 <div id="toastBox" class="toast-msg"></div>
@@ -261,8 +261,31 @@
     <button id="railScheduleLoad" class="readerBtn" type="button" onclick="requestRail('timetable')">查表定時刻</button>
     <button id="railLiveLoad" class="readerBtn" type="button" onclick="requestRail('live')">查今日動態</button>
   </div>
-  <div id="railStatus" role="status" class="readMeta"></div><div id="railResults"></div><div id="railLiveResult"></div>
+  <div id="railStatus" role="status" class="readMeta"></div><div id="railResults"></div>
+  <div id="railSectionControls" class="rail-controls" hidden>
+    <label>表定相鄰停靠站<select id="railSection" aria-label="表定站間區間"></select></label>
+    <button id="railSectionUse" class="readerBtn" type="button" disabled onclick="railLightUseSection()">套用光向規劃</button>
+  </div>
+  <div id="railLiveResult"></div>
   <p class="readMeta">車站表定時刻不等於機位通過時間；動態為最新車站回報，非 GPS。加班車不代表指定彩繪編組，勿進入鐵道或禁止區域。<a href="https://www.railway.gov.tw/tra-tip-web/tip" target="_blank" rel="noopener noreferrer">臺鐵官方查詢</a></p>
+</details>
+<details id="railLightPanel" class="readCard" ontoggle="renderRailLightPanel()">
+  <summary>鐵道攝影｜光向與表定區間</summary>
+  <p id="railLightAim" class="readMeta"></p>
+  <div class="rail-controls">
+    <label>拍攝日期<input id="railLightDate" type="date" onchange="railLightEdited()"></label>
+    <label>列車行進方位（選填）<input id="railTravelBearing" type="number" min="0" max="360" step="1" placeholder="真北 0°" oninput="renderRailLightPanel()"></label>
+  </div>
+  <div id="railLightOutput" role="status"></div>
+  <p class="readMeta">日期取本欄位，時刻取目前時間軸，鏡頭朝向取自地圖設定；列車行進方位需自己核對實際軌道與行車方向，留空不猜車頭受光。只計太陽幾何，不含雲層或地形遮蔽。</p>
+  <div class="rail-controls">
+    <label>前站表定離站<input id="railLightBegin" type="time" onchange="railLightEdited()"></label>
+    <label>後站表定到站<input id="railLightEnd" type="time" onchange="railLightEdited()"></label>
+  </div>
+  <div id="railLightSource" class="readMeta"></div>
+  <label class="rail-light-confirm"><input id="railLightConfirmed" type="checkbox" onchange="renderRailLightPanel()"> 已核對機位位於該站間同一路段</label>
+  <div id="railLightWindow" role="status" class="road-entry"></div>
+  <p class="readMeta">不預測確切通過時刻、不套用延誤量估算、不保證列車經過。請於合法開放機位拍攝，勿進入鐵道。</p>
 </details>
 <details class="map-fire-panel" id="mapFirePanel" ontoggle="onFirePanelToggle()">
       <summary>火燒雲｜出發前預估</summary>
@@ -831,7 +854,7 @@
 <script src="./js/ui/moonless-calendar.js?v=20261219ui"></script>
 <script src="./js/photo/scoring.js?v=20261220lightpath"></script>
 <script src="./js/map/cctv.js?v=20261220tdx"></script>
-<script src="./js/ui/reader.js?v=20261220forecastguard"></script>
+<script src="./js/ui/reader.js?v=20261220raillight"></script>
 <dialog id="frame" aria-label="取景構圖">
  <header><strong>取景構圖</strong><button id="frame-close">關閉</button></header>
  <div id="frame-title"></div>
@@ -873,12 +896,14 @@
 <script src="./js/data/outlines.js?v=20261219ui"></script>
 <script src="./js/photo/validation.js?v=20261220validation"></script>
 <script src="./js/ui/validation.js?v=20261220validation"></script>
-<script src="./js/photo/rail.js?v=20261220rail"></script>
+<script src="./js/photo/rail.js?v=20261220raillight"></script>
 <script src="./js/photo/road.js?v=20261220road"></script>
 <script src="./js/ui/road.js?v=20261220road"></script>
 <script src="./js/photo/parking.js?v=20261220parking"></script>
 <script src="./js/ui/parking.js?v=20261220parking"></script>
-<script src="./js/ui/rail.js?v=20261220rail"></script>
+<script src="./js/ui/rail.js?v=20261220raillight"></script>
+<script src="./js/photo/rail-light.js?v=20261220raillight"></script>
+<script src="./js/ui/rail-light.js?v=20261220raillight"></script>
 <script src="./js/ui/outlook.js?v=20261220validation"></script>
 <script src="./js/app/main.js?v=20261220spotguard"></script>
 <script src="./js/ui/framing.js?v=20261219ui"></script>

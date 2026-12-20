@@ -73,3 +73,8 @@
 
 #parkingResults{overflow-wrap:anywhere;display:grid;gap:5px;min-width:0}
 #parkingControls button,#parkingResults button{min-height:44px;width:100%;min-width:0;font:inherit}
+
+#railSection{width:100%;min-width:0;min-height:44px}
+#railLightPanel{overflow-wrap:anywhere}
+.rail-light-confirm{display:flex;align-items:center;gap:8px;min-height:44px}
+.rail-light-confirm input{width:22px;height:22px;flex:none}

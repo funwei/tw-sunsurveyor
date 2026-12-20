@@ -12,6 +12,7 @@ function renderRailPanel(){
   dateInput.min=today;dateInput.max=kindMax;
   if(!dateInput.value)dateInput.value=railDateValid(planner.date)?planner.date:today;
   const {date,no}=railSelection(),valid=railDateValid(date)&&railTrainValid(no);
+  renderRailSection();renderRailLightPanel();
   const controls=rd("railControls"),select=rd("railTrainNo");
   controls.hidden=!privateMode;dateInput.disabled=!privateMode;select.disabled=!privateMode;
   const status=rd("railStatus"),out=rd("railResults"),liveOut=rd("railLiveResult");
