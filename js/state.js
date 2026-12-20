@@ -62,6 +62,7 @@ function setLocation(lat, lon, elev, az, labelName, panMap, skipForecast = false
     currentWxData = null;
     remoteWxData = null;
     ++weatherRevision;
+    activeWeatherRequest?.controller.abort();
   }
   planner.selectSpot(lat, lon, elev, labelName);
 
