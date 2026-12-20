@@ -165,8 +165,8 @@
   }
 
   const storageKey="tw_outlook_week_v1";
-  const current=data=>data?.days?.length===7&&data.days[0]===day(0)&&
-    freshForecast({_received:data.received})&&TAIWAN_SPOTS.every(s=>data.points?.[key(s)]?.periods?.length===14);
+  const current=data=>Array.isArray(data?.days)&&data.days.length===7&&data.days.every((date,i)=>date===day(i))&&
+    freshForecast({_received:data.received})&&TAIWAN_SPOTS.every(s=>Array.isArray(data.points?.[key(s)]?.periods)&&data.points[key(s)].periods.length===14);
   let lastRequest=0,lastSummaryRequest=0,controller;
   async function refresh(manual=false){
     if(loading||pointFlight||!dialog.open||document.hidden||!isBrowserOnline)return;
