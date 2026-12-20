@@ -14,7 +14,7 @@ function readTab(v){
  switchMobileTab(v==='map'?'map':'data');
  if(v==='weather'){renderRoadPanel();renderParkingPanel()}
  if(v==='astro')renderMoonlessCalendar();
- if(v==='photo'){renderFireCloudPanel();renderRailPanel()}
+ if(v==='photo'){renderFireCloudPanel();renderRailPanel();renderRailLightPanel()}
 }
 
 let oldReadKey='',oldReadData,radarStamp='',radarTimer,radarSerial=0;
@@ -76,6 +76,7 @@ function showReading(){
  const raw=currentWxData,fresh=freshForecast(raw),w=fresh?raw:null,now=new Date(Date.now()+28800000).toISOString().slice(0,10);
  const key=[date,clock,fresh,planner.spot.label,now,planner.spot.lat,planner.spot.lon].join('/');
  renderCompactWeather(raw,date,clock);
+ renderRailLightPanel();
  if(oldReadKey===key&&raw===oldReadData)return;
  window.resetPhotoBrief?.();
  oldReadKey=key;oldReadData=raw;
@@ -120,6 +121,7 @@ function showReading(){
 function refreshReadingTime(){
  if(document.hidden)return;
  if(typeof renderRailPanel==="function")renderRailPanel();
+ if(typeof renderRailLightPanel==="function")renderRailLightPanel();
  renderCompactWeather(currentWxData,planner.date,planner.clock);
  if(!currentWxData){updateCwaObservationSummary();if(typeof renderTidePanel==="function")renderTidePanel();if(typeof renderMarinePanel==="function")renderMarinePanel();return}
  if(!freshForecast(currentWxData) || (remoteWxData && !freshForecast(remoteWxData)))renderHourlyWeather();
