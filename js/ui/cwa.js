@@ -11,6 +11,9 @@ function resetCwaState() {
   cwaStationsCache = null;
   cwaLastFetchTime = 0;
   stationWarning = "";
+  stationRefreshTask = null;
+  stationRefreshFailed = false;
+  ++townViewRevision;
   resetTideForecast();
   resetMarineForecast();
   document.getElementById("cwaStationsList").textContent = "";
@@ -64,8 +67,9 @@ function renderCwaPeriodSummary(spot, date, period) {
 }
 const spotWeekErrors = new Map();
 
-let townViewTask;
+let townViewTask, townViewRevision=0;
 function updateTownNow(date, clock) {
+  const revision=++townViewRevision;
   const node = document.getElementById("townWeekNow");
   if (!node) return;
   if (!cwaAvailable()) {
@@ -86,13 +90,13 @@ function updateTownNow(date, clock) {
   node.textContent = "CWA 鄉鎮預報載入中…";
   loadCwaWeekForecast(spot, signal)
     .then(() => {
-      if (!signal.aborted && node.isConnected) {
+      if (!signal.aborted && node.isConnected && revision===townViewRevision) {
         node.innerHTML = renderCwaPeriodSummary(spot, date, h * 60 + m);
         renderSpotComparePanel();
       }
     })
     .catch((err) => {
-      if (!signal.aborted && node.isConnected)
+      if (!signal.aborted && node.isConnected && revision===townViewRevision)
         node.textContent = "CWA 鄉鎮預報 · 暫無資料（" + err.message + "）";
     });
 }
@@ -130,7 +134,7 @@ function clearCwaKey() {
   showToast("🗑️ 已清除本機 CWA 授權碼");
 }
 
-async function refreshCwaObservations(force = false) {
+function refreshCwaObservations(force = false) {
   const statusEl = document.getElementById("cwaStatusLabel");
   if (!cwaAvailable()) {
     statusEl.innerHTML = `尚未設定 CWA 授權碼（<a href="javascript:void(0)" onclick="openSettingsModal()" style="color:#38bdf8;text-decoration:underline;">點此設定授權碼</a>）`;
@@ -138,30 +142,47 @@ async function refreshCwaObservations(force = false) {
     updateCwaObservationSummary();
     return;
   }
-  const now = Date.now();
-  if (!force && cwaStationsCache && now - cwaLastFetchTime < 300000) {
-    renderCwaNearestStations();
-    return;
-  }
-  const epoch = stationEpoch;
-  statusEl.textContent = "正在更新 CWA 鄰站實測";
-  const results = await loadStationReports();
-  if (epoch !== stationEpoch) return;
-  const combined = combineCwaStationReports(results);
-  stationWarning = results
-    .filter((r) => r.status === "rejected")
-    .map((r) => r.reason.message)
-    .join("、");
-  if (combined.length) {
-    cwaStationsCache = combined;
-    cwaLastFetchTime = Date.now();
-    renderCwaNearestStations();
-  } else {
-    cwaStationsCache = null;
-    statusEl.textContent = stationWarning ? "CWA 連線失敗或暫無有效測站 · " + stationWarning : "CWA 暫無有效測站";
-    document.getElementById("cwaStationsList").textContent = "";
-    updateCwaObservationSummary();
-  }
+  if(!isBrowserOnline){renderCwaNearestStations();return;}
+  if(stationRefreshTask)return stationRefreshTask.promise;
+  if(!force&&cwaStationCacheFresh()&&!stationRefreshFailed){renderCwaNearestStations();return;}
+  const epoch=stationEpoch,task={};
+  stationRefreshTask=task;
+  statusEl.textContent="正在更新 CWA 鄰站實測";
+  const button=document.getElementById("cwaRefresh");
+  if(button)button.disabled=true;
+  updateCwaObservationSummary();
+  task.promise=(async()=>{
+    try{
+      const {stations,sources}=inspectCwaStationReports(await loadStationReports());
+      if(epoch!==stationEpoch||stationRefreshTask!==task)return;
+      stationWarning=sources.filter(s=>s.warning).map(s=>s.dataset+" "+s.warning).join("、");
+      stationRefreshFailed=!stations.length;
+      // A failed update does not erase earlier measurements or change their acquisition time.
+      if(stations.length){
+        cwaStationsCache=stations;
+        cwaLastFetchTime=Date.now();
+      }
+    }catch{
+      if(epoch!==stationEpoch||stationRefreshTask!==task)return;
+      stationRefreshFailed=true;
+      stationWarning="測站更新失敗";
+    }finally{
+      if(epoch===stationEpoch&&stationRefreshTask===task){
+        stationRefreshTask=null;
+        renderCwaNearestStations();
+      }
+    }
+  })();
+  return task.promise;
+}
+function cwaStationStateText(){
+  const parts=[];
+  if(!isBrowserOnline)parts.push("離線");
+  if(stationRefreshTask)parts.push("更新中");
+  if(stationRefreshFailed)parts.push(Array.isArray(cwaStationsCache)?"更新失敗，保留上次成功資料":"更新失敗，無觀測快取");
+  else if(stationWarning)parts.push("部分測站資料暫缺");
+  if(Array.isArray(cwaStationsCache)&&!cwaStationCacheFresh())parts.push("快取過期");
+  return parts.join(" · ");
 }
 
 function updateCwaObservationSummary() {
@@ -173,6 +194,7 @@ function updateCwaObservationSummary() {
     return;
   }
   if (!Array.isArray(cwaStationsCache)) {
+    if(!isBrowserOnline){el.textContent="📡 CWA 鄰站實測：離線，無可用觀測快取";return;}
     const cwaStatus = document.getElementById("cwaStatusLabel")?.textContent || "";
     if (cwaStatus.includes("CWA 連線失敗") || cwaStatus.includes("暫無有效測站")) {
       el.textContent = `📡 鄰站實測暫不可用：${cwaStatus}`;
@@ -239,14 +261,24 @@ function updateCwaObservationSummary() {
   const tempText = temp === null ? "—" : `${temp.toFixed(1)}°C`;
   const humidityText = humidity === null ? "—" : `${humidity.toFixed(0)}%`;
   const windText = wind === null ? "—" : `${(wind * 3.6).toFixed(1)} km/h`;
-  el.textContent = `📡 CWA 鄰站實測｜海拔 ${nearest.elev ?? "暫無資料"} m · ${Date.now() - cwaLastFetchTime >= 300000 ? "快取過期 · " : ""}${name}（距 ${nearest.distanceKm.toFixed(1)} km）${difference}｜觀測 ${timeText}（${ageText}）｜取得 ${new Date(cwaLastFetchTime).toLocaleString("zh-TW", { timeZone: "Asia/Taipei", hour12: false })}｜${tempText}／濕度 ${humidityText}／風 ${windText}／觀測日累積雨量 ${rainText}`;
+  el.textContent = `📡 CWA 鄰站實測｜海拔 ${nearest.elev ?? "暫無資料"} m · ${cwaStationStateText()?cwaStationStateText()+" · ":""}${name}（距 ${nearest.distanceKm.toFixed(1)} km）${difference}｜觀測 ${timeText}（${ageText}）｜取得 ${new Date(cwaLastFetchTime).toLocaleString("zh-TW", { timeZone: "Asia/Taipei", hour12: false })}｜${tempText}／濕度 ${humidityText}／風 ${windText}／觀測日累積雨量 ${rainText}`;
 }
 
 function renderCwaNearestStations() {
   const statusEl = document.getElementById("cwaStatusLabel");
   const listEl = document.getElementById("cwaStationsList");
+  const button=document.getElementById("cwaRefresh");
+  if(button)button.disabled=!isBrowserOnline||!!stationRefreshTask;
+  if (!cwaAvailable()){updateCwaObservationSummary();return;}
+  if(!cwaStationsCache){
+    statusEl.textContent=!isBrowserOnline?"離線，無可用 CWA 觀測快取":
+      stationRefreshTask?"正在更新 CWA 鄰站實測":
+      stationWarning?"CWA 連線失敗或暫無有效測站 · "+stationWarning:"CWA 暫無有效測站";
+    listEl.textContent="";
+    updateCwaObservationSummary();
+    return;
+  }
   updateCwaObservationSummary();
-  if (!cwaAvailable() || !cwaStationsCache) return;
 
   const scored = [];
   for (const st of cwaStationsCache) {
@@ -278,8 +310,9 @@ function renderCwaNearestStations() {
   scored.sort((a, b) => a.score - b.score);
   const top2 = scored.slice(0, 2);
 
-  statusEl.innerHTML = `<span style="color:#34d399;">✅ 已取得 CWA 觀測（${planner.spot.elev === null ? "依距離" : "距離＋海拔加權"}）</span>`;
-  if (stationWarning) statusEl.textContent += " · 部分測站暫缺 " + stationWarning;
+  const state=cwaStationStateText();
+  statusEl.textContent=(state?state+" · ":"")+"CWA 觀測（"+(planner.spot.elev === null ? "依距離" : "距離＋海拔加權")+"） · 取得 "+twStamp(cwaLastFetchTime);
+  if(stationWarning)statusEl.textContent+=" · "+stationWarning;
   listEl.innerHTML = top2
     .map((item) => {
       const st = item.st;
@@ -307,7 +340,9 @@ function renderCwaNearestStations() {
 function renderCloudSeaBadge(){
   const el=document.getElementById("cloudSeaBadge");
   if(!el)return;
-  const result=evaluateCloudSeaStatus({spot:planner.spot,stations:cwaStationsCache,forecast:currentWxData,date:planner.date,minutes:planner.minutes});
+  // Incomplete, failed, offline or stale station refreshes remain diagnostic only.
+  const usable=isBrowserOnline&&cwaStationCacheFresh()&&!stationWarning&&!stationRefreshFailed&&!stationRefreshTask;
+  const result=evaluateCloudSeaStatus({spot:planner.spot,stations:usable?cwaStationsCache:null,forecast:currentWxData,date:planner.date,minutes:planner.minutes});
   el.hidden=!result;
   if(!result){el.textContent="";return}
   const {high,low,model,profile}=result;
@@ -320,6 +355,7 @@ function renderCloudSeaBadge(){
     (st.wind!==null?" · "+windDirectionText(st.direction,st.wind*3.6):"")
     :expected+" 暫無有效測站");
   const lines=[result.reason];
+  if(cwaStationStateText())lines.push("CWA："+cwaStationStateText()+"；測站快取不作即時雲海判斷。");
   if(profile){
     lines.push(row("高處",high,profile.high.map(s=>s[1]).join("／")),row("較低處",low,profile.low.map(s=>s[1]).join("／")));
     if(result.relief!==null)lines.push("站間高差 "+Math.round(result.relief)+" m");
