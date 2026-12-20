@@ -74,3 +74,29 @@ test("Datun backup station only used if primary lacks usable RH/time and cannot 
   assert.equal(r.high.id,"466910");assert.equal(r.level,"yellow");
   const missing=evaluate({...base,stations:[low]});assert.equal(missing.high,null);assert.equal(missing.level,"orange");
 });
+
+test("official current terrain contrasts for Qingjing, Fushoushan and Tataka; never high-confidence",()=>{
+  const extra=profiles.slice(4);
+  assert.deepEqual(Array.from(extra,p=>p.high[0][0]),["C0I480","C2F860","C0H9Z0"]);
+  assert.deepEqual(Array.from(extra,p=>p.low[0][0]),["C0I390","C0FB40","C0H9A0"]);
+  for(const p of extra){
+    const spot={lat:p.lat,lon:p.lon,elev:p.name==="塔塔加遊客中心"?2610:p.high[0][4]-100};
+    const high=obs(p.high[0]),low=obs(p.low[0],{rh:92});
+    assert.equal(ctx.cloudSeaProfile(spot).name,p.name);
+    const result=evaluate({spot,stations:[high,low]});
+    assert.equal(result.level,"yellow",p.name);assert.equal(result.confidence,"低");
+    assert.match(result.reason,/地形代表性未經實地驗證/);
+    assert.equal(evaluate({spot,stations:[high]}).level,"orange");
+    assert.equal(evaluate({spot,stations:[obs(p.high[0],{rh:99}),low]}).confidence,"低");
+    assert.equal(evaluate({spot,date:"2026-12-20",stations:[high,low]}).level,"neutral");
+  }
+  const f=extra[1],old=obs(["C0F861","梨山",24.247522,121.243669,2215]);
+  assert.equal(evaluate({spot:{lat:f.lat,lon:f.lon,elev:2300},stations:[old,obs(f.low[0],{rh:92})]}).high,null);
+});
+test("new Tataka public preset uses official visitor center point, no duplicate identity",()=>{
+  const c=vm.createContext({});vm.runInContext(fs.readFileSync("js/data/spots.js","utf8"),c);
+  const rows=vm.runInContext("TAIWAN_SPOTS",c),tataka=rows.find(x=>x.name.includes("塔塔加遊客中心"));
+  assert.equal(tataka.lat,23.487451);assert.equal(tataka.lon,120.891665);assert.equal(tataka.elev,2610);
+  assert.equal(new Set(rows.map(x=>x.lat+"_"+x.lon)).size,rows.length);
+  assert.equal(ctx.cloudSeaProfile(tataka).name,"塔塔加遊客中心");
+});
