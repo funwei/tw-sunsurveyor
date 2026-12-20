@@ -333,3 +333,28 @@ test("TDX road events are independently disabled, fixed datasets, shared quota a
   bad=true;assert.equal((await h.send("/api/tdx/road/planned/Highway")).status,502);assert.equal(calls,2);assert.equal(tokens,1);assert.equal(h.saved.size,1);
   assert.equal(h.calls.quota,3);h.state.quota=429;assert.equal((await h.send(path)).status,429);assert.equal(calls,2);
 });
+
+test("TDX tourism parking independently gated, exact parking ID filter, projected and cached",async()=>{
+  const h=harness(),stamp=new Date(Date.now()-1000).toISOString();let tokens=0,calls=0;
+  Object.assign(h.env,{TDX_ENABLE:"1",TDX_CLIENT_ID:tdxId,TDX_CLIENT_SECRET:tdxSecret});
+  globalThis.fetch=async(target,opts)=>{
+    const u=new URL(target);assert.equal(u.origin,"https://tdx.transportdata.tw");
+    if(u.pathname==="/auth/realms/TDXConnect/protocol/openid-connect/token"){tokens++;return Response.json({access_token:tdxToken,expires_in:3600})}
+    calls++;assert.equal(opts.redirect,"error");assert.equal(new Headers(opts.headers).get("Authorization"),"Bearer "+tdxToken);
+    const meta={UpdateTime:stamp,SrcUpdateTime:stamp,AuthorityCode:"Tourism",Count:1};
+    if(u.pathname.endsWith("/CarPark/Tourism")){
+      assert.equal(u.searchParams.get("$top"),"300");return Response.json({...meta,CarParks:[{CarParkID:"park-1",CarParkName:{Zh_tw:"測試景區"},CarParkPosition:{PositionLat:25.12,PositionLon:121.4},LiveOccuppancyAvailable:1}]});
+    }
+    assert.equal(u.pathname,"/api/basic/v1/Parking/OffStreet/ParkingAvailability/Tourism");assert.equal(u.searchParams.get("$filter"),"CarParkID eq 'park-1'");
+    return Response.json({...meta,ParkingAvailabilities:[{CarParkID:"park-1",ServiceStatus:1,DataCollectTime:stamp,TotalSpaces:140,AvailableSpaces:123,Availabilities:[{SpaceType:1,NumberOfSpaces:10,AvailableSpaces:0}]}]});
+  };
+  const p="/api/tdx/parking/catalog/Tourism",l="/api/tdx/parking/live/Tourism/park-1";
+  assert.equal((await h.send(p)).status,503);assert.equal(h.calls.quota,0);
+  h.env.TDX_PARKING_ENABLE="1";
+  assert.equal((await h.send(p+"?lat=25")).status,400);assert.equal((await h.send(l+"/extra")).status,404);assert.equal((await h.send(p,{method:"POST"})).status,404);
+  assert.equal((await h.send(p,{},{})).status,403);assert.equal((await h.send(p)).status,200);
+  const r=await h.send(l);assert.equal(r.status,200);assert.equal(r.headers.get("Cache-Control"),"private, no-store");
+  const body=await r.text();assert.ok(![tdxId,tdxToken,tdxSecret,"TotalSpaces","AvailableSpaces"].some(k=>body.includes(k)));assert.equal(JSON.parse(body).rows[0].available,0);
+  assert.equal((await h.send(l)).status,200);assert.equal(calls,2);assert.equal(tokens,1);assert.equal(h.calls.quota,3);
+  h.state.quota=429;assert.equal((await h.send(p)).status,429);assert.equal(calls,2);
+});
