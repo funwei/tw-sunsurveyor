@@ -86,3 +86,27 @@ function tideHeightText(event,datum){
   if(!Object.hasOwn(TIDE_DATUMS,datum)||!Number.isFinite(event?.[datum]))return "暫無資料";
   return event[datum]+" cm";
 }
+
+// Absolute Taiwan-local timestamps, including actual adjacent-day events.
+// No interpolation and no assumption that missing nearby events mean no tides.
+function tideClosestEventAtDate(location,date,minute,maxDelta=120){
+  const base=tideTaiwanTime(date+"T00:00:00+08:00");
+  if(!base||!Number.isInteger(minute)||minute<0||minute>1440||!Number.isFinite(maxDelta)||maxDelta<0||maxDelta>1440)return null;
+  const target=base.stamp+minute*60000;
+  let best=null;
+  for(const event of location?.events||[]){
+    if(!Number.isSafeInteger(event?.stamp)||!["滿潮","乾潮"].includes(event.kind))continue;
+    const diff=(event.stamp-target)/60000;
+    if(Math.abs(diff)>maxDelta)continue;
+    if(!best||Math.abs(diff)<Math.abs(best.diff)||Math.abs(diff)===Math.abs(best.diff)&&event.stamp<best.event.stamp)best={event,diff};
+  }
+  return best;
+}
+function tideAstronomyMatches(location,date,sun,moon){
+  return [["日出",sun?.rise],["日落",sun?.set],["月出",moon?.rise],["月落",moon?.set]].map(([label,event])=>{
+    if(!Number.isInteger(event?.min)||event.min<0||event.min>1440)return {label,clock:null,match:null};
+    const minute=event.min;
+    const clock=minute===1440?"翌日 00:00":String(Math.floor(minute/60)).padStart(2,"0")+":"+String(minute%60).padStart(2,"0");
+    return {label,clock,match:tideClosestEventAtDate(location,date,minute,120)};
+  });
+}
