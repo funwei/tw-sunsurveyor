@@ -139,3 +139,36 @@ async function requestAfr(){
   finally{afrPending=null;renderAfrPanel();renderRailPanel()}
 }
 setInterval(()=>{if(!document.hidden&&document.body.dataset.view==="photo"&&rd("afrPanel")?.open)renderAfrPanel()},10000);
+
+// No API request: display only curated official dated notices, even on Pages.
+function renderRailNoticePanel(now=Date.now()){
+  if(!rd("railNoticePanel")?.open)return;
+  const input=rd("railNoticeDate"),out=rd("railNoticeResults"),status=rd("railNoticeStatus");
+  const today=railToday(now);
+  input.min=today;input.max=railToday(now+30*RAIL_DAY);
+  if(!input.value)input.value=railNoticeDateValid(planner.date,now)?planner.date:today;
+  const date=input.value;
+  out.replaceChildren();
+  if(!railNoticeDateValid(date,now)){status.textContent="請選今天起 30 天內的日期；不列已過期班次。";return}
+  const notices=railOfficialNotices(date,now);
+  status.textContent=notices.length?"該日已收錄 "+notices.length+" 筆官方加開班次；非即時編組。":"尚無該日已核對的公告摘錄；不代表沒有特殊列車。";
+  for(const n of notices){
+    const entry=document.createElement("div");entry.className="rail-general-entry";
+    const title=document.createElement("strong");title.textContent=n.no+" 次｜"+n.type+"（公告加開）";
+    const desc=document.createElement("div");desc.textContent=n.date+" · "+n.route+" · 公告 "+n.published;
+    const source=document.createElement("a");source.href=n.url;source.textContent="官方公告 PDF";source.target="_blank";source.rel="noopener noreferrer";
+    entry.append(title,desc,source);
+    if(privateMode&&railDateValid(date,now)){
+      const use=document.createElement("button");use.type="button";use.className="readerBtn";use.textContent="帶入車次查詢（不發送）";
+      use.addEventListener("click",()=>useRailNotice(date,n.no));
+      entry.append(use);
+    }
+    out.append(entry);
+  }
+}
+function useRailNotice(date,no){
+  // Revalidate against wall clock: a tab left open overnight must not use stale data.
+  if(!privateMode||!railDateValid(date)||!railOfficialNotices(date).some(n=>n.no===no)){renderRailNoticePanel();return}
+  rd("railPanel").open=true;rd("railDate").value=date;rd("railTrainNo").value=no;renderRailPanel();
+}
+setInterval(()=>{if(!document.hidden&&document.body.dataset.view==="photo"&&rd("railNoticePanel")?.open)renderRailNoticePanel()},60000);
