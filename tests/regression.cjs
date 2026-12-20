@@ -326,6 +326,13 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
       rd("railPanel").open=true;renderRailPanel();
       if(!rd("railControls").hidden||!rd("railStatus").textContent.includes("私人後端"))throw Error("public rail must not use API");
       rd("railPanel").open=false;
+      rd("railLightPanel").open=true;renderRailLightPanel();
+      if(!rd("railLightOutput").textContent.includes("太陽"))throw Error("public rail light");
+      rd("railLightBegin").value="06:00";rd("railLightEnd").value="06:30";railLightEdited();
+      if(!rd("railLightWindow").textContent.includes("尚未核對"))throw Error("rail section confirmation");
+      rd("railLightConfirmed").checked=true;renderRailLightPanel();
+      if(!rd("railLightWindow").textContent.includes("不是機位通過時間"))throw Error("public rail light window");
+      rd("railLightPanel").open=false;
     });
     await p.evaluate(()=>{
       readTab("weather");rd("roadPanel").open=true;renderRoadPanel();
@@ -869,6 +876,16 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
       if(!rd("railLiveLoad").disabled||rd("railScheduleLoad").disabled)throw Error("rail date controls");
       await requestRail("timetable");
       if(!rd("railResults").textContent.includes("08:10")||!rd("railResults").textContent.includes("加班車"))throw Error("rail schedule");
+      if(rd("railSectionControls").hidden||rd("railSectionUse").disabled)throw Error("rail timetable section");
+      railLightUseSection();
+      if(rd("railLightConfirmed").checked||!rd("railLightSource").textContent.includes("0123 次表定區間"))throw Error("rail light source");
+      rd("railLightConfirmed").checked=true;renderRailLightPanel();
+      if(!rd("railLightWindow").textContent.includes("08:10–10:00")||!rd("railLightWindow").textContent.includes("不是機位通過時間"))throw Error("rail light bracket");
+      const choice=railCache.get("timetable/"+rd("railDate").value+"/0123"),received=choice.received;
+      choice.received=Date.now()-900001;renderRailLightPanel();
+      if(!rd("railLightSource").textContent.includes("過期")||rd("railLightWindow").textContent)throw Error("rail light stale timetable");
+      choice.received=received;rd("railLightPanel").open=false;
+
       await requestRail("timetable");
       rd("railDate").value=railToday();renderRailPanel();
       if(rd("railLiveLoad").disabled||rd("railResults").textContent.includes("08:10"))throw Error("rail exact date");
