@@ -1,6 +1,11 @@
 // 氣象署測站、行政區定位、週預報及時段解析。
 let cwaStationsCache = null;
 let cwaLastFetchTime = 0;
+let stationRefreshTask = null, stationRefreshFailed = false;
+const CWA_STATION_CACHE_MS = 300000;
+function cwaStationCacheFresh(now=Date.now()){
+  return Array.isArray(cwaStationsCache)&&now>=cwaLastFetchTime&&now-cwaLastFetchTime<CWA_STATION_CACHE_MS;
+}
 
 // CWA 週預報按縣市取得，依行政界線定位，不以最近的鄉鎮公所代替。
 const countyNames =
@@ -171,6 +176,7 @@ function fetchCwaDataset(id) {
   return promise;
 }
 async function requestCwa(id, controller) {
+  if (!isBrowserOnline) throw Error("離線，未發送 CWA 查詢");
   const key = privateMode ? "" : normalizeCwaKey(cwaApiKey);
   if (!privateMode && !key) throw Error("尚未設定 CWA 授權碼");
   if (Date.now() < cwaRetryAt) throw Error("HTTP 429 限流，請於 " + twStamp(cwaRetryAt) + " 後重試");
@@ -281,14 +287,14 @@ function normalizeCwaStationObservation(st,dataset,now=Date.now()) {
 // Combine both reports without mixing values from different observation
 // times. Keep the later observation; at equal timestamps prefer A0003
 // (the synoptic dataset has additional weather/visibility fields).
-function combineCwaStationReports(results,now=Date.now()) {
-  const unique=new Map();
+function inspectCwaStationReports(results,now=Date.now()) {
+  const unique=new Map(),sources=[];
   for(const [i,dataset] of CWA_OBSERVATION_DATASETS.entries()){
-    const records=results?.[i]?.status==="fulfilled"?results[i].value:null;
-    if(!Array.isArray(records))continue;
-    for(const raw of records){
-      const st=normalizeCwaStationObservation(raw,dataset,now);
-      if(!st)continue;
+    const result=results?.[i], records=result?.status==="fulfilled"?result.value:null;
+    const rows=Array.isArray(records)?records.map(raw=>normalizeCwaStationObservation(raw,dataset,now)).filter(Boolean):[];
+    sources.push({dataset,count:rows.length,warning:rows.length?"":result?.status==="rejected"?
+      String(result.reason?.message||"連線失敗"):"無有效測站格式"});
+    for(const st of rows){
       const {StationLatitude:lat,StationLongitude:lon}=st.GeoInfo.Coordinates[0];
       const key=st.StationId?"id:"+st.StationId:"unverified:"+st.StationName+"@"+lat+","+lon;
       const previous=unique.get(key);
@@ -296,7 +302,10 @@ function combineCwaStationReports(results,now=Date.now()) {
          ((st._obsMs??-Infinity)===(previous._obsMs??-Infinity)&&dataset==="O-A0003-001"&&previous._dataset!==dataset))unique.set(key,st);
     }
   }
-  return [...unique.values()];
+  return {stations:[...unique.values()],sources};
+}
+function combineCwaStationReports(results,now=Date.now()){
+  return inspectCwaStationReports(results,now).stations;
 }
 
 function cwaObservationAgeText(st,now=Date.now()) {
