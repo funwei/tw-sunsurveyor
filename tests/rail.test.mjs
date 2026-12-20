@@ -50,3 +50,24 @@ test("browser checks exact date/no and expiry; rollover clocks are not interpret
   assert.equal(run('railHasClockRollover([{arrival:"23:00",departure:"23:01"},{arrival:"00:02",departure:"00:03"}])'),true);
   assert.equal(run('railHasClockRollover(schedule.rows[0].stops)'),false);
 });
+test("AFR only documented general timetable, preserves date validity, service flags and source age",()=>{
+  const spec=railRoute("rail/afr/01",now);
+  assert.equal(new URL(spec.url).pathname,"/api/basic/v3/Rail/AFR/GeneralTrainTimetable/TrainNo/01");
+  assert.equal(new URL(spec.url).searchParams.get("$top"),"5");
+  for(const p of ["rail/afr/01?x=1","rail/afr/1/2","rail/afr/abc","rail/afr/live/01"])assert.equal(railRoute(p,now),null);
+  const fixture={...base,AuthorityCode:"AFR",EffectiveDate:"2026-12-01T00:00:00+08:00",ExpireDate:"2026-12-31T00:00:00+08:00",
+    SrcUpdateTime:"2026-11-15T00:00:00+08:00",TrainTimetables:[{TrainInfo:{TrainNo:"01",Note:"定期班表"},
+    StopTimes:stops.map(s=>({...s,StationID:"AFR"+s.StationID})),ServiceDay:{Monday:0,Saturday:1,NationalHolidays:1}}]};
+  const v=projectRail(fixture,spec,now);
+  assert.equal(v.kind,"afr");assert.equal(v.expire,"2026-12-31");assert.equal(v.rows[0].days[0],0);
+  assert.equal(v.rows[0].days[1],null);assert.equal(v.rows[0].days[5],1);assert.equal(v.rows[0].days[7],1);
+  assert.equal(v.rows[0].stops[0].id,"AFR1000");
+  assert.equal(v.rows[0].suspended,undefined);
+  for(const x of [{...fixture,AuthorityCode:"TRA"},{...fixture,ExpireDate:"2026-12-19"},{...fixture,EffectiveDate:"2026-02-30"},
+    {...fixture,Count:2},{...fixture,TrainTimetables:[{...fixture.TrainTimetables[0],TrainInfo:{TrainNo:"1"}}]},
+    {...fixture,TrainTimetables:[{...fixture.TrainTimetables[0],StopTimes:[stops[0],stops[0]]}]}])assert.throws(()=>projectRail(x,spec,now));
+  const c=vm.createContext({v,now});vm.runInContext(fs.readFileSync("js/photo/rail.js","utf8"),c);const run=s=>vm.runInContext(s,c);
+  assert.equal(run('afrResultValid(v,"01",now)'),true);assert.equal(run('afrResultValid(v,"1",now)'),false);
+  assert.equal(run('afrResultValid(v,"01",now+900000)'),false);assert.equal(run('afrResultValid({...v,expire:"2026-12-19"},"01",now)'),false);
+  assert.equal(run('railResultValid(v,"timetable","01","2026-12-20",now)'),false);
+});
