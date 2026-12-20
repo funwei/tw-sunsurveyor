@@ -33,6 +33,25 @@ console.log('PASS: script syntax/order, CSS assets, missing/invalid forecast, lu
 run(src('js/api/cache.js'));
 run('const document={addEventListener(){}},setInterval=()=>{}');
 run(src('js/ui/reader.js'));
+
+// The weekly maximum is a single hourly value, not the daily probability.
+// Equal peaks report first time and number of samples, not rain duration.
+run('const rainDay={time:Array.from({length:24},(_,i)=>"2026-06-01T"+String(i).padStart(2,"0")+":00"),precipitation_probability:Array(24).fill(15),precipitation:Array(24).fill(0)};');
+run('rainDay.precipitation_probability[18]=99');
+assert.equal(run('dayBrief(rainDay,"2026-06-01").pop'),'99%');
+assert.equal(run('dayBrief(rainDay,"2026-06-01").peak'),'最高值 18:00');
+run('rainDay.precipitation_probability[3]=99');
+assert.equal(run('dayBrief(rainDay,"2026-06-01").peak'),'首次最高值 03:00（共 2 筆整點）');
+assert.equal(run('dayBrief({...rainDay,precipitation_probability:Array(24).fill(0)},"2026-06-01").peak'),'');
+for(const bad of ['null','NaN','-1','101']){
+ assert.equal(run('dayBrief({...rainDay,precipitation_probability:[...rainDay.precipitation_probability.slice(0,23),'+bad+']},"2026-06-01").pop'),'—');
+}
+assert.equal(run('dayBrief({...rainDay,time:[...rainDay.time.slice(0,23),rainDay.time[0]]},"2026-06-01").pop'),'—');
+assert.equal(run('dayBrief({...rainDay,time:rainDay.time.slice(1)},"2026-06-01").peak'),'');
+assert.equal(run('dayBrief(null,"2026-06-01").pop'),'—');
+assert.equal(run('dayBrief(rainDay,"2026-06-01").sum'),'0.0 mm');
+console.log('PASS: weekly hourly rain peak, ties, missing or invalid data');
+
 run('const now=Date.parse("2026-06-01T00:00:00+08:00")');
 for(const minutes of [29,30,31])assert.equal(run('freshForecast({_received:now-'+minutes+'*60000},now)'),minutes<30);
 assert.equal(run('freshForecast({},now)'),false);
