@@ -4,7 +4,7 @@
   const el = id => document.getElementById("ol-"+id);
   const mode = el("mode"), period = el("period"), search = el("search");
   const local = new Map();
-  let overview, markers, snapshot, selected, visible = [], timer, loading = false;
+  let overview, markers, snapshot, selected, visible = [], timer, loading = false,pointFlight=null,pointError=null;
   const day = n => new Date(Date.now()+28800000+n*86400000).toISOString().slice(0,10);
   const normalize = s => s.replaceAll("臺","台").trim();
   const name = spot => spot.name.split(/[（(]/)[0].trim();
@@ -101,17 +101,20 @@
       setLocation(spot.lat,spot.lon,elev,event?.az??spot.az??null,spot.name,true);
     };
     const check=document.createElement("button");
-    check.textContent="單點查詢";
+    check.textContent=pointFlight?.key===key(spot)?"查詢中…":pointError===key(spot)?"失敗，重試":"單點查詢";
+    check.disabled=loading||!!pointFlight||!isBrowserOnline;
     check.onclick=async()=>{
-      check.disabled=true;
-      check.textContent="查詢中…";
+      if(loading||pointFlight||!isBrowserOnline)return;
+      const flight={key:key(spot),controller:new AbortController()};
+      pointFlight=flight;pointError=null;
+      render();
       try{
-        const result=await loadCompareOpenMeteo(spot,true);
-        local.set(key(spot),result.hourly);
+        const result=await loadCompareOpenMeteo(spot,true,flight.controller.signal);
+        if(!flight.controller.signal.aborted)local.set(flight.key,result.hourly);
+      }catch{if(!flight.controller.signal.aborted)pointError=flight.key}
+      finally{
+        if(pointFlight===flight)pointFlight=null;
         if(dialog.open)render();
-      }catch{
-        check.textContent="失敗，重試";
-        check.disabled=false;
       }
     };
     card.append(use,check);
@@ -156,25 +159,29 @@
     }));
     el("list").scrollTop=scroll;
     pins();
-    if(!loading)el("status").textContent=!snapshot?"摘要暫不可用，可單點查詢":freshForecast({_received:snapshot.received})?
-      "全台摘要取得於 "+twStamp(snapshot.received):"摘要已過期，僅保留有效單點查詢";
+    el("refresh").disabled=loading||!!pointFlight||!isBrowserOnline;
+    if(!loading)el("status").textContent=(isBrowserOnline?"":"離線 · ")+(!snapshot?"摘要暫不可用，可單點查詢":freshForecast({_received:snapshot.received})?
+      "全台摘要取得於 "+twStamp(snapshot.received):"摘要已過期，僅保留有效單點查詢");
   }
 
   const storageKey="tw_outlook_week_v1";
   const current=data=>data?.days?.length===7&&data.days[0]===day(0)&&
     freshForecast({_received:data.received})&&TAIWAN_SPOTS.every(s=>data.points?.[key(s)]?.periods?.length===14);
-  let lastRequest=0, controller;
+  let lastRequest=0,lastSummaryRequest=0,controller;
   async function refresh(manual=false){
-    if(loading||!dialog.open||document.hidden)return;
+    if(loading||pointFlight||!dialog.open||document.hidden||!isBrowserOnline)return;
     if(!manual&&current(snapshot))return;
-    if(Date.now()-lastRequest<60000){
-      if(manual)el("status").textContent="請稍候一分鐘再更新全台預報";
+    // Automatic actions may read only the GitHub Pages shared JSON. The
+    // multi-location weather API is reserved for an explicit manual action.
+    if(!manual&&Date.now()-lastSummaryRequest<300000)return;
+    if(manual&&Date.now()-lastRequest<60000){
+      el("status").textContent="請稍候一分鐘再更新全台預報";
       return;
     }
     loading=true;
     controller=new AbortController();
     const {signal}=controller;
-    el("refresh").disabled=true;
+    render();
     el("status").textContent="讀取七天摘要…";
     let failed=false;
     try{
@@ -183,12 +190,16 @@
           const saved=JSON.parse(localStorage.getItem(storageKey));
           if(current(saved)){snapshot=saved;return}
         }catch{}
+        lastSummaryRequest=Date.now();
         try{
-          const response=await fetch("./data/photo-outlook.json",{cache:"no-store",signal:AbortSignal.timeout(7000)});
+          const response=await fetch("./data/photo-outlook.json",{cache:"no-store",signal:AbortSignal.any([signal,AbortSignal.timeout(7000)])});
           const data=await response.json();
           if(signal.aborted)return;
           if(response.ok&&current(data)){snapshot=data;return}
         }catch{}
+        // An unavailable or expired shared summary does not authorize an
+        // automatic all-Taiwan scan from each visitor's browser.
+        return;
       }
       if(signal.aborted)return;
       lastRequest=Date.now();
@@ -208,12 +219,9 @@
     }catch{failed=!signal.aborted}
     finally{
       loading=false;
-      el("refresh").disabled=false;
-      if(signal.aborted)lastRequest=0;
       if(dialog.open){
         periods();render();
         if(failed)el("status").prepend("更新失敗 · ");
-        if(signal.aborted)refresh();
       }
     }
   }
@@ -245,7 +253,9 @@
     refresh();
     timer=setInterval(()=>{periods();render();refresh()},60000);
   });
-  dialog.onclose=()=>{clearInterval(timer);controller?.abort()};
+  dialog.onclose=()=>{clearInterval(timer);controller?.abort();pointFlight?.controller.abort()};
+  window.addEventListener("offline",()=>{if(dialog.open){controller?.abort();pointFlight?.controller.abort();render()}});
+  window.addEventListener("online",()=>{if(dialog.open)render()});
   document.addEventListener("visibilitychange",()=>{
     if(dialog.open&&!document.hidden){periods();render();refresh()}
   });
