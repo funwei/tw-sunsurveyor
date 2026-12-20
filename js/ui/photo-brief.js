@@ -52,40 +52,65 @@ function installPhotoBrief(endpoint) {
         setAstroThemeMode(topic.value==="astroScore"?"night":"day");
         onDateChanged();
       };
-      ask.textContent="AI 解讀此時";
+      ask.textContent="AI 解讀此時";ask.dataset.briefAsk="";ask.disabled=busy;
       ask.onclick=()=>{if(Date.parse(row.stamp+":00+08:00")<Date.now()||!freshForecast(currentWxData)){showWeek();return}analyze(row.stamp)};
       line.append(jump,ask);results.append(line);
     }
   }
   week.querySelector("button").onclick=topic.onchange=showWeek;
-  let generation=0,controller;
-  window.resetPhotoBrief=()=>{results.replaceChildren();generation++;controller?.abort();output.textContent="";button.disabled=false};
+  let generation=0,controller,busy=false,applyingRefresh=false;
+  function syncButtons(){
+    button.disabled=busy;
+    for(const ask of results.querySelectorAll("[data-brief-ask]"))ask.disabled=busy;
+  }
+  window.resetPhotoBrief=()=>{
+    results.replaceChildren();
+    if(!applyingRefresh){generation++;controller?.abort();output.textContent=""}
+    syncButtons();
+  };
   button.onclick=()=>analyze();
   async function analyze(chosen){
-    controller?.abort();
+    // A canceled browser request may already have reached the Worker. Keep all
+    // entry points locked until it settles; do not start another paid analysis.
+    if(busy)return;
+    if(!isBrowserOnline){output.textContent="離線，未送出 AI 分析。";return}
+    busy=true;controller=new AbortController();syncButtons();
+    const ticket=++generation;
+    try{await runAnalysis(chosen,ticket,controller)}
+    finally{controller=null;busy=false;syncButtons()}
+  }
+  async function runAnalysis(chosen,ticket,request){
     const {spot,date,clock}=planner;
-    const stillCurrent=()=>planner.spot===spot&&planner.date===date&&planner.clock===clock;
+    const stillCurrent=()=>ticket===generation&&!request.signal.aborted&&planner.spot===spot&&planner.date===date&&planner.clock===clock;
     const stamp=chosen||date+"T"+clock.slice(0,2)+":00";
     const hour=Number(stamp.slice(11,13));
     if(!freshForecast(currentWxData)){
-      button.disabled=true;
+      if(activeWeatherRequest?.revision===weatherRevision){
+        output.textContent="機位預報更新中，完成後請再按分析；未送出 AI 請求。";return;
+      }
       output.textContent="預報需更新，正在重新查詢…";
-      const refresh=++generation;
+      const revision=weatherRevision;
       try {
-        const latest=await loadCompareOpenMeteo(spot,true);
-        if(refresh!==generation||!stillCurrent())return;
+        const latest=await loadCompareOpenMeteo(spot,true,request.signal);
+        if(!stillCurrent())return;
+        if(revision!==weatherRevision){
+          output.textContent="機位預報已重新更新，請再按分析；未送出 AI 請求。";return;
+        }
         if(!freshForecast(latest.hourly))throw Error();
         ++weatherRevision;
         currentWxData=latest.hourly;
         remoteWxData=null;
         wxCache.set(weatherPointKey(spot.lat,spot.lon),currentWxData);
-        renderHourlyWeather();
+        applyingRefresh=true;
+        try{renderHourlyWeather()}finally{applyingRefresh=false}
       }catch{
-        if(refresh===generation&&stillCurrent())output.textContent="無法更新預報，未送出 AI 分析。";
+        if(stillCurrent())output.textContent="無法更新預報，未送出 AI 分析。";
         return;
-      }finally{if(refresh===generation)button.disabled=false}
+      }
     }
     if(!stillCurrent()||!freshForecast(currentWxData))return;
+    if(!isBrowserOnline){output.textContent="離線，未送出 AI 分析。";return}
+    if(chosen&&Date.parse(chosen+":00+08:00")<Date.now()){output.textContent="該時段已過，未送出 AI 分析。";return}
     const w=currentWxData,i=w?.time?.indexOf(stamp)??-1;
     const dt=new Date(stamp+":00+08:00"),pos=fn=>fn(spot.lat,spot.lon,dt);
     const moon=pos(getMoonPosition);
@@ -98,10 +123,8 @@ function installPhotoBrief(endpoint) {
     }
     data.spread=wx("temperature_2m")-wx("dew_point_2m");
     data.altitude=Number.isFinite(spot.elev)?Math.round(spot.elev):null;
-    const ticket=++generation;
-    controller=new AbortController();
-    const request=controller,timer=setTimeout(()=>request.abort(),18000);
-    button.disabled=true;output.textContent="正在分析這個時段…";
+    const timer=setTimeout(()=>request.abort(),18000);
+    output.textContent="正在分析這個時段…";
     try{
       const response=await fetch(url,{method:"POST",credentials:member?"same-origin":"omit",redirect:member?"error":"follow",referrerPolicy:"no-referrer",headers:{"Content-Type":"application/json"},body:JSON.stringify(data),signal:request.signal});
       if(!response.ok){
@@ -121,7 +144,7 @@ function installPhotoBrief(endpoint) {
       if(ticket===generation&&stillCurrent()&&!freshForecast(w))output.textContent="預報已過期，請重新分析。";
       else if(ticket===generation&&stillCurrent())output.textContent=spot.label+"\n"+stamp.replace("T"," ")+"（台灣時間）\n\n"+text;
     }catch{
-      if(ticket===generation&&stillCurrent())output.textContent="AI 暫時無法使用，請參考原本的氣象資料與條件分數。";
-    }finally{clearTimeout(timer);if(ticket===generation)button.disabled=false}
+      if(ticket===generation&&planner.spot===spot&&planner.date===date&&planner.clock===clock)output.textContent="AI 暫時無法使用，請參考原本的氣象資料與條件分數。";
+    }finally{clearTimeout(timer)}
   };
 }
