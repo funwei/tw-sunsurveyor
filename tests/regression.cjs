@@ -718,6 +718,33 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
     });
     assert.deepEqual(errors,[]);
     console.log("PASS: refresh retains same-point cache and joins duplicate requests");
+    await p.evaluate(async()=>{
+      const old=customSpots,oldRaw=localStorage.getItem(STORAGE_KEY_CUSTOM_SPOTS),oldSelection=rd("spotSelect").value;
+      const a={name:"測試原收藏",lat:25,lon:121,elev:0,az:0,focal:"24"},b={name:"<img src=x>測試新收藏",lat:25.1,lon:121.1,elev:null,az:90,focal:"70"};
+      const file=rows=>({target:{files:[new File([JSON.stringify(rows)],"spots.json",{type:"application/json"})],value:""}});
+      try{
+        commitCustomSpots([a]);rebuildSpotSelect("custom:0");openSettingsModal();
+        await handleImportSpotsJson(file([a,{...b,lat:"invalid"}]));
+        if(!rd("spotImportStatus").textContent.includes("匯入失敗")||customSpots.length!==1||!rd("spotImportConfirm").disabled)throw Error("invalid spot import");
+        await handleImportSpotsJson(file([a,b,b]));
+        if(customSpots.length!==1||rd("spotImportConfirm").disabled||!rd("spotImportStatus").textContent.includes("新增 1 筆、略過 2 筆"))throw Error("preview spot import");
+        confirmSpotImport();
+        if(customSpots.length!==2||customSpots[0].name!==a.name||customSpots[1].elev!==null||rd("spotSelect").querySelector("img"))throw Error("safe merged spot");
+        const persisted=localStorage.getItem(STORAGE_KEY_CUSTOM_SPOTS);
+        const oldSet=Storage.prototype.setItem;
+        await handleImportSpotsJson(file([{...b,name:"另一機位"}]));
+        Storage.prototype.setItem=function(key,value){if(key===STORAGE_KEY_CUSTOM_SPOTS)throw Error("quota");return oldSet.call(this,key,value)};
+        try{confirmSpotImport()}finally{Storage.prototype.setItem=oldSet}
+        if(customSpots.length!==2||localStorage.getItem(STORAGE_KEY_CUSTOM_SPOTS)!==persisted||!rd("spotImportStatus").textContent.includes("儲存失敗"))throw Error("spot storage failure");
+        cancelSpotImport();
+      }finally{
+        closeModal("settingsModal");customSpots=old;
+        if(oldRaw===null)localStorage.removeItem(STORAGE_KEY_CUSTOM_SPOTS);else localStorage.setItem(STORAGE_KEY_CUSTOM_SPOTS,oldRaw);
+        rebuildSpotSelect(oldSelection);
+      }
+    });
+    assert.deepEqual(errors,[]);
+    console.log("PASS: custom spot file validation, preview, safe merge and local storage failure");
     console.log("PASS: browser workflow, diverse and degraded data, three viewport sizes and weak network");
     // CCTV discovery only loads catalog metadata; media is selected explicitly.
     await p.setViewportSize({width:390,height:844});
