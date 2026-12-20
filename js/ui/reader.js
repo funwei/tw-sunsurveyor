@@ -77,6 +77,7 @@ function showReading(){
  const key=[date,clock,fresh,planner.spot.label,now,planner.spot.lat,planner.spot.lon].join('/');
  renderCompactWeather(raw,date,clock);
  renderRailLightPanel();
+ renderAdvancedWeatherPanel();
  if(oldReadKey===key&&raw===oldReadData)return;
  window.resetPhotoBrief?.();
  oldReadKey=key;oldReadData=raw;
