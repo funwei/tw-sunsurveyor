@@ -8,7 +8,7 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   <link rel="stylesheet" href="./css/base.css?v=20261220layer">
 <link rel="stylesheet" href="./css/mobile-reader.css?v=20261220layer">
-<link rel="stylesheet" href="./css/overlays.css?v=20261220cctv"><link rel="stylesheet" href="./css/outlook.css?v=20261220rail"><link rel="stylesheet" href="./css/map-controls.css?v=20261220layer"></head>
+<link rel="stylesheet" href="./css/overlays.css?v=20261220cctv"><link rel="stylesheet" href="./css/outlook.css?v=20261220road"><link rel="stylesheet" href="./css/map-controls.css?v=20261220layer"></head>
 <body class="mobile-tab-map spot-map-wide">
 
 <div id="toastBox" class="toast-msg"></div>
@@ -87,6 +87,16 @@
   </div>
   <div id="tideResults" role="status"></div>
   <p class="readMeta">只列官方滿、乾潮事件，代表點與機位可能不同。不推算逐時潮高；海象請查下方風浪預報；湧浪、封閉警示須另查，非岸際通行或下水安全依據。</p>
+</details>
+<details id="roadPanel" class="readCard" ontoggle="renderRoadPanel()">
+  <summary>出發前｜道路事件與管制</summary>
+  <div id="roadControls" class="road-controls" hidden>
+    <label>資料範圍<select id="roadKind" onchange="renderRoadPanel()"><option value="road/live/Highway">省道即時事件</option><option value="road/planned/Highway">省道預告事件</option><option value="road/live/Freeway">國道即時事件</option></select></label>
+    <label>篩選道路／地名<input id="roadFilter" type="search" maxlength="60" placeholder="例：台8線" oninput="renderRoadPanel()"></label>
+    <button id="roadLoad" class="readerBtn" type="button" onclick="loadRoadEvents()">手動查詢</button>
+  </div>
+  <div id="roadStatus" role="status" class="readMeta"></div><div id="roadResults"></div>
+  <p class="readMeta">最多回傳 100 筆；未涵蓋所有路況，無事件不代表安全或通行。地名篩選僅本機，不規劃行車路線。出發前核對主管機關公告：<a href="https://168.thb.gov.tw/" target="_blank" rel="noopener noreferrer">省道168</a>、<a href="https://1968.freeway.gov.tw/" target="_blank" rel="noopener noreferrer">國道1968</a>。</p>
 </details>
 <details id="marinePanel" class="readCard" ontoggle="renderMarinePanel()">
   <summary>海岸攝影｜沿海風浪預報</summary>
@@ -802,7 +812,7 @@
 <script src="./js/ui/moonless-calendar.js?v=20261219ui"></script>
 <script src="./js/photo/scoring.js?v=20261220lightpath"></script>
 <script src="./js/map/cctv.js?v=20261220tdx"></script>
-<script src="./js/ui/reader.js?v=20261220rail"></script>
+<script src="./js/ui/reader.js?v=20261220road"></script>
 <dialog id="frame" aria-label="取景構圖">
  <header><strong>取景構圖</strong><button id="frame-close">關閉</button></header>
  <div id="frame-title"></div>
@@ -845,6 +855,8 @@
 <script src="./js/photo/validation.js?v=20261220validation"></script>
 <script src="./js/ui/validation.js?v=20261220validation"></script>
 <script src="./js/photo/rail.js?v=20261220rail"></script>
+<script src="./js/photo/road.js?v=20261220road"></script>
+<script src="./js/ui/road.js?v=20261220road"></script>
 <script src="./js/ui/rail.js?v=20261220rail"></script>
 <script src="./js/ui/outlook.js?v=20261220validation"></script>
 <script src="./js/app/main.js?v=20261220lightpath"></script>
