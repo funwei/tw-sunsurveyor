@@ -120,7 +120,7 @@
 <button class="readerBtn" onclick="forceReloadWeather()">更新機位預報</button>
     <div class="section-title">
       <span>📡 中央氣象署 (CWA) 鄰近測站實測</span>
-      <button class="btn-tool" style="min-height:30px;padding:0 8px;font-size:12px;" onclick="refreshCwaObservations(true)">🔄 更新</button>
+      <button class="btn-tool" style="min-height:30px;padding:0 8px;font-size:12px;" id="cwaRefresh" onclick="refreshCwaObservations(true)">🔄 更新</button>
     </div>
     <div class="cwa-box">
       <div class="stat-label" id="cwaStatusLabel">尚未設定 CWA 授權碼（點右上角「⚙️ 設定」輸入）</div>
@@ -856,11 +856,11 @@
 <script src="./js/api/cache.js?v=20261220forecastguard"></script>
 <script src="./js/photo/tide.js?v=20261220tidemoon"></script>
 <script src="./js/photo/marine.js?v=20261220marine"></script>
-<script src="./js/api/cwa.js?v=20261220marine"></script>
+<script src="./js/api/cwa.js?v=20261220cwahealth"></script>
 <script src="./js/api/openmeteo.js?v=20261220forecastguard"></script>
 <script src="./js/ui/weather.js?v=20261220forecastguard"></script>
 <script src="./js/photo/cloud-sea.js?v=20261220mountains"></script>
-<script src="./js/ui/cwa.js?v=20261220marine"></script>
+<script src="./js/ui/cwa.js?v=20261220cwahealth"></script>
 <script src="./js/ui/tide.js?v=20261220tidemoon"></script>
 <script src="./js/ui/marine.js?v=20261220marine"></script>
 <script src="./js/map/core.js?v=20261220split"></script>
@@ -925,7 +925,7 @@
 <script src="./js/photo/rail-light.js?v=20261220raillight"></script>
 <script src="./js/ui/rail-light.js?v=20261220raillight"></script>
 <script src="./js/ui/outlook.js?v=20261220validation"></script>
-<script src="./js/app/main.js?v=20261220spotguard"></script>
+<script src="./js/app/main.js?v=20261220cwahealth"></script>
 <script src="./js/ui/framing.js?v=20261219ui"></script>
 </body>
 </html>
