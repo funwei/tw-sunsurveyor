@@ -256,6 +256,37 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
       }finally{loadCwaWeekForecast=original;w._received=received;renderHourlyWeather()}
     });
     console.log("PASS: minute tick updates both CWA views and expired forecast without API traffic");
+    await p.evaluate(()=>{
+      const spot=TAIWAN_SPOTS[0],date=new Date(Date.now()+86400000+28800000).toISOString().slice(0,10);
+      const key=compareSpotKey(spot),previous=spotWeekCache.get(key),dateInput=rd("compareDate"),priorDate=dateInput.value;
+      const priorView=document.body.dataset.view,priorPeriod=rd("comparePeriod").value;
+      const now=Date.now(),hourly={...currentWxData,_received:now};
+      const cached={hourly,receivedAt:now};
+      try{
+        const fresh=compareCachedEvaluation(spot,cached,date,"dawn",now);
+        if(!Number.isFinite(fresh.fireScore))throw Error("fresh future compare fixture");
+        const dawnEnd=Date.parse(date+"T00:00:00+08:00")+(fresh.eventMin+60)*60000;
+        const past=compareCachedEvaluation(spot,{...cached,receivedAt:dawnEnd,hourly:{...hourly,_received:dawnEnd}},date,"dawn",dawnEnd);
+        if(past.fireScore!==null||past.seaScore!==null||!past.summary.includes("時段已過"))throw Error("past compare recommended");
+        if(compareCachedEvaluation(spot,{...cached,receivedAt:now+1,hourly:{...hourly,_received:now+1}},date,"dawn",now).fireScore!==null||
+           compareCachedEvaluation(spot,{...cached,receivedAt:now-1},date,"dawn",now).fireScore!==null||
+           compareCachedEvaluation(spot,{receivedAt:0},date,"dawn",now).fireScore!==null)throw Error("invalid cache ranked");
+        spotWeekCache.set(key,cached);dateInput.value=date;rd("comparePeriod").value="dawn";document.body.dataset.view="photo";
+        renderSpotComparePanel();
+        const card=()=>[...document.querySelectorAll("article.spot-compare-card")].find(x=>x.textContent.includes(spot.name));
+        const row=()=>[...rd("spotCompareSpotList").querySelectorAll("button")].find(x=>x.textContent.includes(spot.name));
+        if(!card()?.textContent.includes(fresh.fireScore+"/100")||!row()?.textContent.includes("已查詢"))throw Error("fresh compare not ranked");
+        cached.receivedAt=hourly._received=Date.now()-1800001;
+        refreshReadingTime();
+        if(!card()?.textContent.includes("快取過期")||!card()?.textContent.includes("不評分")||!row()?.textContent.includes("快取過期")||row().textContent.includes("✅"))throw Error("compare stale rank or success marker");
+      }finally{
+        if(previous)spotWeekCache.set(key,previous);else spotWeekCache.delete(key);
+        dateInput.value=priorDate;rd("comparePeriod").value=priorPeriod;document.body.dataset.view=priorView;
+        renderSpotComparePanel();
+      }
+    });
+    console.log("PASS: point compare current age, past cutoff, failed cache and timer refresh");
+
 
     assert.equal(advancedWeatherRequests.length,0,"advanced weather must be manual");
     await p.evaluate(()=>{rd("advancedWeatherPanel").open=true;renderAdvancedWeatherPanel();});

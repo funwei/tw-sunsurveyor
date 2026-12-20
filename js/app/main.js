@@ -94,16 +94,32 @@ function allCompareSpots() {
 
 function initializeCompareDate() {
   const input = document.getElementById("compareDate");
-  if (!input || input.value) return;
+  if (!input) return;
   const now = new Date();
   const local = new Date(now.getTime() + 8 * 60 * 60 * 1000);
   const date = local.toISOString().slice(0, 10);
-  input.value = date;
+  if(!input.value)input.value=date;
   input.min = date;
   const max = new Date(local.getTime() + 6 * 86400000).toISOString().slice(0, 10);
   input.max = max;
 }
 
+function compareCacheState(cached,now=Date.now()){
+  if(!cached)return "尚未查詢";
+  if(!cached.hourly||!Number.isFinite(cached.receivedAt)||cached.receivedAt!==cached.hourly._received||cached.receivedAt>now)return "未取得有效資料";
+  return freshForecast(cached.hourly,now)?"已查詢":"快取過期";
+}
+function compareCachedEvaluation(spot,cached,date,period,now=Date.now()){
+  const state=compareCacheState(cached,now);
+  if(state!=="已查詢")return {fireScore:null,seaScore:null,summary:state,unavailableReason:state};
+  const result=evaluateSpotCompare(spot,cached.hourly,date,period);
+  const midnight=Date.parse(date+"T00:00:00+08:00");
+  if(Number.isFinite(midnight)&&Number.isFinite(result.eventMin)&&midnight+(result.eventMin+60)*60000<=now){
+    const reason="評估時段已過，不排名";
+    return {...result,fireScore:null,seaScore:null,summary:reason+(result.summary?" · "+result.summary:""),unavailableReason:reason};
+  }
+  return result;
+}
 function renderTopSpotsList() { renderSpotComparePanel(); }
 function runSpotFinderRadar(forceToast = false) { renderSpotComparePanel(); }
 function jumpToRadarSpot(refVal) { inspectCompareSpot(refVal); }
@@ -125,18 +141,18 @@ function openTaiwanSpotCompare() {
   const points = [];
   const compareDate = document.getElementById("compareDate")?.value || "";
   const comparePeriod = document.getElementById("comparePeriod")?.value || "dawn";
-  const scoreKey = radarFilterMode === "sea" ? "seaScore" : "fireScore";
+  const scoreKey = radarFilterMode === "sea" ? "seaScore" : "fireScore",now=Date.now();
   spots.forEach(spot => {
     const saved = spotWeekCache.get(compareSpotKey(spot));
     const ref = spot.refVal;
-    const evaluation = saved && Date.now()-saved.receivedAt<SPOT_WEEK_CACHE_TTL && compareDate ? evaluateSpotCompare(spot, saved.hourly, compareDate, comparePeriod) : null;
+    const evaluation = compareDate?compareCachedEvaluation(spot,saved,compareDate,comparePeriod,now):null;
     const score = Number.isFinite(evaluation?.[scoreKey]) ? evaluation[scoreKey] : null;
     const fill = score === null ? "#334155" : score >= 75 ? "#059669" : score >= 45 ? "#d97706" : "#dc2626";
     const marker = L.circleMarker([spot.lat, spot.lon], {
       radius: 5, color: score === null ? "#cbd5e1" : fill, weight: 1.5,
       fillColor: fill, fillOpacity: 0.92
     });
-    const scoreLabel = score === null ? (saved ? "該時段缺值／不評分" : "尚未查詢") : (radarFilterMode === "sea" ? "雲海" : "火燒雲") + "條件分數 " + score + "/100";
+    const scoreLabel = score === null ? (evaluation?.unavailableReason||(saved?"該時段缺值／不評分":"尚未查詢")) : (radarFilterMode === "sea" ? "雲海" : "火燒雲") + "條件分數 " + score + "/100";
     marker.bindTooltip(escapeHtmlStr(spot.name + " · " + scoreLabel), { direction: "top", opacity: 0.95 });
     marker.on("click", ev => {
       if (ev.originalEvent) L.DomEvent.stopPropagation(ev.originalEvent);
@@ -156,15 +172,15 @@ function refreshCompareMarkerStyles() {
   if (!spotCompareMarkerByRef.size) return;
   const date = document.getElementById("compareDate")?.value || "";
   const period = document.getElementById("comparePeriod")?.value || "dawn";
-  const key = radarFilterMode === "sea" ? "seaScore" : "fireScore";
+  const key = radarFilterMode === "sea" ? "seaScore" : "fireScore",now=Date.now();
   spotCompareMarkerByRef.forEach((marker, ref) => {
     const spot = compareSpotByRef(ref);
     const cached = spot ? spotWeekCache.get(compareSpotKey(spot)) : null;
-    const evaluation = spot && cached && Date.now()-cached.receivedAt<SPOT_WEEK_CACHE_TTL && date ? evaluateSpotCompare(spot, cached.hourly, date, period) : null;
+    const evaluation = spot&&date?compareCachedEvaluation(spot,cached,date,period,now):null;
     const score = Number.isFinite(evaluation?.[key]) ? evaluation[key] : null;
     const fill = score === null ? "#334155" : score >= 75 ? "#059669" : score >= 45 ? "#d97706" : "#dc2626";
     marker.setStyle({ color: score === null ? "#cbd5e1" : fill, fillColor: fill });
-    if (spot) marker.setTooltipContent(escapeHtmlStr(spot.name + " · " + (score === null ? (cached ? "該時段缺值／不評分" : "尚未查詢") : (radarFilterMode === "sea" ? "雲海" : "火燒雲") + "條件分數 " + score + "/100")));
+    if (spot) marker.setTooltipContent(escapeHtmlStr(spot.name + " · " + (score === null ? (evaluation?.unavailableReason||(cached?"該時段缺值／不評分":"尚未查詢")) : (radarFilterMode === "sea" ? "雲海" : "火燒雲") + "條件分數 " + score + "/100")));
   });
 }
 
@@ -191,14 +207,14 @@ function renderSpotComparePanel() {
   const query = (document.getElementById("spotCompareSearch")?.value || "").trim().toLowerCase();
   const nearby = document.getElementById("compareNearby").checked;
   const scope = comparisonScope(allCompareSpots(), nearby);
-  const spots = scope.filter(s => !query || s.name.toLowerCase().includes(query));
+  const spots = scope.filter(s => !query || s.name.toLowerCase().includes(query)),now=Date.now();
   list.innerHTML = spots.map(s => {
-    const cached = spotWeekCache.has(compareSpotKey(s));
+    const cacheState=compareCacheState(spotWeekCache.get(compareSpotKey(s)),now),cached=cacheState==="已查詢";
     const status = spotCompareMessages.get(s.refVal);
     return '<button class="spot-compare-row" type="button" onclick="inspectCompareSpot(\'' + s.refVal + '\')"><span>' +
       (cached ? "✅" : "📍") + '</span><span style="min-width:0;flex:1">' + escapeHtmlStr(s.name) +
       '<small>直線 ' + s.distanceKm.toFixed(1) + ' km' + (Number.isFinite(s.elev) ? " · " + s.elev + "m" : "") +
-      (status ? " · " + escapeHtmlStr(status) : cached ? " · 已查詢" : " · 點選載入") + '</small></span></button>';
+      (status ? " · " + escapeHtmlStr(status) : " · "+(cacheState==="尚未查詢"?"點選載入":cacheState)) + '</small></span></button>';
   }).join("") || '<div class="spot-compare-legend">找不到符合的機位。</div>';
 
   const date = document.getElementById("compareDate")?.value || "";
@@ -208,7 +224,7 @@ function renderSpotComparePanel() {
   scope.forEach(spot => {
     const cached = spotWeekCache.get(compareSpotKey(spot));
     if (!cached || !date) return;
-    const evaluation = evaluateSpotCompare(spot,Date.now()-cached.receivedAt<SPOT_WEEK_CACHE_TTL?cached.hourly:null,date,period);
+    const evaluation=compareCachedEvaluation(spot,cached,date,period,now);
     rows.push({ spot, cached, evaluation });
   });
   const typeKey = radarFilterMode === "sea" ? "seaScore" : "fireScore";
@@ -238,13 +254,13 @@ function renderComparedSpotCards(rows, date, period) {
   const metric = radarFilterMode === "sea" ? "seaScore" : "fireScore";
   return rows.map(({ spot, cached, evaluation }, index) => {
     const value = evaluation[metric];
-    const score = Number.isFinite(value) ? '<span class="spot-compare-score">' + value + '/100 條件分數</span>' : '<span class="spot-compare-score">— 不評分</span>';
+    const score = Number.isFinite(value) ? '<span class="spot-compare-score">' + value + '/100 條件分數</span>' : '<span class="spot-compare-score">條件分數 — 不評分</span>';
     const cwaLine=renderCwaPeriodSummary(spot,date,period);
     return '<article class="spot-compare-card"><h4>'+escapeHtmlStr(spot.name)+'</h4><small>直線 '+compareDistance(spot).toFixed(1)+' km · '+spot.lat.toFixed(4)+', '+spot.lon.toFixed(4)+' · 海拔 '+(Number.isFinite(spot.elev)?spot.elev+' m':'暫無資料')+'</small><p>'+score+
       (Number.isFinite(evaluation.fireScore) && radarFilterMode === "sea" ? '<span class="spot-compare-score">火燒雲 ' + evaluation.fireScore + '</span>' : "") +
       '</p><p>' + escapeHtmlStr(evaluation.summary || "該時段無足夠資料") + '</p><p>' + cwaLine + '</p>' +
       '<p class="spot-compare-meta">Open‑Meteo ECMWF IFS · '+date+' · 逐時序列（遠期原生時距可能較長） · '+
-      (cached.receivedAt?'取得 '+twStamp(cached.receivedAt)+(Date.now()-cached.receivedAt>=SPOT_WEEK_CACHE_TTL?' · 快取過期':''):'暫無資料')+
+      (Number.isFinite(cached.receivedAt)&&cached.receivedAt>0?'取得 '+twStamp(cached.receivedAt)+(compareCacheState(cached)==="已查詢"?"":" · "+compareCacheState(cached)):'暫無資料')+
       (Number.isFinite(cached.latitude)&&Number.isFinite(cached.longitude)?' · 模式格點 '+cached.latitude.toFixed(3)+', '+cached.longitude.toFixed(3):'')+'</p></article>';
   }).join("");
 }
