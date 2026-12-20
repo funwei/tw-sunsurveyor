@@ -1436,7 +1436,7 @@ function confirmSpotImport(){
 function refreshNetworkState(){
   isBrowserOnline=navigator.onLine;
   updateDataModeBanner();renderHourlyWeather();renderCwaNearestStations();
-  renderTidePanel();renderMarinePanel();renderAdvancedWeatherPanel();
+  renderTidePanel();renderMarinePanel();renderAdvancedWeatherPanel();renderPrivateStatusButton();
   if(!isBrowserOnline)updateTownNow(planner.date,planner.clock);
   else if(cwaAvailable()&&rd("townWeekNow"))rd("townWeekNow").innerHTML=renderCwaPeriodSummary(planner.spot,planner.date,planner.minutes);
 }
