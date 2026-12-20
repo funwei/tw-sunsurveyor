@@ -70,3 +70,6 @@
 #roadResults{overflow-wrap:anywhere;display:grid;gap:5px}
 .road-entry{border-top:1px solid #426074;padding:10px 0;display:grid;gap:5px;font-size:var(--read,18px)}
 .road-entry small{color:#c0d3e3}
+
+#parkingResults{overflow-wrap:anywhere;display:grid;gap:5px;min-width:0}
+#parkingControls button,#parkingResults button{min-height:44px;width:100%;min-width:0;font:inherit}
