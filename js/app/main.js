@@ -352,9 +352,8 @@ function forceReloadWeather() {
   }
   // Refresh the current point only; preserve other offline caches and do not
   // erase its displayed valid forecast until a replacement arrives.
-  wxCache.delete(weatherPointKey(planner.spot.lat,planner.spot.lon));
   showToast("🔄 正在重新抓取機位與遠端光路氣象...");
-  fetchWeatherForecast(planner.spot.lat, planner.spot.lon, true);
+  return fetchWeatherForecast(planner.spot.lat, planner.spot.lon, true, true);
 }
 
 
