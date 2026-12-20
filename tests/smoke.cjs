@@ -166,3 +166,6 @@ require("node:child_process").execFileSync(process.execPath,["--test","tests/cus
 
 // Railway camera/sun geometry and verified timetable section constraints.
 require("node:child_process").execFileSync(process.execPath,["--test","tests/rail-light.test.cjs"],{stdio:"inherit"});
+
+// Satellite modal: cancellation, offline retry and bounded historical playback (mock Image).
+require("node:child_process").execFileSync(process.execPath,["--test","tests/satellite.test.cjs"],{stdio:"inherit"});
