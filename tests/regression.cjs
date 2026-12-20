@@ -93,6 +93,11 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
       if(privateFixture && u.hostname === "test.invalid" && path.startsWith("/api/")) {
         privateRequests.push({path,search:u.search,method:r.request().method(),auth:r.request().headers().authorization});
         if(path.startsWith("/api/tdx/cctv/"))return r.fulfill({status:tdxFixtureStatus,json:[{CCTVID:path,PositionLat:25.12,PositionLon:121.4,VideoImageURL:"https://camera-fixture.thb.gov.tw/tdx.png"}]});
+        if(path.startsWith("/api/tdx/parking/")){
+          const t=Date.now(),kind=path.slice("/api/tdx/".length),meta={kind,authority:"Tourism",received:t,updated:t-1000,sourceUpdated:t-1000,count:1};
+          if(path.endsWith("/catalog/Tourism"))return r.fulfill({json:{...meta,limited:false,omitted:0,rows:[{id:"park-fixture",name:"測試景區停車場",lat:25.12,lon:121.4,address:"測試地址",fare:null,restriction:null,registration:null,overnight:0,live:1}]}});
+          return r.fulfill({json:{...meta,rows:[{id:"park-fixture",collected:t-1000,service:1,total:10,available:0}]}});
+        }
         if(path.startsWith("/api/tdx/road/")){
           const t=Date.now(),kind=path.slice("/api/tdx/".length),planned=kind.includes("planned");
           const row={id:"road-fixture",title:"台8線 測試落石",description:"測試交通管制",type:6,subtype:603,begin:t-60000,end:null,published:t-60000,updated:t-1000,
@@ -324,6 +329,9 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
       readTab("weather");rd("roadPanel").open=true;renderRoadPanel();
       if(!rd("roadControls").hidden||!rd("roadStatus").textContent.includes("未查詢 TDX"))throw Error("public road must not use API");
       rd("roadPanel").open=false;
+      rd("parkingPanel").open=true;renderParkingPanel();
+      if(!rd("parkingControls").hidden||!rd("parkingStatus").textContent.includes("公開版未查詢 TDX"))throw Error("public parking");
+      rd("parkingPanel").open=false;
     });
     await p.evaluate(()=>{rd("validationPanel").open=false;readTab("map")});
     console.log("PASS: private forecast journal, dedupe, local download/import, temporal observation and no persistent record");
@@ -834,6 +842,26 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
     assert.equal(roadCalls().length,2);assert.ok(roadCalls().every(r=>r.method==="GET"&&!r.search&&!r.auth));
     assert.deepEqual(privateDirectRequests,[]);assert.deepEqual(errors,[]);
     console.log("PASS: private road events, closure, local filter, coverage and expiry");
+    const parkingCalls=()=>privateRequests.filter(r=>r.path.startsWith("/api/tdx/parking/"));
+    assert.equal(parkingCalls().length,0);
+    await p.evaluate(async()=>{
+      readTab("weather");planner.selectSpot(25.12,121.4,5,"測試停車機位");
+      rd("parkingPanel").open=true;renderParkingPanel();
+      if(rd("parkingControls").hidden||rd("parkingLoad").disabled)throw Error("parking controls");
+      await loadParkingCatalog();const out=rd("parkingResults");
+      if(!out.textContent.includes("測試景區停車場")||!out.textContent.includes("直線 0.00 km"))throw Error("parking candidate");
+      await requestParking("park-fixture");
+      if(!out.textContent.includes("小客車空位 0 / 10"))throw Error("parking zero");
+      parkingCache.get("parking/live/Tourism/park-fixture").received=Date.now()-31000;renderParkingPanel();
+      if(out.textContent.includes("小客車空位 0 / 10")||!out.textContent.includes("空位未知"))throw Error("parking expiry");
+      if(out.scrollWidth>out.clientWidth+1)throw Error("parking overflow");
+      planner.selectSpot(23,120,5,"其他機位");renderParkingPanel();
+      if(out.textContent.includes("測試景區停車場"))throw Error("parking stale spot");
+      rd("parkingPanel").open=false;
+    });
+    assert.equal(parkingCalls().length,2);assert.ok(parkingCalls().every(r=>r.method==="GET"&&!r.search&&!r.auth));
+    assert.deepEqual(privateDirectRequests,[]);assert.deepEqual(errors,[]);
+    console.log("PASS: private tourism parking, local distance, zero, expiry and manual queries");
     const privateTdxCalls=()=>privateRequests.filter(r=>r.path.startsWith("/api/tdx/cctv/"));
     assert.equal(privateTdxCalls().length,0,"private TDX must not load in background");
     await p.evaluate(()=>{openSettingsModal();requestPrivateTdxCctv()});
