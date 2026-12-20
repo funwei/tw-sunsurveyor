@@ -58,7 +58,7 @@ export function createTdxRelay({boundedText,headers,deny}){
     const rail=relayKind==="rail"?railRoute(path):null,road=relayKind==="road"?roadRoute(path):null,parking=relayKind==="parking"?parkingRoute(path):null;
     if((relayKind==="rail"?!rail:relayKind==="road"?!road:relayKind==="parking"?!parking:!isTdxCameraPath(path))||req.method!=="GET")return deny(404);
     // Opt-in after administrator checks actual TDX free plan and limits.
-    if(env.TDX_ENABLE!=="1"||rail&&env.TDX_RAIL_ENABLE!=="1"||road&&env.TDX_ROAD_ENABLE!=="1"||parking&&env.TDX_PARKING_ENABLE!=="1"||!validSecret(env.TDX_CLIENT_ID)||!validSecret(env.TDX_CLIENT_SECRET))return deny(503);
+    if(env.TDX_ENABLE!=="1"||rail&&(rail.kind==="afr"?env.TDX_AFR_ENABLE!=="1":env.TDX_RAIL_ENABLE!=="1")||road&&env.TDX_ROAD_ENABLE!=="1"||parking&&env.TDX_PARKING_ENABLE!=="1"||!validSecret(env.TDX_CLIENT_ID)||!validSecret(env.TDX_CLIENT_SECRET))return deny(503);
     const id=env.TDX_CLIENT_ID,secret=env.TDX_CLIENT_SECRET;
     try {
       const {success}=await env.LIMIT.limit({key:"tdx:"+account});

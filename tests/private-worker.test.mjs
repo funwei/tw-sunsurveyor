@@ -358,3 +358,27 @@ test("TDX tourism parking independently gated, exact parking ID filter, projecte
   assert.equal((await h.send(l)).status,200);assert.equal(calls,2);assert.equal(tokens,1);assert.equal(h.calls.quota,3);
   h.state.quota=429;assert.equal((await h.send(p)).status,429);assert.equal(calls,2);
 });
+
+test("AFR general timetable has its own opt-in and existing authenticated TDX budget",async()=>{
+  const h=harness(),now=Date.now(),stamp=new Date(now-1000).toISOString(),today=new Date(now+28800000).toISOString().slice(0,10);
+  Object.assign(h.env,{TDX_ENABLE:"1",TDX_RAIL_ENABLE:"1",TDX_CLIENT_ID:tdxId,TDX_CLIENT_SECRET:tdxSecret});
+  let calls=0,tokens=0,invalid=false;
+  globalThis.fetch=async(target,options)=>{
+    const u=new URL(target);assert.equal(u.origin,"https://tdx.transportdata.tw");
+    if(u.pathname==="/auth/realms/TDXConnect/protocol/openid-connect/token"){tokens++;return Response.json({access_token:tdxToken,expires_in:3600})}
+    calls++;assert.equal(u.pathname,"/api/basic/v3/Rail/AFR/GeneralTrainTimetable/TrainNo/01");assert.equal(u.searchParams.get("$top"),"5");
+    assert.equal(new Headers(options.headers).get("Authorization"),"Bearer "+tdxToken);
+    return Response.json({AuthorityCode:invalid?"TRA":"AFR",UpdateTime:stamp,SrcUpdateTime:stamp,EffectiveDate:today,ExpireDate:today,Count:1,
+      TrainTimetables:[{TrainInfo:{TrainNo:"01"},ServiceDay:{Sunday:1},StopTimes:[{StationID:"AFR-A",StopSequence:1,DepartureTime:"09:00"},{StationID:"AFR-B",StopSequence:2,ArrivalTime:"12:00"}]}]});
+  };
+  const path="/api/tdx/rail/afr/01";
+  assert.equal((await h.send(path)).status,503);assert.equal(calls,0);assert.equal(h.calls.quota,0);
+  h.env.TDX_AFR_ENABLE="1";h.env.TDX_RAIL_ENABLE="0";
+  assert.equal((await h.send(path,{},{})).status,403);assert.equal((await h.send(path+"?filter=bad")).status,400);
+  const r=await h.send(path);assert.equal(r.status,200);const result=await r.json();
+  assert.equal(result.kind,"afr");assert.equal(result.rows[0].days[6],1);
+  assert.equal((await h.send(path)).status,200);assert.equal(calls,1);assert.equal(tokens,1);assert.equal(h.calls.quota,2);
+  h.saved.clear();invalid=true;
+  assert.equal((await h.send(path)).status,502);assert.equal(h.saved.size,0);
+  h.state.quota=429;assert.equal((await h.send(path)).status,429);assert.equal(calls,2);
+});

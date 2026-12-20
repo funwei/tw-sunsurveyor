@@ -8,7 +8,7 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   <link rel="stylesheet" href="./css/base.css?v=20261220layer">
 <link rel="stylesheet" href="./css/mobile-reader.css?v=20261220layer">
-<link rel="stylesheet" href="./css/overlays.css?v=20261220cctv"><link rel="stylesheet" href="./css/outlook.css?v=20261220raillight"><link rel="stylesheet" href="./css/map-controls.css?v=20261220layer"></head>
+<link rel="stylesheet" href="./css/overlays.css?v=20261220cctv"><link rel="stylesheet" href="./css/outlook.css?v=20261220afr"><link rel="stylesheet" href="./css/map-controls.css?v=20261220layer"></head>
 <body class="mobile-tab-map spot-map-wide">
 
 <div id="toastBox" class="toast-msg"></div>
@@ -272,6 +272,15 @@
   </div>
   <div id="railLiveResult"></div>
   <p class="readMeta">車站表定時刻不等於機位通過時間；動態為最新車站回報，非 GPS。加班車不代表指定彩繪編組，勿進入鐵道或禁止區域。<a href="https://www.railway.gov.tw/tra-tip-web/tip" target="_blank" rel="noopener noreferrer">臺鐵官方查詢</a></p>
+</details>
+<details id="afrPanel" class="readCard" ontoggle="renderAfrPanel()">
+  <summary>鐵道攝影｜阿里山林鐵定期班表</summary>
+  <div id="afrControls" hidden class="rail-controls">
+    <label>車次<input id="afrTrainNo" type="text" maxlength="6" inputmode="numeric" placeholder="例：1" oninput="renderAfrPanel()"></label>
+    <button id="afrLoad" class="readerBtn" type="button" onclick="requestAfr()">查定期班表</button>
+  </div>
+  <div id="afrStatus" class="readMeta" role="status"></div><div id="afrResults"></div>
+  <p class="readMeta">僅定期班表與營運日標記，不是每日出車或即時資料。節日、天候、加班及臨時異動請核對<a href="https://afrch.forest.gov.tw/0000705" target="_blank" rel="noopener noreferrer">林鐵官方時刻表</a>與最新公告。禁止進入鐵道。</p>
 </details>
 <details id="railLightPanel" class="readCard" ontoggle="renderRailLightPanel()">
   <summary>鐵道攝影｜光向與表定區間</summary>
@@ -900,12 +909,12 @@
 <script src="./js/data/outlines.js?v=20261219ui"></script>
 <script src="./js/photo/validation.js?v=20261220validationstats"></script>
 <script src="./js/ui/validation.js?v=20261220validationstats"></script>
-<script src="./js/photo/rail.js?v=20261220raillight"></script>
+<script src="./js/photo/rail.js?v=20261220afr"></script>
 <script src="./js/photo/road.js?v=20261220road"></script>
 <script src="./js/ui/road.js?v=20261220road"></script>
 <script src="./js/photo/parking.js?v=20261220parking"></script>
 <script src="./js/ui/parking.js?v=20261220parking"></script>
-<script src="./js/ui/rail.js?v=20261220raillight"></script>
+<script src="./js/ui/rail.js?v=20261220afr"></script>
 <script src="./js/photo/rail-light.js?v=20261220raillight"></script>
 <script src="./js/ui/rail-light.js?v=20261220raillight"></script>
 <script src="./js/ui/outlook.js?v=20261220validation"></script>
