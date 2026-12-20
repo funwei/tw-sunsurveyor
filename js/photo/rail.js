@@ -30,3 +30,16 @@ function railHasClockRollover(stops){
   }
   return false;
 }
+
+// General schedules are not dated operation reports. Expiry limits display,
+// while old source timestamps are allowed for a published fixed timetable.
+const AFR_DAY_NAMES=["一","二","三","四","五","六","日","國定假日","假日前","假日後","颱風日"];
+function afrResultValid(v,no,now=Date.now()){
+  const age=t=>Number.isSafeInteger(t)&&t>0&&t<=now;
+  const day=d=>typeof d==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(Date.parse(d+"T00:00:00+08:00"))&&railToday(Date.parse(d+"T00:00:00+08:00"))===d;
+  return railTrainValid(no)&&v?.kind==="afr"&&v.trainNo===no&&age(v.received)&&now-v.received<900000&&age(v.updated)&&age(v.sourceUpdated)&&
+    day(v.effective)&&day(v.expire)&&v.effective<=v.expire&&v.expire>=railToday(now)&&
+    Array.isArray(v.rows)&&v.rows.length<=5&&v.rows.every(r=>r.trainNo===no&&Array.isArray(r.days)&&r.days.length===11&&r.days.every(x=>x===null||x===0||x===1)&&
+      Array.isArray(r.stops)&&r.stops.length>=2&&r.stops.length<=100&&r.stops.every((s,i)=>Number.isInteger(s.sequence)&&s.sequence>(r.stops[i-1]?.sequence??0)&&
+      typeof s.id==="string"&&/^[A-Za-z0-9_-]{1,24}$/.test(s.id)&&[s.arrival,s.departure].every(x=>x===null||typeof x==="string"&&/^(?:(?:[01]\d|2[0-3]):[0-5]\d|24:00)$/.test(x))));
+}
