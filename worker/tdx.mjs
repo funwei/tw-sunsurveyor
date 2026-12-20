@@ -2,6 +2,7 @@
 // proxy, arbitrary URLs, user-provided tokens, or persistent bearer storage.
 import {reservePrivateQuota,utcQuotaRetryAfter} from "./quota.mjs";
 import {railRoute,projectRail} from "./rail.mjs";
+import {roadRoute,projectRoad} from "./road.mjs";
 const root="https://tdx.transportdata.tw";
 const tokenUrl=root+"/auth/realms/TDXConnect/protocol/openid-connect/token";
 const cities=new Set(["Taipei","NewTaipei","Keelung","Taoyuan","Hsinchu","HsinchuCounty","MiaoliCounty","Taichung","ChanghuaCounty","NantouCounty","YunlinCounty","Chiayi","ChiayiCounty","Tainan","Kaohsiung","PingtungCounty","YilanCounty","HualienCounty","TaitungCounty","PenghuCounty","KinmenCounty","LienchiangCounty"]);
@@ -52,11 +53,11 @@ export function createTdxRelay({boundedText,headers,deny}){
     try{return await entry.flight}finally{entry.flight=null}
   }
   const limited=after=>new Response(null,{status:429,headers:{...headers,"Retry-After":after}});
-  return async function serveTdx(req,env,path,account,railAllowed=false){
-    const rail=railAllowed?railRoute(path):null;
-    if((railAllowed?!rail:!isTdxCameraPath(path))||req.method!=="GET")return deny(404);
+  return async function serveTdx(req,env,path,account,relayKind="camera"){
+    const rail=relayKind==="rail"?railRoute(path):null,road=relayKind==="road"?roadRoute(path):null;
+    if((relayKind==="rail"?!rail:relayKind==="road"?!road:!isTdxCameraPath(path))||req.method!=="GET")return deny(404);
     // Opt-in after administrator checks actual TDX free plan and limits.
-    if(env.TDX_ENABLE!=="1"||rail&&env.TDX_RAIL_ENABLE!=="1"||!validSecret(env.TDX_CLIENT_ID)||!validSecret(env.TDX_CLIENT_SECRET))return deny(503);
+    if(env.TDX_ENABLE!=="1"||rail&&env.TDX_RAIL_ENABLE!=="1"||road&&env.TDX_ROAD_ENABLE!=="1"||!validSecret(env.TDX_CLIENT_ID)||!validSecret(env.TDX_CLIENT_SECRET))return deny(503);
     const id=env.TDX_CLIENT_ID,secret=env.TDX_CLIENT_SECRET;
     try {
       const {success}=await env.LIMIT.limit({key:"tdx:"+account});
@@ -64,26 +65,26 @@ export function createTdxRelay({boundedText,headers,deny}){
     } catch{return deny(503)}
     const budget=await reservePrivateQuota(env,account,"tdx");
     if(budget!==200)return budget===429?limited(utcQuotaRetryAfter()):deny(budget);
-    const cacheKey=new Request(new URL((rail?"/_internal-cache/tdx-rail-v1/":"/_internal-cache/tdx-camera-v1/")+path,req.url));
+    const cacheKey=new Request(new URL((road?"/_internal-cache/tdx-road-v1/":rail?"/_internal-cache/tdx-rail-v1/":"/_internal-cache/tdx-camera-v1/")+path,req.url));
     try{
       const hit=await caches.default.match(cacheKey);
       if(hit)return new Response(hit.body,{headers:{...headers,"Content-Type":"application/json"}});
     }catch{}
     try{
       const token=await getToken(id,secret);
-      const r=await fetch(rail?rail.url:root+"/api/basic/v2/Road/Traffic/CCTV/"+path+"?$format=JSON",{method:"GET",headers:{"Authorization":"Bearer "+token,"Accept":"application/json"},signal:AbortSignal.timeout(10000),redirect:"error",cache:"no-store"});
+      const r=await fetch(road?road.url:rail?rail.url:root+"/api/basic/v2/Road/Traffic/CCTV/"+path+"?$format=JSON",{method:"GET",headers:{"Authorization":"Bearer "+token,"Accept":"application/json"},signal:AbortSignal.timeout(10000),redirect:"error",cache:"no-store"});
       if(r.status===401||r.status===403){
         if(auth?.token===token){auth.token=null;auth.expires=0}
         await r.body?.cancel().catch(()=>{});return deny(503);
       }
       if(r.status===429){await r.body?.cancel().catch(()=>{});return limited("60")}
       if(!r.ok){await r.body?.cancel().catch(()=>{});return deny(503)}
-      const raw=await boundedText(r,rail?512*1024:8*1024*1024);
+      const raw=await boundedText(r,road||rail?512*1024:8*1024*1024);
       if(containsSecret(raw,[id,secret,token]))return deny(502);
       let body;
-      try{body=JSON.stringify(rail?projectRail(JSON.parse(raw),rail):projectRows(JSON.parse(raw)))}catch{return deny(502)}
+      try{body=JSON.stringify(road?projectRoad(JSON.parse(raw),road):rail?projectRail(JSON.parse(raw),rail):projectRows(JSON.parse(raw)))}catch{return deny(502)}
       if(containsSecret(body,[id,secret,token]))return deny(502);
-      try{await caches.default.put(cacheKey,new Response(body,{headers:{"Content-Type":"application/json","Cache-Control":"public,max-age="+(rail?rail.ttl:1800)}}))}catch{}
+      try{await caches.default.put(cacheKey,new Response(body,{headers:{"Content-Type":"application/json","Cache-Control":"public,max-age="+(road?road.ttl:rail?rail.ttl:1800)}}))}catch{}
       return new Response(body,{headers:{...headers,"Content-Type":"application/json"}});
     }catch(error){return error?.status===429?limited("60"):deny(503)}
   };
