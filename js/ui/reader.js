@@ -37,25 +37,54 @@ function dayBrief(w,day){
  const ix=w?._daily?.time?.indexOf(day)??-1;
  return {sky:skyLabel(w?._daily?.weather_code?.[ix]),pop:prob.length===24?Math.max(...prob)+'%':'—',sum:rain.length===24?rain.reduce((a,b)=>a+b,0).toFixed(1)+' mm':'—'}
 }
+// Bracket each remaining twilight window using all intersecting hourly forecast
+// samples, including the next boundary (precipitation probability is over an interval).
+// This is a conservative planning comparison, not a minute-by-minute prediction.
+function twilightWindowAssessment(w,date,event,name,now=Date.now()){
+ const midnight=Date.parse(date+"T00:00:00+08:00");
+ if(!Number.isFinite(midnight)||!Number.isInteger(event?.min)||event.min<0||event.min>1440)return null;
+ const start=midnight+(event.min-30)*60000,end=midnight+(event.min+20)*60000;
+ const stamp=t=>new Date(t+28800000).toISOString().slice(0,16);
+ const fmt=t=>{const v=stamp(t);return (v.slice(0,10)===date?"":v.slice(5,10)+" ")+v.slice(11);};
+ const result={name,desc:name+"　"+fmt(start)+"–"+fmt(end),past:now>=end,complete:false,risk:false,fog:false,rank:null,rain:null,low:null,count:0,required:0};
+ if(result.past)return result;
+ const fields={precipitation_probability:[0,100],cloud_cover_low:[0,100],relative_humidity_2m:[0,100],temperature_2m:[-100,70],dew_point_2m:[-100,70]};
+ const value=(i,k)=>{
+   const v=w?.[k]?.[i],[lo,hi]=fields[k];
+   return Number.isFinite(v)&&v>=lo&&v<=hi?v:null;
+ };
+ let maxRain=null,maxLow=null,rank=null;
+ const fresh=freshForecast(w,now);
+ for(let t=Math.floor(Math.max(start,now)/3600000)*3600000;t<=Math.ceil(end/3600000)*3600000;t+=3600000){
+   result.required++;
+   const i=fresh?w.time?.indexOf(stamp(t))??-1:-1;
+   if(i<0)continue;
+   const rain=value(i,"precipitation_probability"),low=value(i,"cloud_cover_low"),rh=value(i,"relative_humidity_2m"),temp=value(i,"temperature_2m"),dew=value(i,"dew_point_2m");
+   if(rain!==null)maxRain=maxRain===null?rain:Math.max(maxRain,rain);
+   if(low!==null)maxLow=maxLow===null?low:Math.max(maxLow,low);
+   const fog=(rh!==null&&rh>=96)||(temp!==null&&dew!==null&&temp-dew<=1.5);
+   result.fog ||= fog;
+   result.risk ||= fog||(rain!==null&&rain>=50)||(low!==null&&low>=80);
+   if([rain,low,rh,temp,dew].every(v=>v!==null)){
+     result.count++;
+     rank=rank===null?rain+low:Math.max(rank,rain+low);
+   }
+ }
+ result.complete=result.required>0&&result.count===result.required;
+ result.rank=result.complete?rank:null;result.rain=maxRain;result.low=maxLow;
+ return result;
+}
 function lightBrief(w,date,rs,now=Date.now()){
- const fresh=freshForecast(w,now);if(!fresh)w=null;
- const fmt=t=>String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0');
- const light=[['晨光',rs.rise,-30,20],['夕光',rs.set,-30,20]].map(([name,event,a,b])=>{
- if(!event)return null;
- const t=event.min,j=w?.time?.indexOf(date+'T'+fmt(Math.floor(t/60)*60))??-1;
- const rain=w?.precipitation_probability?.[j],low=w?.cloud_cover_low?.[j];
- const valid=Number.isFinite(rain)&&Number.isFinite(low);
- const fog=w?.relative_humidity_2m?.[j]>=96 || w?.temperature_2m?.[j]-w?.dew_point_2m?.[j]<=1.5;
- return {name,fog,past:Date.parse(date+"T00:00:00+08:00")+(t+b)*60000<now,rank:valid?rain+low:null,rain,low,desc:name+'　'+fmt(t+a)+'–'+fmt(t+b)}
- }).filter(Boolean);
- const upcoming=light.filter(x=>!x.past);
- const valid=upcoming.filter(x=>x.rank!==null);
- const eligible=valid.filter(x=>!x.fog&&x.rain<50&&x.low<80).sort((a,b)=>a.rank-b.rank);
+ const fresh=freshForecast(w,now);
+ const light=[twilightWindowAssessment(w,date,rs.rise,"晨光",now),twilightWindowAssessment(w,date,rs.set,"夕光",now)].filter(Boolean);
+ const upcoming=light.filter(x=>!x.past),eligible=upcoming.filter(x=>x.complete&&!x.risk).sort((a,b)=>a.rank-b.rank);
  const best=eligible[0];
- const suggest=!upcoming.length?"拍攝時段已過，僅供回顧":!fresh?"預報過期或未取得，暫不推薦":
- !valid.length?"資料不足，暫不排名":!best?"已知時段雲雨或霧風險偏高，暫不推薦":
- eligible[1]?.rank===best.rank?"兩時段條件相近":"優先考慮"+best.name+" · 降雨 "+best.rain+"%／低雲 "+best.low+"%"+(valid.length<upcoming.length?" · 其他時段缺資料":"");
- return '<div class="readCard"><b>晨昏拍攝時段推估</b>'+light.map(x=>'<div class="readPair">'+x.desc+(x.fog?'（霧或結露風險）':'')+(x.past?'（已過）':'')+'</div>').join('')+'<p style="color:var(--mint);margin:12px 0 4px">'+suggest+'</p><div class="readMeta">取日出、日落前 30 至後 20 分鐘，依該小時降雨機率與低雲量合計比較。未計山脊遮蔽。</div></div>'
+ const suggest=!light.length?"無有效日月時刻，暫不推薦":!upcoming.length?"拍攝時段已過，僅供回顧":!fresh?"預報過期或未取得，暫不推薦":
+   !best?(upcoming.some(x=>x.risk)?"已知時段雲雨或霧風險偏高，暫不推薦":"拍攝窗口資料不足，暫不推薦"):
+   eligible[1]?.rank===best.rank?"兩時段條件相近":"優先考慮"+best.name+" · 最高降雨 "+best.rain+"%／最高低雲 "+best.low+"%"+(upcoming.some(x=>!x.complete)?" · 其他時段缺資料":"");
+ const details=x=>x.past?"（已過）":(x.fog?"（霧或結露風險）":x.risk?"（雲雨風險）":"")+
+   (!x.complete?"（缺資料 "+x.count+"/"+x.required+" 整點）":"（"+x.count+" 整點）");
+ return '<div class="readCard"><b>晨昏拍攝時段推估</b>'+light.map(x=>'<div class="readPair">'+x.desc+details(x)+'</div>').join('')+'<p style="color:var(--mint);margin:12px 0 4px">'+suggest+'</p><div class="readMeta">日出、日落前 30 至後 20 分鐘，檢查剩餘窗口前後整點；降雨、低雲及溫濕資料齊全且所有整點未達風險門檻才推薦，取較差條件比較。時間為模式整點估算，未計山脊遮蔽。</div></div>'
 }
 function renderCompactWeather(w,date,clock){
  const hour=clock.slice(0,2)+":00",i=w?.time?.indexOf(date+"T"+hour)??-1;
