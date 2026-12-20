@@ -10,7 +10,7 @@ const cities=new Set(["Taipei","NewTaipei","Keelung","Taoyuan","Hsinchu","Hsinch
 export function isTdxCameraPath(path){
   return path==="Freeway"||path==="Highway"||(path.startsWith("City/")&&cities.has(path.slice(5)));
 }
-const validSecret=v=>typeof v==="string"&&v.length>=8&&v.length<=256&&!/\s|[\x00-\x1f]/.test(v);
+export const validSecret=v=>typeof v==="string"&&v.length>=8&&v.length<=256&&!/\s|[\x00-\x1f]/.test(v);
 const fields=["CCTVID","VideoStreamURL","VideoImageURL","ImageURL","RoadName","SurveillanceDescription","LocationDescription","Milepost"];
 function projectRows(payload){
   const rows=Array.isArray(payload)?payload:payload?.CCTVs??payload?.cctvs;
