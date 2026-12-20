@@ -8,7 +8,7 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   <link rel="stylesheet" href="./css/base.css?v=20261220layer">
 <link rel="stylesheet" href="./css/mobile-reader.css?v=20261220layer">
-<link rel="stylesheet" href="./css/overlays.css?v=20261220cctv"><link rel="stylesheet" href="./css/outlook.css?v=20261220validation"><link rel="stylesheet" href="./css/map-controls.css?v=20261220layer"></head>
+<link rel="stylesheet" href="./css/overlays.css?v=20261220cctv"><link rel="stylesheet" href="./css/outlook.css?v=20261220rail"><link rel="stylesheet" href="./css/map-controls.css?v=20261220layer"></head>
 <body class="mobile-tab-map spot-map-wide">
 
 <div id="toastBox" class="toast-msg"></div>
@@ -237,7 +237,18 @@
   </div>
   <div id="validationStatus" class="readMeta" role="status"></div><div id="validationCount" class="readMeta"></div><div id="validationRows"></div>
 </details>
-    <details class="map-fire-panel" id="mapFirePanel" ontoggle="onFirePanelToggle()">
+    <details id="railPanel" class="readCard" ontoggle="renderRailPanel()">
+  <summary>鐵道攝影｜臺鐵車次查詢</summary>
+  <div id="railControls" hidden class="rail-controls">
+    <label>營運日期<input id="railDate" type="date" onchange="renderRailPanel()"></label>
+    <label>車次<input id="railTrainNo" type="text" maxlength="6" inputmode="numeric" placeholder="例：123" oninput="renderRailPanel()"></label>
+    <button id="railScheduleLoad" class="readerBtn" type="button" onclick="requestRail('timetable')">查表定時刻</button>
+    <button id="railLiveLoad" class="readerBtn" type="button" onclick="requestRail('live')">查今日動態</button>
+  </div>
+  <div id="railStatus" role="status" class="readMeta"></div><div id="railResults"></div><div id="railLiveResult"></div>
+  <p class="readMeta">車站表定時刻不等於機位通過時間；動態為最新車站回報，非 GPS。加班車不代表指定彩繪編組，勿進入鐵道或禁止區域。<a href="https://www.railway.gov.tw/tra-tip-web/tip" target="_blank" rel="noopener noreferrer">臺鐵官方查詢</a></p>
+</details>
+<details class="map-fire-panel" id="mapFirePanel" ontoggle="onFirePanelToggle()">
       <summary>火燒雲｜出發前預估</summary>
       <div class="map-fire-body">
         <div class="map-fire-toolbar">
@@ -791,7 +802,7 @@
 <script src="./js/ui/moonless-calendar.js?v=20261219ui"></script>
 <script src="./js/photo/scoring.js?v=20261220lightpath"></script>
 <script src="./js/map/cctv.js?v=20261220tdx"></script>
-<script src="./js/ui/reader.js?v=20261220marine"></script>
+<script src="./js/ui/reader.js?v=20261220rail"></script>
 <dialog id="frame" aria-label="取景構圖">
  <header><strong>取景構圖</strong><button id="frame-close">關閉</button></header>
  <div id="frame-title"></div>
@@ -833,6 +844,8 @@
 <script src="./js/data/outlines.js?v=20261219ui"></script>
 <script src="./js/photo/validation.js?v=20261220validation"></script>
 <script src="./js/ui/validation.js?v=20261220validation"></script>
+<script src="./js/photo/rail.js?v=20261220rail"></script>
+<script src="./js/ui/rail.js?v=20261220rail"></script>
 <script src="./js/ui/outlook.js?v=20261220validation"></script>
 <script src="./js/app/main.js?v=20261220lightpath"></script>
 <script src="./js/ui/framing.js?v=20261219ui"></script>
