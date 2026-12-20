@@ -808,6 +808,36 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
     assert.equal(cameraRequests.length,count+1,"HTTP media must not be requested");
     assert.deepEqual(errors,[]);
     console.log("PASS: camera on-demand preview, fallback, retry and mixed content guard");
+    // Satellite changes must never revive a cancelled image or wrong region.
+    // Simulate an offline navigator without disabling mocked application traffic.
+    const satRoutes=[];
+    const satelliteFixture=async r=>{
+      satRoutes.push(r.request().url());
+      return r.fulfill({contentType:"image/png",body:Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l1sAAAAASUVORK5CYII=","base64")});
+    };
+    await p.route("https://www.cwa.gov.tw/Data/satellite/**",satelliteFixture);
+    await p.route("https://cwaopendata.s3.ap-northeast-1.amazonaws.com/Observation/**",satelliteFixture);
+    await p.evaluate(()=>{
+      Object.defineProperty(navigator,"onLine",{configurable:true,value:false});
+      openCamModal("cwa_sat");
+    });
+    assert.match(await p.innerText("#satLoadStatusPill"),/離線/);
+    assert.equal(await p.locator("#satHelp").isVisible(),true);
+    assert.equal(satRoutes.length,0,"offline must not request satellite");
+    await p.evaluate(()=>{delete navigator.onLine;});
+    await p.locator("#satHelp button").click();
+    await p.waitForFunction(()=>document.getElementById("satStandaloneImg").naturalWidth>0 && !document.getElementById("satStandaloneImg").hidden);
+    assert.match(await p.innerText("#satLoadStatusPill"),/單張/);
+    await p.locator('input[name="cwaSatRegion"][value="LCC"]').check();
+    await p.waitForFunction(()=>document.getElementById("cwaSatImgHeaderBar").textContent.includes("東亞") && document.getElementById("satStandaloneImg").naturalWidth>0);
+    await p.evaluate(()=>{
+      closeCamModal();
+      if(satLoadController||satAnimFrames.length||document.getElementById("satStandaloneImg").hasAttribute("src"))throw Error("Satellite close must cancel and clear");
+    });
+    await p.unroute("https://www.cwa.gov.tw/Data/satellite/**",satelliteFixture);
+    await p.unroute("https://cwaopendata.s3.ap-northeast-1.amazonaws.com/Observation/**",satelliteFixture);
+    assert.deepEqual(errors,[]);
+    console.log("PASS: mobile satellite offline retry, region switch and close cleanup");
     // A separate private-mode reload uses same-origin API without reading
     // even pre-existing browser credentials. All network requests are mocked.
     await p.setViewportSize({width:1100,height:800});
