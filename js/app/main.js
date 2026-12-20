@@ -357,8 +357,8 @@ function forceReloadWeather() {
 }
 
 
-function renderHourlyWeather() {
-  showReading();
+function renderHourlyWeather(cacheOnly=false) {
+  showReading(cacheOnly);
   renderMapWind();
   const titleEl = document.getElementById("photoConditionTitle");
   const ringEl = document.getElementById("atmosScoreRing");
@@ -1435,10 +1435,9 @@ function confirmSpotImport(){
 
 function refreshNetworkState(){
   isBrowserOnline=navigator.onLine;
-  updateDataModeBanner();renderHourlyWeather();renderCwaNearestStations();
+  updateDataModeBanner();renderHourlyWeather(true);renderCwaNearestStations();
   renderTidePanel();renderMarinePanel();renderAdvancedWeatherPanel();renderPrivateStatusButton();
-  if(!isBrowserOnline)updateTownNow(planner.date,planner.clock);
-  else if(cwaAvailable()&&rd("townWeekNow"))rd("townWeekNow").innerHTML=renderCwaPeriodSummary(planner.spot,planner.date,planner.minutes);
+  renderCwaTownCache();
 }
 window.addEventListener("online",refreshNetworkState);
 window.addEventListener("offline",refreshNetworkState);
