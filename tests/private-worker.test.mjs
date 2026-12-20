@@ -311,3 +311,25 @@ test("TDX railway is independently gated, shares quota and token, projects the e
   invalid=true;assert.equal((await h.send("/api/tdx/rail/live/0124")).status,502);assert.equal(h.saved.size,2);
   assert.equal(h.calls.quota,4);h.state.quota=429;assert.equal((await h.send(path)).status,429);assert.equal(requests,3);
 });
+
+test("TDX road events are independently disabled, fixed datasets, shared quota and no credential exposure",async()=>{
+  const h=harness(),stamp=new Date(Date.now()-1000).toISOString();let tokens=0,calls=0,bad=false;
+  Object.assign(h.env,{TDX_ENABLE:"1",TDX_CLIENT_ID:tdxId,TDX_CLIENT_SECRET:tdxSecret});
+  globalThis.fetch=async(target,opts)=>{
+    const u=new URL(target);assert.equal(u.origin,"https://tdx.transportdata.tw");assert.equal(opts.redirect,"error");
+    if(u.pathname==="/auth/realms/TDXConnect/protocol/openid-connect/token"){tokens++;return Response.json({access_token:tdxToken,expires_in:3600})}
+    calls++;assert.match(u.pathname,/^\/api\/basic\/v1\/Traffic\/RoadEvent\/(LiveEvent\/(Highway|Freeway)|Event\/Highway)$/);assert.equal(u.searchParams.get("$top"),"100");
+    assert.equal(u.searchParams.get("$count"),"true");assert.equal(new Headers(opts.headers).get("Authorization"),"Bearer "+tdxToken);
+    return Response.json({UpdateTime:stamp,SrcUpdateTime:stamp,AuthorityCode:"THB",Count:1,Items:[{EventID:"fixture",EventTitle:bad?tdxSecret:"測試管制",Impact:{Severity:2,Regulations:[1]}}]});
+  };
+  const path="/api/tdx/road/live/Highway";
+  assert.equal((await h.send(path)).status,503);assert.equal(h.calls.quota,0);
+  h.env.TDX_ROAD_ENABLE="1";
+  assert.equal((await h.send("/api/tdx/road/planned/Freeway")).status,404);assert.equal((await h.send(path+"?filter=bad")).status,400);
+  assert.equal((await h.send(path,{},{})).status,403);
+  const r=await h.send(path);assert.equal(r.status,200);assert.equal(r.headers.get("Cache-Control"),"private, no-store");
+  const body=await r.text();assert.ok(![tdxToken,tdxId,tdxSecret].some(k=>body.includes(k)));assert.equal(JSON.parse(body).rows[0].severity,2);
+  assert.equal((await h.send(path)).status,200);assert.equal(calls,1);
+  bad=true;assert.equal((await h.send("/api/tdx/road/planned/Highway")).status,502);assert.equal(calls,2);assert.equal(tokens,1);assert.equal(h.saved.size,1);
+  assert.equal(h.calls.quota,3);h.state.quota=429;assert.equal((await h.send(path)).status,429);assert.equal(calls,2);
+});

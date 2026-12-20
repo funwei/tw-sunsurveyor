@@ -154,3 +154,6 @@ require("node:child_process").execFileSync(process.execPath,["--test","tests/val
 
 // TDX railway schemas and time/identity/expiry checks (offline fixtures).
 require("node:child_process").execFileSync(process.execPath,["--test","tests/rail.test.mjs"],{stdio:"inherit"});
+
+// TDX road event source, coverage, time and official codes (offline fixtures).
+require("node:child_process").execFileSync(process.execPath,["--test","tests/road.test.mjs"],{stdio:"inherit"});

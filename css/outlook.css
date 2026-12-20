@@ -63,3 +63,10 @@
 #railResults table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:14px}
 #railResults :is(th,td){border-bottom:1px solid #426074;padding:5px 3px;text-align:left}
 #railResults :is(th,td):first-child{width:34%}
+
+.road-controls:not([hidden]){display:grid;gap:8px;min-width:0;margin:6px 0}
+.road-controls label{display:grid;gap:4px;min-width:0}
+.road-controls :is(input,select,button){min-height:44px;width:100%;min-width:0;font:inherit}
+#roadResults{overflow-wrap:anywhere;display:grid;gap:5px}
+.road-entry{border-top:1px solid #426074;padding:10px 0;display:grid;gap:5px;font-size:var(--read,18px)}
+.road-entry small{color:#c0d3e3}

@@ -12,6 +12,7 @@ function readTab(v){
  document.querySelectorAll('#readingNav button').forEach(b=>b.setAttribute('aria-current',b.dataset.tab===v?'page':'false'));
  document.querySelector('.control-panel').scrollTop=0;
  switchMobileTab(v==='map'?'map':'data');
+ if(v==='weather')renderRoadPanel();
  if(v==='astro')renderMoonlessCalendar();
  if(v==='photo'){renderFireCloudPanel();renderRailPanel()}
 }
