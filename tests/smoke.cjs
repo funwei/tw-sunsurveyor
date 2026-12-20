@@ -163,3 +163,6 @@ require("node:child_process").execFileSync(process.execPath,["--test","tests/par
 
 // Local custom spot files, non-destructive merge, storage write failure and recovery.
 require("node:child_process").execFileSync(process.execPath,["--test","tests/custom-spots.test.cjs"],{stdio:"inherit"});
+
+// Railway camera/sun geometry and verified timetable section constraints.
+require("node:child_process").execFileSync(process.execPath,["--test","tests/rail-light.test.cjs"],{stdio:"inherit"});
