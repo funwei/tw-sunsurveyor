@@ -201,6 +201,18 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
     assert.ok(await p.evaluate(()=>cwaStationsCache.every(st=>st._dataset==="O-A0003-001")),"equal-time source preference");
     assert.equal(await p.evaluate(()=>cwaStationsCache.find(st=>st.StationId==="FIX000").WeatherElement.RelativeHumidity),null);
     assert.match(await p.innerText("#cwaObservationSummary"),/觀測過期/);
+    await p.evaluate(()=>{
+      const now=Date.parse("2026-06-01T00:00:00+08:00"),date="2026-06-01",rs={rise:{min:375},set:{min:1050}},time=["2026-06-01T05:00","2026-06-01T06:00","2026-06-01T07:00","2026-06-01T17:00","2026-06-01T18:00"];
+      const w={_received:now,time,precipitation_probability:[0,0,90,0,0],cloud_cover_low:[0,0,0,20,20],temperature_2m:[20,20,20,20,20],dew_point_2m:[10,10,10,10,10],relative_humidity_2m:[60,60,60,60,60]};
+      const first=lightBrief(w,date,rs,now);
+      if(!first.includes("優先考慮夕光")||!first.includes("雲雨風險"))throw Error("Twilight ignored neighbouring forecast hour");
+      w.relative_humidity_2m[4]=null;
+      const missing=lightBrief(w,date,rs,now);
+      if(missing.includes("優先考慮")||!missing.includes("缺資料"))throw Error("Twilight recommended incomplete window");
+      if(!rd("homeLight").textContent.includes("前後整點"))throw Error("Twilight method missing from displayed card");
+    });
+    console.log("PASS: complete twilight-window forecast coverage and fog-aware recommendation");
+
     await p.evaluate(async()=>{
       const original=loadStationReports, initial=cwaStationsCache, received=cwaLastFetchTime;
       const status=()=>rd("cwaStatusLabel").textContent;
