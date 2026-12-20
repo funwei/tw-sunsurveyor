@@ -55,3 +55,11 @@
 .validation-entry small{color:#c0d3e3}
 .validation-entry label{display:flex;align-items:center;flex-wrap:wrap;gap:4px}
 .validation-entry :is(select,button){min-height:44px;max-width:100%}
+
+.rail-controls:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:end}
+.rail-controls label{display:grid;min-width:0;gap:4px}
+.rail-controls input{width:100%;min-width:0;min-height:44px}
+#railResults,#railLiveResult{display:grid;gap:5px;overflow-wrap:anywhere;font-size:var(--read,18px)}
+#railResults table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:14px}
+#railResults :is(th,td){border-bottom:1px solid #426074;padding:5px 3px;text-align:left}
+#railResults :is(th,td):first-child{width:34%}
