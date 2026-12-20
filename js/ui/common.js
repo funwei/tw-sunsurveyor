@@ -44,9 +44,44 @@ function showToast(msg) {
 function openModal(id) { document.getElementById(id).style.display = "flex"; }
 function closeModal(id) { document.getElementById(id).style.display = "none"; }
 
+let privateStatusLoading=false,privateStatusChecked=0;
+function renderPrivateStatusButton(){
+  const button=document.getElementById("privateStatusCheck");
+  if(button){
+    const cooldown=Date.now()-privateStatusChecked<30000;
+    button.disabled=!privateMode||!isBrowserOnline||privateStatusLoading||cooldown;
+    button.textContent=privateStatusLoading?"檢查中…":cooldown?"30 秒內免重複檢查":"檢查後端設定";
+  }
+}
+async function checkPrivateStatus(){
+  if(!privateMode||!isBrowserOnline||privateStatusLoading||Date.now()-privateStatusChecked<30000)return;
+  const out=document.getElementById("privateStatusResult");
+  if(!out)return;
+  privateStatusLoading=true;privateStatusChecked=Date.now();renderPrivateStatusButton();
+  setTimeout(renderPrivateStatusButton,30000);
+  out.textContent="正在檢查私人後端設定…";
+  try{
+    const response=await fetch("/api/status",{method:"GET",credentials:"same-origin",cache:"no-store",redirect:"error",signal:AbortSignal.timeout(8000)});
+    if(response.status===401||response.status===403)throw Error("登入或邀請權限失效；請重新開啟私人網站");
+    if(response.status===404)throw Error("私人後端尚未部署此版本");
+    if(!response.ok)throw Error("私人服務暫不可用（HTTP "+response.status+"）");
+    const data=await response.json(),keys=["cwa","ai","tdx","rail","afr","road","parking"],labels=["CWA","AI","TDX 道路鏡頭","台鐵","阿里山林鐵","道路事件","停車"];
+    if(data?.version!==1||!keys.every(k=>["configured","disabled","incomplete"].includes(data[k])))throw Error("後端設定狀態格式不符");
+    const text={configured:"設定具備，連線待實測",disabled:"未啟用",incomplete:"設定不完整，請管理者確認"};
+    const lines=keys.map((key,i)=>labels[i]+"："+text[data[key]]);
+    out.textContent="邀請身分已驗證 · "+twStamp(Date.now())+"\n"+lines.join("\n");
+  }catch(error){
+    out.textContent="無法檢查後端設定："+(error instanceof TypeError?"連線無法建立，請重新開啟私人網站":error.name==="TimeoutError"?"連線逾時":error instanceof SyntaxError?"後端回應格式不符":/^(登入或邀請權限失效；請重新開啟私人網站|私人後端尚未部署此版本|私人服務暫不可用（HTTP \d{3}）|後端設定狀態格式不符)$/.test(error.message)?error.message:"暫不可用");
+  }finally{
+    privateStatusLoading=false;renderPrivateStatusButton();
+
+  }
+}
+
 function openSettingsModal() {
   document.getElementById("localApiSettings").hidden = privateMode;
   document.getElementById("privateApiInfo").hidden = !privateMode;
+  renderPrivateStatusButton();
   document.getElementById("cwaKeyInput").value = privateMode ? "" : cwaApiKey;
   document.getElementById("inputPlaceName").value = planner.spot.label.replace(/^📍\s*/, "");
   document.getElementById("inputLat").value = planner.spot.lat.toFixed(4);
