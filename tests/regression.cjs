@@ -285,6 +285,48 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
         if(posts||button.disabled||!button.parentElement.textContent.includes("未送出"))throw Error("Stale AI request");
       }finally{window.fetch=original;w._received=Date.now()}
     });
+    // AI: direct and weekly actions share one lock, even after cancellation.
+    // All calls below are in-browser mocks and never hit the Worker.
+    await p.evaluate(async()=>{
+      const originalFetch=window.fetch,originalRank=weekPhotoHours,originalLoad=loadCompareOpenMeteo;
+      const before=currentWxData,wasOnline=isBrowserOnline;
+      const button=document.querySelector("section.spot-compare-card button"),root=button.parentElement;
+      const out=root.querySelector("p"),filter=root.querySelector(".readTools button");
+      const asks=()=>[...root.querySelectorAll("[data-brief-ask]")];
+      let posts=0,finish;
+      const future=before.time.find(s=>Date.parse(s+":00+08:00")>Date.now()+3600000);
+      weekPhotoHours=()=>[{stamp:future,score:85}];
+      window.fetch=async(url,options)=>{
+        if(options?.method!=="POST")throw Error("unexpected request");
+        posts++;return new Promise(resolve=>finish=()=>resolve(new Response(JSON.stringify({text:"模擬分析",version:2}))));
+      };
+      try{
+        filter.onclick();
+        if(asks().length!==1)throw Error("missing week action");
+        const first=button.onclick();
+        if(posts!==1||!button.disabled||!asks()[0].disabled)throw Error("AI lock across entry points");
+        await button.onclick();asks()[0].onclick();filter.onclick();
+        if(posts!==1||!asks()[0].disabled)throw Error("AI duplicate click");
+        window.resetPhotoBrief();await button.onclick();
+        if(posts!==1||!button.disabled)throw Error("AI reset released pending request");
+        finish();await first;
+        if(out.textContent||button.disabled)throw Error("canceled AI result or stuck lock");
+        isBrowserOnline=false;await button.onclick();
+        if(posts!==1||!out.textContent.includes("離線"))throw Error("AI offline request");
+        isBrowserOnline=true;
+        before._received=Date.now()-1800001;
+        loadCompareOpenMeteo=async()=>({hourly:{...before,_received:Date.now()}});
+        const next=button.onclick();
+        await new Promise(resolve=>setTimeout(resolve,0));
+        if(posts!==2||!button.disabled)throw Error("AI stale refresh canceled its own request");
+        finish();await next;
+        if(button.disabled||!out.textContent.includes("模擬分析"))throw Error("AI refreshed result");
+      }finally{
+        window.fetch=originalFetch;weekPhotoHours=originalRank;loadCompareOpenMeteo=originalLoad;isBrowserOnline=wasOnline;
+        currentWxData=before;before._received=Date.now();window.resetPhotoBrief();
+      }
+    });
+    console.log("PASS: AI shared lock, canceled result, offline and successful stale refresh");
     await p.setViewportSize({width:390,height:844});
     await p.evaluate(()=>{
       const before={spot:planner.spot,date:planner.date,minutes:planner.minutes,stations:cwaStationsCache,forecast:currentWxData};
