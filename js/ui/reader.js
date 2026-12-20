@@ -61,7 +61,7 @@ function renderCompactWeather(w,date,clock){
  const hour=clock.slice(0,2)+":00",i=w?.time?.indexOf(date+"T"+hour)??-1;
  const fresh=freshForecast(w),valid=fresh&&i>=0;
  rd("compactSpot").textContent=planner.spot.label;
- rd("compactForecastState").textContent=(!isBrowserOnline?"離線 · ":"")+(lastWxErrorMsg&&isBrowserOnline?"更新未完整成功 · ":"")+date+" "+hour+" 預報 · "+(!fresh?(w?"資料過期":"尚無資料"):i<0?"該時段缺資料":w._source==="MET Norway"?"MET Norway":"Open-Meteo");
+ rd("compactForecastState").textContent=(!isBrowserOnline?"離線 · ":"")+(isBrowserOnline&&typeof activeWeatherRequest!=="undefined"&&activeWeatherRequest?.revision===weatherRevision?"更新中 · ":lastWxErrorMsg&&isBrowserOnline?"更新未完整成功 · ":"")+date+" "+hour+" 預報 · "+(!fresh?(w?"資料過期":"尚無資料"):i<0?"該時段缺資料":w._source==="MET Norway"?"MET Norway":"Open-Meteo");
  const values=[["compactLow","cloud_cover_low","%",0,100],["compactMid","cloud_cover_mid","%",0,100],["compactHigh","cloud_cover_high","%",0,100],["compactRain","precipitation_probability","%",0,100],["compactWind","wind_speed_10m"," km/h",0,500],["compactVisibility","visibility"," m",0,200000]];
  for(const [id,key,unit,min,max] of values){
    const value=valid?w[key]?.[i]:null;

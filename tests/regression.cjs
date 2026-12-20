@@ -170,6 +170,8 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
           .map((v, i) => ({
             latitude: +v,
             longitude: +u.searchParams.get("longitude").split(",")[i],
+            utc_offset_seconds:28800,
+            hourly_units:{temperature_2m:"°C",relative_humidity_2m:"%",dew_point_2m:"°C",precipitation_probability:"%",cloud_cover:"%",cloud_cover_low:"%",cloud_cover_mid:"%",cloud_cover_high:"%",visibility:"m",wind_speed_10m:"km/h",wind_direction_10m:"°",weather_code:"wmo code",wind_gusts_10m:"km/h",precipitation:"mm"},
             hourly,
           }));
         return r.fulfill({ json: a.length === 1 ? a[0] : a });
@@ -683,6 +685,39 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
       }
     });
     assert.deepEqual(errors, []);
+    await p.evaluate(async()=>{
+      // A refresh that cannot reach either model preserves a valid same-point
+      // snapshot, and double clicks share one flight.
+      if(activeWeatherRequest)await activeWeatherRequest.promise;
+      const original=currentWxData,origFetch=window.fetch,previousCooldown=openMeteoCooldownUntil;
+      const spot=planner.spot,key=weatherPointKey(spot.lat,spot.lon);
+      const time=planner.date+"T"+planner.clock.slice(0,2)+":00";
+      const prior={_source:"Open-Meteo",_received:Date.now(),time:[time],temperature_2m:[24.7],cloud_cover_low:[32]};
+      wxCache.set(key,prior);currentWxData=prior;let calls=0;
+      try{
+        openMeteoCooldownUntil=0;
+        window.fetch=async(url,options)=>{
+          if(/open-meteo|api\.met\.no/.test(String(url))){
+            calls++;
+            return new Response(null,{status:503});
+          }
+          return origFetch(url,options);
+        };
+        const f=forceReloadWeather(),g=forceReloadWeather();
+        if(f!==g||!activeWeatherRequest)throw Error("duplicate weather refresh");
+        if(wxCache.get(key)!==prior)throw Error("refresh discarded valid snapshot");
+        await Promise.all([f,g]);
+        if(currentWxData!==prior||wxCache.get(key)!==prior||!lastWxErrorMsg||calls>3||calls<2)throw Error("failed refresh lost data or multiplied requests");
+        if(!rd("compactForecastState").textContent.includes("更新未完整成功"))throw Error("failure feedback");
+      }finally{
+        window.fetch=origFetch;openMeteoCooldownUntil=previousCooldown;
+        wxCache.delete(key);currentWxData=original;lastWxErrorMsg="";
+        if(original&&freshForecast(original))wxCache.set(key,original);
+        renderHourlyWeather();
+      }
+    });
+    assert.deepEqual(errors,[]);
+    console.log("PASS: refresh retains same-point cache and joins duplicate requests");
     console.log("PASS: browser workflow, diverse and degraded data, three viewport sizes and weak network");
     // CCTV discovery only loads catalog metadata; media is selected explicitly.
     await p.setViewportSize({width:390,height:844});

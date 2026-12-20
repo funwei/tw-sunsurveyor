@@ -1,7 +1,7 @@
 const test=require("node:test"),assert=require("node:assert/strict"),vm=require("node:vm"),fs=require("node:fs");
 function harness(){
-  const c=vm.createContext({console,AbortController,URL,Response,setTimeout,clearTimeout,localStorage:{getItem:()=>null,setItem(){}},STORAGE_KEY_WX_CACHE:"test",isBrowserOnline:true});
-  vm.runInContext(fs.readFileSync("js/api/cache.js","utf8")+"\n"+fs.readFileSync("js/api/openmeteo.js","utf8"),c);
+  const c=vm.createContext({console,AbortController,URL,URLSearchParams,Response,setTimeout,clearTimeout,localStorage:{getItem:()=>null,setItem(){}},STORAGE_KEY_WX_CACHE:"test",isBrowserOnline:true});
+  vm.runInContext(fs.readFileSync("js/api/forecast-schema.js","utf8")+"\n"+fs.readFileSync("js/api/cache.js","utf8")+"\n"+fs.readFileSync("js/api/openmeteo.js","utf8"),c);
   return {c,run:s=>vm.runInContext(s,c)};
 }
 test("offline accepts only fresh same-point cache and makes zero requests",async()=>{
@@ -37,4 +37,62 @@ test("fallback rejects empty and invalid-date datasets; valid degraded model pre
   const w=await run("fetchMetNorwayHourly(25,121)");
   assert.equal(w.time[0],"2026-12-20T05:00");assert.equal(w.wind_speed_10m[0],7.2);
   assert.equal(w.cloud_cover_low[0],null);assert.equal(w.visibility[0],null);
+});
+
+const NOW=Date.parse("2026-12-20T11:00:00+08:00");
+const f=(lat=25,lon=121,day="2026-12-20")=>({latitude:lat,longitude:lon,utc_offset_seconds:28800,
+  hourly_units:{temperature_2m:"°C",cloud_cover_low:"%",wind_speed_10m:"km/h",weather_code:"wmo code",precipitation:"mm"},
+  hourly:{time:[day+"T05:00",day+"T06:00"],temperature_2m:[18,19],cloud_cover_low:[0,98],wind_speed_10m:[10,20],weather_code:[0,51],precipitation:[0,0.1]}});
+test("strict Open-Meteo grid/timezone/date/time identity and projected units",()=>{
+  const {c,run}=harness();c.now=NOW;c.v=f();const parse=()=>run("normalizeOpenMeteo(v,25,121,now)");
+  let w=parse();assert.equal(w._source,"Open-Meteo");assert.equal(w._received,NOW);assert.equal(w.cloud_cover_low[0],0);assert.equal(w.precipitation[0],0);
+  assert.equal(w.cloud_cover_high[0],null);assert.equal(w._requestLat,25);
+  c.v={...f(),hourly_units:{...f().hourly_units,temperature_2m:"°F"},hourly:{...f().hourly,cloud_cover_low:[-1,101],wind_speed_10m:[17],weather_code:[4,51],precipitation:["0",-1]}};
+  w=parse();assert.equal(w.temperature_2m[0],null);assert.equal(w.cloud_cover_low[1],null);
+  assert.equal(w.wind_speed_10m[0],null);assert.equal(w.weather_code[0],null);assert.equal(w.weather_code[1],51);assert.equal(w.precipitation[0],null);
+  for(const v of [{...f(),latitude:25.3},{...f(),latitude:"25"},{...f(),utc_offset_seconds:0},{...f(),hourly_units:{}},f(25,121,"2026-12-19"),
+    {...f(),hourly:{...f().hourly,time:["2026-12-20T05:00","2026-12-20T05:00"]}},
+    {...f(),hourly:{...f().hourly,time:["2026-12-20T06:00","2026-12-20T05:00"]}},
+    {...f(),hourly:{...f().hourly,time:["2026-12-20T25:00"]}},
+    {...f(),hourly:{...f().hourly,time:"2026-12-20T05:00"}}]){
+      c.v=v;assert.throws(parse);
+  }
+});
+test("unvalidated persisted records rejected; verified exact point and zero restored",()=>{
+  const {c,run}=harness();c.v=f();c.now=NOW;
+  run("const normalized=normalizeOpenMeteo(v,25,121,now)");
+  assert.equal(run('validStoredWeather(weatherPointKey(25,121),normalized,now)'),true);
+  assert.equal(run('validStoredWeather(weatherPointKey(25.001,121),normalized,now)'),false);
+  assert.equal(run('validStoredWeather(weatherPointKey(25,121),{...normalized,_forecastSchema:0},now)'),false);
+  assert.equal(run('validStoredWeather(weatherPointKey(25,121),{...normalized,cloud_cover_low:[101,5]},now)'),false);
+});
+test("force refresh bypasses valid cache, coalesces requests, and leaves it intact when both models fail",async()=>{
+  const {c,run}=harness();let calls=0;
+  run('wxCache.set(weatherPointKey(25,121),{time:["2026-12-20T05:00"],_received:Date.now(),temperature_2m:[20]})');
+  c.fetch=async()=>{calls++;return new Response(null,{status:503})};
+  await assert.rejects(Promise.all([run("fetchHourlyWithFallback(25,121,{force:true})"),run("fetchHourlyWithFallback(25,121,{force:true})")]),/503/);
+  assert.equal(calls,2);assert.equal(run("wxCache.get(weatherPointKey(25,121)).temperature_2m[0]"),20);
+  assert.equal(run("wxInFlight.size"),0);
+});
+test("batch identity and revision guard: obsolete request cannot start fallback; exact duplicate joins",async()=>{
+  const {c,run}=harness();
+  run(`let weatherRevision=0,currentWxData=null,remoteWxData=null,lastWxErrorMsg="";
+  const planner={spot:{lat:25,lon:121},date:"2026-12-20",minutes:300,clock:"05:00"};
+  const renderCompactWeather=()=>{},updateDataModeBanner=()=>{},renderHourlyWeather=()=>{};
+  getRemoteProbePoint=(lat,lon)=>({lat:lat+.5,lon,key:weatherPointKey(lat+.5,lon)});
+  `);
+  vm.runInContext(fs.readFileSync("js/ui/weather.js","utf8"),c);
+  let requests=[];
+  c.fetch=(url,opts)=>new Promise((resolve,reject)=>{requests.push({url,resolve,reject});opts.signal.addEventListener("abort",()=>reject(Error("aborted")),{once:true})});
+  const a=run("fetchWeatherForecast(25,121,true)"),b=run("fetchWeatherForecast(25,121,true)");
+  assert.equal(a,b);assert.equal(requests.length,1);
+  run("planner.spot={lat:24,lon:121}");
+  const next=run("fetchWeatherForecast(24,121,true)");
+  // Use today's client time for the normalized forecast.
+  const today=new Date(Date.now()+28800000).toISOString().slice(0,10);
+  requests[1].resolve(Response.json([f(24,121,today),f(24.5,121,today)]));
+  await Promise.all([a,next]);
+  assert.equal(requests.length,2);assert.equal(run("currentWxData._requestLat"),24);
+  assert.equal(run("wxCache.has(weatherPointKey(25,121))"),false);
+  assert.equal(run("activeWeatherRequest"),null);
 });
