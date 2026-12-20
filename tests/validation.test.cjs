@@ -46,3 +46,30 @@ test("preserves earlier forecast and observation, rejects conflicting imports at
   assert.throws(()=>run('validationMerge([validationObserve(record,"fire","seen",ended)],[validationObserve(record,"fire","not-seen",ended)])'));
   assert.equal(run('record.observations.fire'),null);
 });
+
+test("summary keeps earliest snapshot, separates scene/source/lead and never treats missing as unseen",()=>{
+  const summary=run(`JSON.stringify(validationSummary([
+    validationObserve(validationCapture({...input,received:now+60000,fire:90},now+120000), "fire","seen",ended),
+    validationObserve(record,"sea","seen",ended),
+    validationObserve(validationCapture({...input,source:"om-point",fire:80,sea:null},now),"fire","not-seen",ended),
+    validationCapture({...input,date:"2026-12-22",fire:80,sea:null},now),
+    validationObserve(validationCapture({...input,period:"dusk",minute:1000,fire:null,sea:null,risk:"weather"},now),"fire","uncertain",ended+12*3600000)
+  ],ended+12*3600000))`);
+  const groups=JSON.parse(summary);
+  const find=(kind,source,lead)=>groups.find(g=>g.kind===kind&&g.source===source&&g.lead===lead);
+  const fire=find("fire","om-summary","within-day");
+  assert.deepEqual(fire.low,{seen:0,unseen:0,uncertain:0,unlogged:1,future:0});
+  assert.equal(fire.high.seen,0);
+  assert.equal(fire.risk.uncertain,1);
+  assert.equal(find("fire","om-point","within-day").high.unseen,1);
+  assert.equal(find("fire","om-summary","over-day").high.future,1);
+  assert.equal(find("sea","om-summary","within-day").high.seen,1);
+});
+test("night exactly 80 score and fog gate remain separate, invalid rows do not count",()=>{
+  const groups=JSON.parse(run(`JSON.stringify(validationSummary([
+    validationObserve(validationCapture({...input,period:"night",minute:180,source:"om-point",fire:null,sea:null,astro:80},now),"astro","seen",ended),
+    validationObserve(validationCapture({...input,period:"night",minute:240,source:"om-point",fire:null,sea:null,astro:90,risk:"fog"},now),"astro","not-seen",ended),
+    {...record,saved:ended}
+  ],ended))`));
+  assert.equal(groups.length,1);assert.equal(groups[0].high.seen,1);assert.equal(groups[0].risk.unseen,1);
+});
