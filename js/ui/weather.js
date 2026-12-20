@@ -52,7 +52,12 @@ async function runWeatherForecast(lat,lon,probe,localKey,revision,signal,forceRe
   }catch(e){
     if(!current())return;
     // The prior same-point, not-yet-expired cache is still useful if refresh fails.
-    if(!freshForecast(currentWxData))currentWxData=wxCache.get(localKey)??currentWxData;
+    const cached=wxCache.get(localKey);
+    const samePoint=currentWxData?._requestLat===lat&&currentWxData?._requestLon===lon;
+    // Only a fresh forecast for the selected coordinates can survive a failure.
+    // If a fresh same-point result was already displayed, retain the newer one.
+    if(cached&&(!samePoint||!freshForecast(currentWxData)||cached._received>=currentWxData._received))currentWxData=cached;
+    else if(!samePoint||!freshForecast(currentWxData))currentWxData=null;
     lastWxErrorMsg=e.message||"連線失敗";
     updateDataModeBanner();renderHourlyWeather();
   }

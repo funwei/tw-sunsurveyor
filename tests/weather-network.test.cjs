@@ -96,3 +96,39 @@ test("batch identity and revision guard: obsolete request cannot start fallback;
   assert.equal(run("wxCache.has(weatherPointKey(25,121))"),false);
   assert.equal(run("activeWeatherRequest"),null);
 });
+
+test("forced refresh preserves effective IFS instead of fetching a reduced fallback",async()=>{
+  const {c,run}=harness();
+  const today=new Date(Date.now()+28800000).toISOString().slice(0,10);
+  c.v=f(25,121,today);run('const primary=normalizeOpenMeteo(v,25,121,Date.now()-60000);wxCache.set(weatherPointKey(25,121),primary)');
+  const timestamp=run("primary._received");let calls=[];
+  c.fetch=async url=>{calls.push(String(url));return new Response(null,{status:503})};
+  await assert.rejects(run("fetchHourlyWithFallback(25,121,{force:true})"),/保留原有效預報/);
+  assert.equal(calls.length,1);assert.match(calls[0],/open-meteo/);
+  assert.equal(run("wxCache.get(weatherPointKey(25,121))===primary"),true);
+  assert.equal(run("primary._received"),timestamp);
+  assert.equal(run("primary.cloud_cover_low[1]"),98);
+  // A different point or an expired forecast must not inherit that snapshot.
+  run("primary._received=Date.now()-31*60000");
+  calls=[];
+  c.fetch=async url=>{
+    calls.push(String(url));
+    if(String(url).includes("open-meteo"))return new Response(null,{status:503});
+    return Response.json({properties:{timeseries:[{time:"2026-12-19T21:00:00Z",data:{instant:{details:{air_temperature:12,relative_humidity:90,wind_speed:2,cloud_area_fraction:70}}}}]}});
+  };
+  const fallback=await run("fetchHourlyWithFallback(25,121,{force:true})");
+  assert.equal(calls.length,2);assert.equal(fallback._source,"MET Norway");
+  assert.equal(fallback.cloud_cover_low[0],null);
+});
+test("failed update never retains another location forecast",async()=>{
+  const {c,run}=harness();
+  run(`let weatherRevision=0,currentWxData={_requestLat:24,_requestLon:121,_source:"Open-Meteo",_received:Date.now()},remoteWxData=null,lastWxErrorMsg="";
+  const planner={spot:{lat:25,lon:121},date:"2026-12-20",minutes:300,clock:"05:00"};
+  const renderCompactWeather=()=>{},updateDataModeBanner=()=>{},renderHourlyWeather=()=>{};
+  getRemoteProbePoint=()=>null;`);
+  vm.runInContext(fs.readFileSync("js/ui/weather.js","utf8"),c);
+  c.fetch=async()=>new Response(null,{status:503});
+  await run("fetchWeatherForecast(25,121,true,true)");
+  assert.equal(run("currentWxData"),null);
+  assert.ok(run("lastWxErrorMsg"));
+});
