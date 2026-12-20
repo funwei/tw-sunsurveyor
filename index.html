@@ -115,6 +115,13 @@
   <div id="marineResults"></div>
   <p class="readMeta">中央氣象署未來72小時逐3小時沿海預報，非潮位實測、岸邊浪高或通行安全判斷。勿只依浪高或週期決定是否靠岸；務必查當地警示及現場狀況。</p>
 </details>
+<details id="advancedWeatherPanel" class="readCard" ontoggle="renderAdvancedWeatherPanel()">
+  <summary>進階氣象｜低空風場與大氣條件</summary>
+  <button class="readerBtn" id="advancedWeatherLoad" type="button" onclick="loadAdvancedWeather()">查詢進階預報</button>
+  <div class="readMeta" id="advancedWeatherStatus" role="status"></div>
+  <div id="advancedWeatherResults"></div>
+  <p class="readMeta">僅查所選機位，7 天逐時、7 個欄位；30 分鐘共用快取。不影響既有評分。模式 100 m 是離地高度、非海拔或實際雲層；CAPE、整層水氣及邊界層不等於雲頂高度、雷雨機率或現場條件。未提供欄位顯示無資料。</p>
+</details>
 <h2 class="readTitle">逐時預報</h2><div id="hourRows" class="readScroll"></div>
 <h2 class="readTitle">未來七天</h2><div class="readMeta">點日期看詳情 · 圖示取當日最劇烈天氣，降雨機率取逐時最高值</div><div id="weekRows"></div>
 <button class="readerBtn" onclick="forceReloadWeather()">更新機位預報</button>
@@ -874,7 +881,9 @@
 <script src="./js/ui/moonless-calendar.js?v=20261219ui"></script>
 <script src="./js/photo/scoring.js?v=20261220lightpath"></script>
 <script src="./js/map/cctv.js?v=20261220tdx"></script>
-<script src="./js/ui/reader.js?v=20261220raillight"></script>
+<script src="./js/photo/advanced-weather.js?v=20261220advanced"></script>
+<script src="./js/ui/advanced-weather.js?v=20261220advanced"></script>
+<script src="./js/ui/reader.js?v=20261220advanced"></script>
 <dialog id="frame" aria-label="取景構圖">
  <header><strong>取景構圖</strong><button id="frame-close">關閉</button></header>
  <div id="frame-title"></div>
@@ -925,7 +934,7 @@
 <script src="./js/photo/rail-light.js?v=20261220raillight"></script>
 <script src="./js/ui/rail-light.js?v=20261220raillight"></script>
 <script src="./js/ui/outlook.js?v=20261220validation"></script>
-<script src="./js/app/main.js?v=20261220cwahealth"></script>
+<script src="./js/app/main.js?v=20261220advanced"></script>
 <script src="./js/ui/framing.js?v=20261219ui"></script>
 </body>
 </html>
