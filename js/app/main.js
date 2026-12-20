@@ -1328,85 +1328,109 @@ function openSaveSpotModal() {
   openModal("saveModal");
 }
 
-function confirmSaveCustomSpot() {
-  const name = document.getElementById("saveSpotNameInput").value.trim() || `自訂機位 ${customSpots.length + 1}`;
-  customSpots.unshift({ name, lat: saveDraft.lat, lon: saveDraft.lon, elev: saveDraft.elev, az: parseInt(document.getElementById("camAzSlider").value, 10), focal: document.getElementById("focalSelect").value });
-  persistCustomSpots();
-  rebuildSpotSelect("custom:0");
-  selectSpotFromDropdown();
-  closeModal("saveModal");
-  showToast(`⭐ 已收藏「${name}」`);
+function currentCustomSpotParams(spot,name){
+  return normalizeCustomSpot({name,lat:spot?.lat,lon:spot?.lon,elev:spot?.elev,
+    az:rd("camAzSlider").valueAsNumber,focal:rd("focalSelect").value});
 }
-
-function updateSelectedCustomSpot() {
-  const val = document.getElementById("spotSelect").value;
-  if (!val.startsWith("custom:")) return;
-  const idx = parseInt(val.split(":")[1], 10);
-  if (!customSpots[idx]) return;
-  Object.assign(customSpots[idx], { lat: planner.spot.lat, lon: planner.spot.lon, elev: planner.spot.elev, az: parseInt(document.getElementById("camAzSlider").value, 10), focal: document.getElementById("focalSelect").value });
-  persistCustomSpots();
-  rebuildSpotSelect(val);
-  showToast("💾 已更新目前收藏機位參數");
+function selectedCustomIndex(){
+  const value=rd("spotSelect").value;
+  if(!/^custom:\d+$/.test(value))return -1;
+  const index=Number(value.slice(7));return Number.isSafeInteger(index)&&index<customSpots.length?index:-1;
 }
-
-function openDeleteSpotModal() {
-  const val = document.getElementById("spotSelect").value;
-  if (!val.startsWith("custom:")) return;
-  const idx = parseInt(val.split(":")[1], 10);
-  document.getElementById("deleteModalDesc").textContent = `確定要刪除「${customSpots[idx]?.name || ""}」嗎？`;
-  openModal("deleteModal");
+function spotStorageFailure(e){showToast("⚠️ "+(e?.message||"無法儲存收藏"));renderSpotImportPanel()}
+function confirmSaveCustomSpot(){
+  const name=rd("saveSpotNameInput").value.trim()||"自訂機位 "+(customSpots.length+1);
+  try{
+    const row=currentCustomSpotParams(saveDraft,name);
+    commitCustomSpots([row,...customSpots]);
+    rebuildSpotSelect("custom:0");selectSpotFromDropdown();closeModal("saveModal");showToast("⭐ 已收藏「"+row.name+"」");
+  }catch(e){spotStorageFailure(e)}
 }
-
-function confirmDeleteCustomSpot() {
-  const val = document.getElementById("spotSelect").value;
-  if (!val.startsWith("custom:")) return;
-  customSpots.splice(parseInt(val.split(":")[1], 10), 1);
-  persistCustomSpots();
-  rebuildSpotSelect(customSpots.length > 0 ? "custom:0" : "builtin:0");
-  selectSpotFromDropdown();
-  closeModal("deleteModal");
-  showToast("🗑️ 已刪除自訂機位");
+function updateSelectedCustomSpot(){
+  const index=selectedCustomIndex();if(index<0)return;
+  try{
+    const next=customSpots.slice();next[index]=currentCustomSpotParams(planner.spot,next[index].name);
+    commitCustomSpots(next);rebuildSpotSelect("custom:"+index);showToast("💾 已更新目前收藏機位參數");
+  }catch(e){spotStorageFailure(e)}
 }
-
-function applyManualCoords(alsoSave) {
-  const name = document.getElementById("inputPlaceName").value.trim() || "自訂機位";
-  const lat = parseFloat(document.getElementById("inputLat").value);
-  const lon = parseFloat(document.getElementById("inputLon").value);
-  const inputElev = parseFloat(document.getElementById("inputElev").value);
-  const elev = Number.isFinite(inputElev) ? Math.round(inputElev) : null;
-  if (!isValidNum(lat, -90, 90) || !isValidNum(lon, -180, 180)) { showToast("⚠️ 請輸入有效的經緯度"); return; }
-  setLocation(lat, lon, elev, null, name, true);
-  if (alsoSave) {
-    customSpots.unshift({ name, lat, lon, elev, az: parseInt(document.getElementById("camAzSlider").value, 10), focal: document.getElementById("focalSelect").value });
-    persistCustomSpots();
-    rebuildSpotSelect("custom:0");
-  }
-  closeModal("settingsModal");
+let deleteSpotDraft=null;
+function openDeleteSpotModal(){
+  const index=selectedCustomIndex();if(index<0)return;
+  deleteSpotDraft={index,row:customSpots[index]};
+  rd("deleteModalDesc").textContent="確定要刪除「"+deleteSpotDraft.row.name+"」嗎？";openModal("deleteModal");
 }
-
-function exportCustomSpotsJson() {
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([JSON.stringify(customSpots, null, 2)], { type: "application/json" }));
-  a.download = "tw-sunsurveyor-spots.json";
-  a.click();
+function confirmDeleteCustomSpot(){
+  const draft=deleteSpotDraft;deleteSpotDraft=null;
+  if(!draft||selectedCustomIndex()!==draft.index||customSpots[draft.index]!==draft.row){closeModal("deleteModal");showToast("收藏已變動，請重新選擇");return}
+  try{
+    commitCustomSpots(customSpots.filter((_,i)=>i!==draft.index));
+    rebuildSpotSelect(customSpots.length?"custom:0":"builtin:0");selectSpotFromDropdown();closeModal("deleteModal");showToast("🗑️ 已刪除自訂機位");
+  }catch(e){closeModal("deleteModal");spotStorageFailure(e)}
 }
-function triggerImportSpotsJson() { document.getElementById("importJsonInput").click(); }
-function handleImportSpotsJson(ev) {
-  const file = ev.target.files?.[0];
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = () => {
-    try {
-      const arr = JSON.parse(reader.result);
-      if (Array.isArray(arr)) {
-        customSpots = arr;
-        persistCustomSpots();
-        rebuildSpotSelect(customSpots.length > 0 ? "custom:0" : "builtin:0");
-        showToast(`📥 已匯入 ${customSpots.length} 筆機位`);
-      }
-    } catch (e) { showToast("⚠️ JSON 格式錯誤"); }
-  };
-  reader.readAsText(file);
+function applyManualCoords(alsoSave){
+  try{
+    const spot={lat:rd("inputLat").valueAsNumber,lon:rd("inputLon").valueAsNumber,
+      elev:rd("inputElev").value===""?null:rd("inputElev").valueAsNumber};
+    const row=currentCustomSpotParams(spot,rd("inputPlaceName").value.trim()||"自訂機位");
+    if(alsoSave)commitCustomSpots([row,...customSpots]);
+    setLocation(row.lat,row.lon,row.elev,null,row.name,true);
+    if(alsoSave){rebuildSpotSelect("custom:0");showToast("⭐ 已收藏「"+row.name+"」")}
+    closeModal("settingsModal");
+  }catch(e){spotStorageFailure(e)}
+}
+function downloadSpotJson(text,name){
+  const a=document.createElement("a"),url=URL.createObjectURL(new Blob([text],{type:"application/json"}));
+  a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);
+}
+function exportCustomSpotsJson(){downloadSpotJson(JSON.stringify(customSpots,null,2),"tw-sunsurveyor-spots.json")}
+let spotImportSerial=0,pendingSpotImport=null,spotRecoveryExported=false,spotImportReading=false;
+function renderSpotImportPanel(){
+  const panel=rd("spotRecoveryPanel");if(!panel)return;
+  panel.hidden=customSpotsRecoveryRaw===null;
+  rd("spotRecoveryStatus").textContent=customSpotsRecoveryRaw===null?"":"收藏原檔未變更，已讀出 "+customSpots.length+" 筆有效機位；"+customSpotsRecoveryIssue+"。請先下載原始檔再修復。";
+  rd("spotRepair").disabled=!spotRecoveryExported;
+  rd("spotImportConfirm").disabled=!pendingSpotImport||customSpotsRecoveryRaw!==null;
+  rd("spotImportCancel").disabled=!pendingSpotImport&&!spotImportReading;
+}
+function exportOriginalSpotJson(){
+  if(customSpotsRecoveryRaw===null)return;
+  downloadSpotJson(customSpotsRecoveryRaw,"tw-sunsurveyor-spots-original.json");
+  spotRecoveryExported=true;renderSpotImportPanel();
+}
+function repairCustomSpotStorage(){
+  if(customSpotsRecoveryRaw===null||!spotRecoveryExported)return;
+  if(!window.confirm("僅保留目前可驗證的 "+customSpots.length+" 筆機位？請確認已下載原始備份。"))return;
+  try{
+    commitCustomSpots(customSpots,{repair:true});spotRecoveryExported=false;
+    rebuildSpotSelect(rd("spotSelect").value);rd("spotImportStatus").textContent="原始備份已保留於你的下載檔；本機收藏已修復。";renderSpotImportPanel();
+  }catch(e){rd("spotImportStatus").textContent=e.message;renderSpotImportPanel()}
+}
+function triggerImportSpotsJson(){rd("importJsonInput").click()}
+function cancelSpotImport(){
+  ++spotImportSerial;pendingSpotImport=null;spotImportReading=false;rd("spotImportStatus").textContent="";renderSpotImportPanel();
+}
+async function handleImportSpotsJson(ev){
+  const file=ev.target.files?.[0];ev.target.value="";
+  if(!file)return;
+  const serial=++spotImportSerial;pendingSpotImport=null;spotImportReading=true;
+  rd("spotImportStatus").textContent="檢查機位檔案…";renderSpotImportPanel();
+  try{
+    if(file.size>MAX_SPOT_JSON_BYTES)throw Error("機位檔案最多 512 KB");
+    const rows=parseSpotFile(await file.text());if(serial!==spotImportSerial)return;
+    const plan=planSpotImport(customSpots,rows);
+    pendingSpotImport=plan.added?rows:null;
+    rd("spotImportStatus").textContent="檔案 "+rows.length+" 筆；將新增 "+plan.added+" 筆、略過 "+plan.duplicate+" 筆完全相同機位。原有收藏不刪除。"+(plan.added?" 請確認合併。":" 無需變更。");
+  }catch(e){if(serial===spotImportSerial)rd("spotImportStatus").textContent="匯入失敗："+(e?.message||"無法讀取檔案")+"；原收藏不變。"}
+  if(serial===spotImportSerial){spotImportReading=false;renderSpotImportPanel()}
+}
+function confirmSpotImport(){
+  if(!pendingSpotImport)return;
+  try{
+    const plan=planSpotImport(customSpots,pendingSpotImport);
+    if(plan.added)commitCustomSpots(plan.rows);
+    pendingSpotImport=null;rebuildSpotSelect(rd("spotSelect").value);
+    rd("spotImportStatus").textContent="合併完成：新增 "+plan.added+" 筆、略過 "+plan.duplicate+" 筆，原收藏保留。";renderSpotImportPanel();
+  }catch(e){rd("spotImportStatus").textContent="無法合併："+e.message;renderSpotImportPanel()}
 }
 
 function refreshNetworkState(){
