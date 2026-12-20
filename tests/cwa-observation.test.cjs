@@ -53,3 +53,24 @@ test("unknown IDs never become a verified code; duplicate unverified display row
   const rows=ctx.combineCwaStationReports([fulfilled([a]),fulfilled([b])],now);
   assert.equal(rows.length,1);assert.equal(rows[0].StationId,null);
 });
+
+test("source diagnostics distinguish invalid station rows from rejected datasets without inventing station coverage",()=>{
+  const good=fulfilled([fixture(),null]),bad=fulfilled([null,{}]);
+  const result=ctx.inspectCwaStationReports([good,bad],now);
+  assert.equal(result.stations.length,1);
+  assert.equal(result.sources[0].dataset,"O-A0001-001");
+  assert.equal(result.sources[0].count,1);
+  assert.equal(result.sources[0].warning,"");
+  assert.match(result.sources[1].warning,/無有效測站/);
+  const failed=ctx.inspectCwaStationReports([{status:"rejected",reason:Error("HTTP 503")},good],now);
+  assert.equal(failed.stations.length,1);
+  assert.equal(failed.sources[0].warning,"HTTP 503");
+  assert.equal(failed.sources[1].count,1);
+});
+test("station cache age uses acquisition time and rejects future acquisition",()=>{
+  vm.runInContext("cwaStationsCache=[]; cwaLastFetchTime=1000000;",ctx);
+  assert.equal(ctx.cwaStationCacheFresh(1000000),true);
+  assert.equal(ctx.cwaStationCacheFresh(1299999),true);
+  assert.equal(ctx.cwaStationCacheFresh(1300000),false);
+  assert.equal(ctx.cwaStationCacheFresh(999999),false);
+});
