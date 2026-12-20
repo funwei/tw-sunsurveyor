@@ -94,7 +94,7 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
         privateRequests.push({path,search:u.search,method:r.request().method(),auth:r.request().headers().authorization});
         if(path.startsWith("/api/tdx/cctv/"))return r.fulfill({status:tdxFixtureStatus,json:[{CCTVID:path,PositionLat:25.12,PositionLon:121.4,VideoImageURL:"https://camera-fixture.thb.gov.tw/tdx.png"}]});
         if(path.startsWith("/api/tdx/rail/")){
-          const t=Date.now(),live=path.includes("/live/"),date=live?null:path.split("/")[4],trainNo=path.split("/").at(-1);
+          const t=Date.now(),live=path.includes("/live/"),date=live?null:path.split("/")[5],trainNo=path.split("/").at(-1);
           const row=live?{trainNo,type:"自強",stationId:"1000",station:"臺北",delay:0,updated:t-1000,status:1}:
             {trainNo,type:"自強",start:"臺北",end:"花蓮",extra:1,suspended:0,note:"測試",overnight:null,stops:[{sequence:1,id:"1000",name:"臺北",arrival:null,departure:"08:10",suspended:0},{sequence:2,id:"7000",name:"花蓮",arrival:"10:00",departure:null,suspended:0}]};
           return r.fulfill({json:{kind:live?"live":"timetable",date,trainNo,received:t,updated:t-1000,sourceUpdated:t-1000,rows:[row]}});
