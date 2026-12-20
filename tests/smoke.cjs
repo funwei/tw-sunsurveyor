@@ -40,7 +40,7 @@ assert.equal(run('freshForecast({_received:now+1},now)'),false);
 run('const fog={...w,dew_point_2m:[20],relative_humidity_2m:[99]};');
 assert.ok(run('computePhotographyScore(fog,"2026-06-01","03",750,null,-25,0,-10,45).score')<80);
 assert.match(run('computePhotographyScore(w,"2026-06-01","03",750,null,-25,100,45,45).tag'),/月光/);
-run('const dawnDusk={rise:{min:390},set:{min:1050}},brief={_received:now,time:["2026-06-01T06:00","2026-06-01T17:00"],precipitation_probability:[55,10],cloud_cover_low:[0,50]}');
+run('const dawnDusk={rise:{min:390},set:{min:1050}},brief={_received:now,time:["2026-06-01T06:00","2026-06-01T07:00","2026-06-01T17:00","2026-06-01T18:00"],precipitation_probability:[55,55,10,10],cloud_cover_low:[0,0,50,50],relative_humidity_2m:[60,60,60,60],temperature_2m:[20,20,20,20],dew_point_2m:[10,10,10,10]}');
 assert.match(run('lightBrief(brief,"2026-06-01",dawnDusk,now)'),/優先考慮夕光/);
 assert.doesNotMatch(run('lightBrief(brief,"2026-06-01",dawnDusk,now+1800000)'),/優先考慮/);
 assert.match(run('lightBrief(brief,"2026-06-01",dawnDusk,now+86400000)'),/已過/);
@@ -172,3 +172,5 @@ require("node:child_process").execFileSync(process.execPath,["--test","tests/sat
 
 // Optional IFS atmospheric fields with strict units, grid, and selected-hour validation.
 require("node:child_process").execFileSync(process.execPath,["--test","tests/advanced-weather.test.cjs"],{stdio:"inherit"});
+
+require("node:child_process").execFileSync(process.execPath,["--test","tests/twilight.test.cjs"],{stdio:"inherit"});
