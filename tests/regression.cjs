@@ -62,7 +62,7 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
       },
     }));
     let privateFixture=false;
-    const cameraRequests=[];
+    const cameraRequests=[],advancedWeatherRequests=[];
     const cameraFixture=[[25.0805,121.7812,"https://camera-fixture.thb.gov.tw/good.png","測試可用影像"],[25.0806,121.7812,"https://camera-fixture.thb.gov.tw/fail.png","測試無法預覽"],
       ...Array.from({length:43},(_,i)=>[25.081+i*0.0001,121.7812,"https://camera-fixture.thb.gov.tw/later"+i+".png","候選"+i]),null];
     const privateRequests=[], privateDirectRequests=[];
@@ -168,6 +168,11 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
           },
         });
       }
+      if(path.endsWith("/forecast")&&u.searchParams.get("hourly")?.includes("wind_speed_100m")){
+        advancedWeatherRequests.push(u);
+        const time=hourly.time,values={wind_speed_100m:0,wind_direction_100m:270,pressure_msl:1013,cape:0,total_column_integrated_water_vapour:32,shortwave_radiation:250};
+        return r.fulfill({json:{latitude:+u.searchParams.get("latitude"),longitude:+u.searchParams.get("longitude"),utc_offset_seconds:28800,hourly:{time,...Object.fromEntries(Object.entries(values).map(([k,v])=>[k,time.map(()=>v)]))},hourly_units:{wind_speed_100m:"km/h",wind_direction_100m:"°",pressure_msl:"hPa",cape:"J/kg",total_column_integrated_water_vapour:"kg/m²",shortwave_radiation:"W/m²"}}});
+      }
       if (path.endsWith("/forecast")) {
         let a = u.searchParams
           .get("latitude")
@@ -225,6 +230,31 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
       }
     });
     console.log("PASS: CWA duplicate refresh, offline guard, retained stale cache and partial source diagnostics");
+    assert.equal(advancedWeatherRequests.length,0,"advanced weather must be manual");
+    await p.evaluate(()=>{rd("advancedWeatherPanel").open=true;renderAdvancedWeatherPanel();});
+    assert.equal(advancedWeatherRequests.length,0,"opening panel must not query");
+    await p.evaluate(async()=>{
+      await Promise.all([loadAdvancedWeather(),loadAdvancedWeather()]);
+      const out=rd("advancedWeatherResults").textContent;
+      if(!out.includes("100 m")||!out.includes("近靜風")||!out.includes("1013 hPa")||!out.includes("無資料"))throw Error("Advanced weather zero/missing fields");
+      const key=advancedWeatherPoint(),cache=advancedWeatherCache.get(key);
+      if(!cache)throw Error("Advanced weather point cache");
+      await loadAdvancedWeather();
+      isBrowserOnline=false;
+      renderAdvancedWeatherPanel();
+      if(!rd("advancedWeatherStatus").textContent.includes("離線快取")||!rd("advancedWeatherLoad").disabled)throw Error("Advanced weather offline cache");
+      await loadAdvancedWeather();
+      cache._received=Date.now()-1800001;
+      renderAdvancedWeatherPanel();
+      if(rd("advancedWeatherResults").textContent||!rd("advancedWeatherStatus").textContent.includes("離線，無有效"))throw Error("Advanced weather stale results");
+      isBrowserOnline=true;rd("advancedWeatherPanel").open=false;renderAdvancedWeatherPanel();
+    });
+    assert.equal(advancedWeatherRequests.length,1,"advanced weather request dedup/expiry/offline");
+    assert.equal(advancedWeatherRequests[0].searchParams.get("models"),"ecmwf_ifs");
+    assert.equal(advancedWeatherRequests[0].searchParams.get("hourly").split(",").length,7);
+    assert.equal(advancedWeatherRequests[0].searchParams.get("timezone"),"Asia/Taipei");
+    console.log("PASS: advanced IFS weather on-demand, calm/missing, cache and no offline traffic");
+
 
     await p.evaluate(async()=>{
       const original=window.fetch;
