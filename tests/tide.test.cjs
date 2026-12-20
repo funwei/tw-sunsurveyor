@@ -1,5 +1,5 @@
 const test=require("node:test"),assert=require("node:assert/strict"),vm=require("node:vm"),fs=require("node:fs");
-const api=vm.runInNewContext(fs.readFileSync("js/photo/tide.js","utf8")+";({normalizeTideDataset,tideTaiwanTime,tideNearbyLocations,tideEventsOnDate,tideClosestEvent,tideHeightText})");
+const api=vm.runInNewContext(fs.readFileSync("js/photo/tide.js","utf8")+";({normalizeTideDataset,tideTaiwanTime,tideNearbyLocations,tideEventsOnDate,tideClosestEvent,tideHeightText,tideClosestEventAtDate,tideAstronomyMatches})");
 const day="2026-12-20";
 const location={LocationId:"01010101",LocationName:"示意海岸",Latitude:"25.12",Longitude:"121.40"};
 const event=(clock,kind,heights)=>({DateTime:day+"T"+clock+":00+08:00",Tide:kind,TideHeights:heights});
@@ -52,4 +52,20 @@ test("time proximity is signed difference to documented high/low events, not int
   assert.equal(near.diff,14);assert.equal(near.event.kind,"乾潮");
   assert.equal(api.tideClosestEvent([],360),null);
   assert.equal(api.tideClosestEvent(loc.events,NaN),null);
+});
+
+test("midnight planning compares absolute dates, never same wall clock on another day",()=>{
+  const [loc]=normalize([{...location,Date:"2026-12-19",DateTime:"2026-12-19T23:55:00+08:00",Tide:"乾潮"},
+    {...location,Date:"2026-12-20",DateTime:"2026-12-20T06:14:00+08:00",Tide:"滿潮"},
+    {...location,Date:"2026-12-21",DateTime:"2026-12-21T00:05:00+08:00",Tide:"滿潮"}]);
+  const early=api.tideClosestEventAtDate(loc,day,5,60),late=api.tideClosestEventAtDate(loc,day,1435,60);
+  assert.equal(early.diff,-10);assert.equal(early.event.date,"2026-12-19");assert.equal(late.diff,10);assert.equal(late.event.date,"2026-12-21");
+  assert.equal(api.tideClosestEventAtDate(loc,"2026-12-22",365,120),null);
+  assert.equal(api.tideClosestEventAtDate(loc,"2026-02-30",0),null);assert.equal(api.tideClosestEventAtDate(loc,day,1441),null);
+  const ties=api.tideClosestEventAtDate({events:[{...loc.events[2],stamp:loc.events[0].stamp+600000},loc.events[0]]},day,0,10);
+  assert.equal(ties.diff,-5);
+  const matches=api.tideAstronomyMatches(loc,day,{rise:{min:360},set:null},{rise:{min:5},set:{min:1440}});
+  assert.deepEqual(Array.from(matches,x=>x.label),["日出","日落","月出","月落"]);
+  assert.equal(matches[0].match.diff,14);assert.equal(matches[1].clock,null);assert.equal(matches[2].match.event.date,"2026-12-19");
+  assert.equal(matches[3].clock,"翌日 00:00");assert.equal(matches[3].match.diff,5);
 });
