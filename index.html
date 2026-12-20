@@ -737,7 +737,7 @@
     </div>
     <div style="font-size:13.5px;font-weight:700;color:#34d399;margin-bottom:5px;">🧭 新增 / 定位自訂機位</div>
     <div style="display:flex;gap:6px;margin-bottom:6px;">
-      <input type="text" id="inputPlaceName" placeholder="輸入地點名稱自動帶入座標..." style="margin-bottom:0;flex:1;" onkeydown="if(event.key==='Enter') lookupPlaceInSettings()" />
+      <input type="text" id="inputPlaceName" maxlength="120" placeholder="輸入地點名稱自動帶入座標..." style="margin-bottom:0;flex:1;" onkeydown="if(event.key==='Enter') lookupPlaceInSettings()" />
       <button class="btn-tool" style="min-height:42px;padding:0 12px;" onclick="lookupPlaceInSettings()">🔍 查詢</button>
     </div>
     <div id="settingsSearchResults" class="search-results-dropdown" style="margin-bottom:8px;"></div>
@@ -757,6 +757,17 @@
       <button class="btn-tool" onclick="triggerImportSpotsJson()">📥 匯入 JSON</button>
     </div>
     <input type="file" id="importJsonInput" accept=".json,application/json" style="display:none;" onchange="handleImportSpotsJson(event)" />
+    <p class="readMeta">最多 500 筆、512 KB。匯入先預覽，合併保留原有收藏；不會上傳機位。</p>
+    <p id="spotImportStatus" class="stat-label" role="status"></p>
+    <div class="grid-2">
+      <button type="button" id="spotImportConfirm" class="btn-tool primary" disabled onclick="confirmSpotImport()">確認合併</button>
+      <button type="button" id="spotImportCancel" class="btn-tool" disabled onclick="cancelSpotImport()">取消匯入</button>
+    </div>
+    <div id="spotRecoveryPanel" class="readCard" hidden>
+      <p id="spotRecoveryStatus" class="stat-label" role="status"></p>
+      <div class="grid-2"><button type="button" class="btn-tool" onclick="exportOriginalSpotJson()">下載原始 JSON</button>
+      <button type="button" id="spotRepair" class="btn-tool" disabled onclick="repairCustomSpotStorage()">確認已備份並修復</button></div>
+    </div>
 
     <div class="modal-actions">
       <button class="primary" style="width:100%;" onclick="closeModal('settingsModal')">完成並關閉</button>
@@ -769,7 +780,7 @@
   <div class="modal-card">
     <div class="modal-title">⭐ 收藏 / 新增自訂機位</div>
     <div style="display:flex;gap:6px;margin-bottom:6px;">
-      <input type="text" id="saveSpotNameInput" placeholder="輸入地點或機位名稱..." style="margin-bottom:0;flex:1;" onkeydown="if(event.key==='Enter') lookupPlaceInSaveModal()" />
+      <input type="text" id="saveSpotNameInput" maxlength="120" placeholder="輸入地點或機位名稱..." style="margin-bottom:0;flex:1;" onkeydown="if(event.key==='Enter') lookupPlaceInSaveModal()" />
       <button class="btn-tool" style="min-height:42px;" onclick="lookupPlaceInSaveModal()">🔍 查座標</button>
     </div>
     <div id="saveModalSearchResults" class="search-results-dropdown" style="margin-bottom:8px;"></div>
@@ -794,8 +805,9 @@
 </div>
 
 <script src="./js/data/spots.js?v=20261219ui"></script>
-<script src="./js/app/config.js?v=20261220private"></script>
-<script src="./js/ui/common.js?v=20261220private"></script>
+<script src="./js/app/custom-spots.js?v=20261220spotguard"></script>
+<script src="./js/app/config.js?v=20261220spotguard"></script>
+<script src="./js/ui/common.js?v=20261220spotguard"></script>
 <script src="./js/state.js?v=20261220forecastguard"></script>
 <script src="./js/api/forecast-schema.js?v=20261220forecastguard"></script>
 <script src="./js/api/cache.js?v=20261220forecastguard"></script>
@@ -868,7 +880,7 @@
 <script src="./js/ui/parking.js?v=20261220parking"></script>
 <script src="./js/ui/rail.js?v=20261220rail"></script>
 <script src="./js/ui/outlook.js?v=20261220validation"></script>
-<script src="./js/app/main.js?v=20261220forecastguard"></script>
+<script src="./js/app/main.js?v=20261220spotguard"></script>
 <script src="./js/ui/framing.js?v=20261219ui"></script>
 </body>
 </html>

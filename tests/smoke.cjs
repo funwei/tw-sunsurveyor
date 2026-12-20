@@ -160,3 +160,6 @@ require("node:child_process").execFileSync(process.execPath,["--test","tests/roa
 
 // TDX tourism off-street parking, exact identity and passenger-car availability fixtures.
 require("node:child_process").execFileSync(process.execPath,["--test","tests/parking.test.mjs"],{stdio:"inherit"});
+
+// Local custom spot files, non-destructive merge, storage write failure and recovery.
+require("node:child_process").execFileSync(process.execPath,["--test","tests/custom-spots.test.cjs"],{stdio:"inherit"});
