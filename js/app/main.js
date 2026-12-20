@@ -71,7 +71,10 @@ function updateDataModeBanner() {
   const hasWx = freshForecast(currentWxData);
   const hasDem = !!(currentDemProfile && currentDemProfile.isOnlineDem);
   const netTag = isBrowserOnline ? "線上" : "📴 離線";
-  if (isBrowserOnline && hasWx && hasDem) {
+  if (isBrowserOnline && lastWxErrorMsg && hasWx) {
+    banner.textContent = "⚠️ 預報更新未完整成功｜保留有效機位資料，請核對取得時間";
+    banner.style.color = "#fbbf24";
+  } else if (isBrowserOnline && hasWx && hasDem) {
     banner.textContent = "🌐 資料模式：即時預報與 100km DEM 地形模型";
     banner.style.color = "#34d399";
   } else if (hasWx || hasDem) {
