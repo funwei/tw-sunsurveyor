@@ -97,7 +97,9 @@ const TAIWAN_SPOTS = [
   { name: "澎湖・二崁聚落/大菓葉柱狀玄武岩（玄武岩/聚落）", lat: 23.6219, lon: 119.5056, elev: null, az: null },
   { name: "金門・慈湖/雙鯉濕地（夕陽/候鳥）", lat: 24.4678, lon: 118.3089, elev: null, az: null },
   { name: "馬祖・南竿北海坑道/藍眼淚（藍眼淚/海景）", lat: 26.1539, lon: 119.9364, elev: null, az: null },
-  { name: "馬祖・北竿芹壁聚落（石頭屋/海景）", lat: 26.2356, lon: 119.9853, elev: null, az: null }
+  { name: "馬祖・北竿芹壁聚落（石頭屋/海景）", lat: 26.2356, lon: 119.9853, elev: null, az: null },
+  // Nantou official public hotspot coordinates; Yushan NP visitor center elevation.
+  { name: "南投・塔塔加遊客中心（高山/雲海/銀河）", lat: 23.487451, lon: 120.891665, elev: 2610, az: null }
 ];
 
 const TAIWAN_CCTVS = []; // 攝影機全部由 TDX API 提供，避免失效硬編碼網址
