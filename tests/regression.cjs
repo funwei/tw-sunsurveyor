@@ -933,19 +933,19 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
     });
     assert.deepEqual(errors, []);
     await p.evaluate(async()=>{
-      // A refresh that cannot reach either model preserves a valid same-point
-      // snapshot, and double clicks share one flight.
+      // A primary-model outage preserves a valid same-point IFS snapshot,\n      // rather than replacing it with a reduced backup; double clicks share one flight.
       if(activeWeatherRequest)await activeWeatherRequest.promise;
       const original=currentWxData,origFetch=window.fetch,previousCooldown=openMeteoCooldownUntil;
       const spot=planner.spot,key=weatherPointKey(spot.lat,spot.lon);
       const time=planner.date+"T"+planner.clock.slice(0,2)+":00";
       const prior={_source:"Open-Meteo",_received:Date.now(),time:[time],temperature_2m:[24.7],cloud_cover_low:[32]};
-      wxCache.set(key,prior);currentWxData=prior;let calls=0;
+      wxCache.set(key,prior);currentWxData=prior;let calls=0,metCalls=0;
       try{
         openMeteoCooldownUntil=0;
         window.fetch=async(url,options)=>{
           if(/open-meteo|api\.met\.no/.test(String(url))){
             calls++;
+            if(String(url).includes("api.met.no"))metCalls++;
             return new Response(null,{status:503});
           }
           return origFetch(url,options);
@@ -954,8 +954,8 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
         if(f!==g||!activeWeatherRequest)throw Error("duplicate weather refresh");
         if(wxCache.get(key)!==prior)throw Error("refresh discarded valid snapshot");
         await Promise.all([f,g]);
-        if(currentWxData!==prior||wxCache.get(key)!==prior||!lastWxErrorMsg||calls>3||calls<2)throw Error("failed refresh lost data or multiplied requests");
-        if(!rd("compactForecastState").textContent.includes("更新未完整成功"))throw Error("failure feedback");
+        if(currentWxData!==prior||wxCache.get(key)!==prior||!lastWxErrorMsg||calls!==2||metCalls!==0)throw Error("failed refresh lost IFS data or multiplied requests");
+        if(!rd("compactForecastState").textContent.includes("更新未完整成功")||!rd("compactForecastState").textContent.includes("保留有效資料")||!rd("dataModeBanner").textContent.includes("保留有效機位資料"))throw Error("failure feedback");
       }finally{
         window.fetch=origFetch;openMeteoCooldownUntil=previousCooldown;
         wxCache.delete(key);currentWxData=original;lastWxErrorMsg="";
