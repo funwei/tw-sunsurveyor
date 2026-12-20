@@ -68,6 +68,15 @@ function renderCwaPeriodSummary(spot, date, period) {
 const spotWeekErrors = new Map();
 
 let townViewTask, townViewRevision=0;
+// Timer/visibility/network changes only repaint already acquired data.
+function renderCwaTownCache(date=planner.date,clock=planner.clock){
+  const node=document.getElementById("townWeekNow");
+  if(!node)return;
+  if(!cwaAvailable()){node.textContent="";return}
+  const [h,m]=clock.split(":").map(Number);
+  node.style.display="block";node.style.marginBlock="10px";
+  node.innerHTML=(isBrowserOnline?"":"離線 · ")+renderCwaPeriodSummary(planner.spot,date,h*60+m);
+}
 function updateTownNow(date, clock) {
   const revision=++townViewRevision;
   const node = document.getElementById("townWeekNow");
@@ -84,7 +93,7 @@ function updateTownNow(date, clock) {
   }
   const { signal } = townViewTask.controller;
   const [h, m] = clock.split(":").map(Number);
-  if(!isBrowserOnline){node.innerHTML="離線 · "+renderCwaPeriodSummary(spot,date,h*60+m);return;}
+  if(!isBrowserOnline){renderCwaTownCache(date,clock);return;}
   node.style.display = "block";
   node.style.marginBlock = "10px";
   node.textContent = "CWA 鄉鎮預報載入中…";
