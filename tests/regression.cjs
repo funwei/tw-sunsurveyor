@@ -327,6 +327,51 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
       }
     });
     console.log("PASS: AI shared lock, canceled result, offline and successful stale refresh");
+    // A GPS fixture does not request browser location permissions or network.
+    await p.evaluate(async()=>{
+      const nav=Object.getOwnPropertyDescriptor(navigator,"geolocation");
+      const originalElevation=fetchPointElevation,originalSet=setLocation,originalToast=showToast;
+      const notice=rd("gpsNotice"),picker=rd("spotSelect"),previousValue=picker.value;
+      const oldOptions=picker.innerHTML,oldHidden=notice.hidden,oldNotice=notice.querySelector("span").textContent;
+      const oldRetry=notice.querySelector("button").hidden,oldUpdate=rd("updateSpotBtn").disabled,oldDelete=rd("deleteSpotBtn").disabled;
+      let queue=[],calls=[],elevationCalls=0,commits=[],height=123;
+      const pos=(accuracy=20,age=0)=>({timestamp:Date.now()-age,coords:{latitude:24.3,longitude:121.2,accuracy,altitude:9999,altitudeAccuracy:null}});
+      Object.defineProperty(navigator,"geolocation",{configurable:true,value:{getCurrentPosition:(ok,fail,opts)=>{calls.push(opts);queue.push({ok,fail})}}});
+      fetchPointElevation=async()=>{elevationCalls++;return height};
+      setLocation=(...args)=>{commits.push(args);mapPickRevision++};
+      showToast=()=>{};
+      try{
+        const a=smartLocateUser(),b=smartLocateUser();
+        if(a!==b||calls.length!==1)throw Error("duplicate GPS attempt");
+        queue.shift().ok(pos());await a;
+        if(commits.length!==1||elevationCalls!==1||commits[0][2]!==123||!picker.options[0].textContent.includes("地形海拔推估"))throw Error("GPS must use ground elevation and commit once");
+        const c=smartLocateUser();queue.shift().ok(pos(1500));
+        await Promise.resolve();await Promise.resolve();
+        if(queue.length!==1||calls.at(-1).enableHighAccuracy!==false)throw Error("GPS fallback not attempted");
+        queue.shift().ok(pos(2000));await c;
+        if(commits.length!==1||elevationCalls!==1||!notice.textContent.includes("定位精度不足")||notice.querySelector("button").hidden)throw Error("coarse GPS used as spot");
+        const d=smartLocateUser();queue.shift().fail({code:1});await d;
+        if(queue.length||!notice.textContent.includes("未允許定位"))throw Error("GPS permission loop");
+        const e=smartLocateUser();mapPickRevision++;queue.shift().ok(pos());await e;
+        if(commits.length!==1||elevationCalls!==1||!notice.hidden)throw Error("stale GPS overwrote manual selection");
+        let finishDem;
+        fetchPointElevation=async()=>{elevationCalls++;return new Promise(resolve=>finishDem=resolve)};
+        const f=smartLocateUser();queue.shift().ok(pos());await Promise.resolve();await Promise.resolve();
+        if(!finishDem)throw Error("waiting for GPS elevation");
+        mapPickRevision++;finishDem(300);await f;
+        if(commits.length!==1)throw Error("stale DEM overwrote manual selection");
+        fetchPointElevation=async()=>null;
+        const g=smartLocateUser();queue.shift().ok(pos());await g;
+        if(commits.length!==2||commits[1][2]!==null||!commits[1][4].includes("海拔未取得"))throw Error("GPS invented elevation");
+        if(usablePhotoLocation(pos(20,31000))||usablePhotoLocation(pos(null))||usablePhotoLocation(pos(-1)))throw Error("GPS invalid data accepted");
+      }finally{
+        if(nav)Object.defineProperty(navigator,"geolocation",nav);else delete navigator.geolocation;
+        fetchPointElevation=originalElevation;setLocation=originalSet;showToast=originalToast;
+        picker.innerHTML=oldOptions;picker.value=previousValue;notice.hidden=oldHidden;notice.querySelector("span").textContent=oldNotice;
+        notice.querySelector("button").hidden=oldRetry;rd("updateSpotBtn").disabled=oldUpdate;rd("deleteSpotBtn").disabled=oldDelete;
+      }
+    });
+    console.log("PASS: mobile GPS dedup, accuracy, denial, stale callback and DEM provenance");
     await p.setViewportSize({width:390,height:844});
     await p.evaluate(()=>{
       const before={spot:planner.spot,date:planner.date,minutes:planner.minutes,stations:cwaStationsCache,forecast:currentWxData};
