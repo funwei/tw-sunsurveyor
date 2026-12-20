@@ -92,6 +92,7 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
       }
       if(privateFixture && u.hostname === "test.invalid" && path.startsWith("/api/")) {
         privateRequests.push({path,search:u.search,method:r.request().method(),auth:r.request().headers().authorization});
+        if(path==="/api/status")return r.fulfill({json:{version:1,cwa:"configured",ai:"configured",tdx:"incomplete",rail:"incomplete",afr:"disabled",road:"disabled",parking:"disabled"}});
         if(path.startsWith("/api/tdx/cctv/"))return r.fulfill({status:tdxFixtureStatus,json:[{CCTVID:path,PositionLat:25.12,PositionLon:121.4,VideoImageURL:"https://camera-fixture.thb.gov.tw/tdx.png"}]});
         if(path.startsWith("/api/tdx/parking/")){
           const t=Date.now(),kind=path.slice("/api/tdx/".length),meta={kind,authority:"Tourism",received:t,updated:t-1000,sourceUpdated:t-1000,count:1};
@@ -928,6 +929,16 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
     assert.equal(await p.locator("#cwaKeyInput").isVisible(),false);
     assert.equal(await p.locator("#tdxSecretInput").isVisible(),false);
     assert.equal(await p.locator("#privateApiInfo").isVisible(),true);
+    assert.ok(!privateRequests.some(r=>r.path==="/api/status"),"Private configuration status must not auto-query");
+    await p.evaluate(async()=>{
+      await Promise.all([checkPrivateStatus(),checkPrivateStatus()]);
+      const out=rd("privateStatusResult").textContent;
+      if(!out.includes("邀請身分已驗證")||!out.includes("CWA：設定具備，連線待實測")||!out.includes("TDX 道路鏡頭：設定不完整")||!out.includes("阿里山林鐵：未啟用"))throw Error("Private config diagnostic");
+      if(out.includes("test-secret")||out.includes("CWA-test-do-not-use"))throw Error("Private status leaked stored credentials");
+      isBrowserOnline=false;await checkPrivateStatus();isBrowserOnline=true;
+    });
+    assert.equal(privateRequests.filter(r=>r.path==="/api/status").length,1,"one manual diagnostic only");
+
     await p.evaluate(async()=>{
       closeModal("settingsModal");
       const button=document.querySelector("section.spot-compare-card button");

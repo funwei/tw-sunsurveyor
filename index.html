@@ -757,6 +757,8 @@
     <div class="modal-title">⚙️ 進階設定與機位管理</div>
     <div id="privateApiInfo" hidden class="stat-label" style="margin-bottom:12px;">
       私人帳號模式：CWA、AI 與選用 TDX 由後端管理，不需輸入金鑰。
+      <button id="privateStatusCheck" type="button" class="readerBtn" onclick="checkPrivateStatus()">檢查後端設定</button>
+      <div id="privateStatusResult" class="readMeta" style="white-space:pre-line" role="status">手動檢查設定，不會查氣象、TDX 或 AI，也不顯示金鑰。設定具備不代表資料源已通過實際連線。</div>
       <div class="readTools"><button type="button" class="readerBtn" onclick="requestPrivateTdxCctv()">載入附近 TDX 鏡頭</button><button type="button" class="readerBtn" onclick="disablePrivateTdxCctv()">停用 TDX</button></div>
       <div id="privateTdxStatus" role="status" class="stat-label">TDX 預設關閉，公路局鏡頭仍可使用。</div>
       TDX 僅手動載入國道、省道與最近一個縣市；移動地圖後需手動更新。上限與實際服務方案由管理者確認。
@@ -857,7 +859,7 @@
 <script src="./js/data/spots.js?v=20261220mountains"></script>
 <script src="./js/app/custom-spots.js?v=20261220spotguard"></script>
 <script src="./js/app/config.js?v=20261220spotguard"></script>
-<script src="./js/ui/common.js?v=20261220spotguard"></script>
+<script src="./js/ui/common.js?v=20261220privatestatus"></script>
 <script src="./js/state.js?v=20261220forecastguard"></script>
 <script src="./js/api/forecast-schema.js?v=20261220forecastguard"></script>
 <script src="./js/api/cache.js?v=20261220forecastguard"></script>
@@ -934,7 +936,7 @@
 <script src="./js/photo/rail-light.js?v=20261220raillight"></script>
 <script src="./js/ui/rail-light.js?v=20261220raillight"></script>
 <script src="./js/ui/outlook.js?v=20261220validation"></script>
-<script src="./js/app/main.js?v=20261220advanced"></script>
+<script src="./js/app/main.js?v=20261220privatestatus"></script>
 <script src="./js/ui/framing.js?v=20261219ui"></script>
 </body>
 </html>

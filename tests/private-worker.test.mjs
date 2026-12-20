@@ -382,3 +382,25 @@ test("AFR general timetable has its own opt-in and existing authenticated TDX bu
   assert.equal((await h.send(path)).status,502);assert.equal(h.saved.size,0);
   h.state.quota=429;assert.equal((await h.send(path)).status,429);assert.equal(calls,2);
 });
+
+test("private configuration diagnostic is read-only, access-gated, no credentials or quota/network use",async()=>{
+  const h=harness();
+  for(const who of [{},{access:{getIdentity:async()=>({email:"stranger@example.invalid"})}}]){
+    assert.equal((await h.send("/api/status",{},who)).status,403);
+  }
+  assert.equal((await h.send("/api/status",{headers:{Origin:"https://evil.invalid"}})).status,403);
+  assert.equal((await h.send("/api/status?secret=x")).status,400);
+  assert.equal((await h.send("/api/status",{method:"POST"})).status,405);
+  let r=await h.send("/api/status"),raw=await r.text();
+  assert.equal(r.status,200);assert.equal(r.headers.get("Cache-Control"),"private, no-store");
+  assert.equal(r.headers.get("Access-Control-Allow-Origin"),null);
+  assert.ok(!raw.includes(secret)&&!raw.includes(allowed)&&!raw.includes(h.env.ACCOUNT_HASH_KEY));
+  assert.deepEqual(JSON.parse(raw),{version:1,cwa:"configured",ai:"configured",tdx:"disabled",rail:"disabled",afr:"disabled",road:"disabled",parking:"disabled"});
+  Object.assign(h.env,{TDX_ENABLE:"1",TDX_RAIL_ENABLE:"1",TDX_CLIENT_ID:"fixture-client-id",TDX_CLIENT_SECRET:"fixture-client-secret"});
+  r=await h.send("/api/status");raw=await r.text();assert.ok(!raw.includes(h.env.TDX_CLIENT_ID)&&!raw.includes(h.env.TDX_CLIENT_SECRET));
+  assert.equal(JSON.parse(raw).rail,"configured");
+  delete h.env.QUOTA;
+  const data=await (await h.send("/api/status")).json();
+  assert.equal(data.cwa,"incomplete");assert.equal(data.ai,"incomplete");assert.equal(data.tdx,"incomplete");assert.equal(data.rail,"incomplete");assert.equal(data.afr,"disabled");
+  assert.deepEqual(h.calls,{upstream:0,quota:0,ai:0,cache:0,limit:0});
+});

@@ -80,3 +80,6 @@
 本機 Node 測試只驗證模擬 Access/CWA/AI/TDX、真正 SQLite 的同步交易、
 客戶端資產建置與 Playwright fixture；不能替代 Cloudflare 執行環境及
 實際帳號、授權政策、免費方案或 CWA 網路資料的驗收。
+
+## 私人設定自我檢查（2026-12-20，本機與 CI 驗收，尚未部署）
+設定頁「檢查後端設定」透過同源 GET /api/status，先經既有 Access 真實身分及邀請清單驗證，再檢查必要配置是否存在。僅顯示固定狀態（設定具備、未啟用、設定不完整），不返回金鑰、帳號/email、權杖、配額餘額、上游內容或任意錯誤訊息。禁止跨源、參數及非 GET；不查氣象、AI、TDX 或資料庫，不消耗其應用配額；本身仍為一次私人 Worker HTTP 請求。瀏覽器僅手動觸發，30 秒防重，離線禁查。具備配置不代表真實 API 授權、Worker 綁定健康、服務方案或實測精度已驗收。TDX 道路鏡頭需全站 TDX_ENABLE，台鐵/林鐵/道路事件/停車另有相應 opt-in（TDX_RAIL_ENABLE、TDX_AFR_ENABLE、TDX_ROAD_ENABLE、TDX_PARKING_ENABLE），所有服務皆須事先核對實際免費方案。

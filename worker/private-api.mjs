@@ -1,7 +1,7 @@
 // Direct Worker invocation only. Cloudflare's Static Assets router does not
 // propagate ctx.access. The private build embeds only browser assets instead.
 import { handleBrief } from "./brief.mjs";
-import {createTdxRelay} from "./tdx.mjs";
+import {createTdxRelay,validSecret} from "./tdx.mjs";
 import { reservePrivateQuota,utcQuotaRetryAfter } from "./quota.mjs";
 
 const cwaIds = new Set(["O-A0001-001","O-A0003-001","F-A0021-001","F-D0047-095",
@@ -92,9 +92,20 @@ function marineHasSamples(records) {
         numeric(prop(v,"WaveHeight"),0,30)||numeric(prop(v,"WavePeriod"),0,40)||
         numeric(prop(v,"WindSpeed"),0,100)||direction(prop(v,"WaveDirection"))||direction(prop(v,"WindDirection")))));
 }
+const cwaKeyConfigured=key=>typeof key==="string"&&/^CW[AB]-[A-Za-z0-9-]{20,100}$/.test(key);
+// Read-only configuration snapshot for an already verified invited account.
+// No secret values, identity, quota balance, network requests or token exchange.
+function privateConfigStatus(env){
+  const limited=typeof env.LIMIT?.limit==="function"&&typeof env.QUOTA?.idFromName==="function"&&typeof env.QUOTA?.get==="function";
+  const tdx=env.TDX_ENABLE!=="1"?"disabled":validSecret(env.TDX_CLIENT_ID)&&validSecret(env.TDX_CLIENT_SECRET)&&limited?"configured":"incomplete";
+  const mode=flag=>tdx==="disabled"||flag!=="1"?"disabled":tdx;
+  return {version:1,cwa:limited&&cwaKeyConfigured(env.CWA_API_KEY)?"configured":"incomplete",
+    ai:limited&&typeof env.AI?.run==="function"?"configured":"incomplete",tdx,
+    rail:mode(env.TDX_RAIL_ENABLE),afr:mode(env.TDX_AFR_ENABLE),road:mode(env.TDX_ROAD_ENABLE),parking:mode(env.TDX_PARKING_ENABLE)};
+}
 async function serveCwa(req,env,id,account) {
   const key=env.CWA_API_KEY;
-  if(typeof key!=="string" || !/^CW[AB]-[A-Za-z0-9-]{20,100}$/.test(key)) return deny(503);
+  if(!cwaKeyConfigured(key)) return deny(503);
   try {
     const {success}=await env.LIMIT.limit({key:"cwa:"+account});
     if(success!==true)return success===false?new Response(null,{status:429,headers:{...responseHeaders,"Retry-After":"60"}}):deny(503);
@@ -149,6 +160,10 @@ export function privateWorker(assets) {
         const origin=req.headers.get("Origin"),site=req.headers.get("Sec-Fetch-Site");
         if((origin && origin!==url.origin)||(site && !["same-origin","none"].includes(site)))return deny(403);
         if(url.search)return deny(400);
+        if(path==="/api/status"){
+          if(req.method!=="GET")return deny(405);
+          return new Response(JSON.stringify(privateConfigStatus(env)),{headers:{...responseHeaders,"Content-Type":"application/json"}});
+        }
         if(path==="/api/brief") {
           return handleBrief(req,env,{
             allowedOrigin:url.origin,pathname:path,
