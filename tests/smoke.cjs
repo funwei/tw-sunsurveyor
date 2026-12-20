@@ -169,3 +169,6 @@ require("node:child_process").execFileSync(process.execPath,["--test","tests/rai
 
 // Satellite modal: cancellation, offline retry and bounded historical playback (mock Image).
 require("node:child_process").execFileSync(process.execPath,["--test","tests/satellite.test.cjs"],{stdio:"inherit"});
+
+// Optional IFS atmospheric fields with strict units, grid, and selected-hour validation.
+require("node:child_process").execFileSync(process.execPath,["--test","tests/advanced-weather.test.cjs"],{stdio:"inherit"});
