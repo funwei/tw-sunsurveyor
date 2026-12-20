@@ -196,6 +196,37 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
     assert.equal(await p.evaluate(()=>cwaStationsCache.find(st=>st.StationId==="FIX000").WeatherElement.RelativeHumidity),null);
     assert.match(await p.innerText("#cwaObservationSummary"),/觀測過期/);
     await p.evaluate(async()=>{
+      const original=loadStationReports, initial=cwaStationsCache, received=cwaLastFetchTime;
+      const status=()=>rd("cwaStatusLabel").textContent;
+      const summary=()=>rd("cwaObservationSummary").textContent;
+      let calls=0,release;
+      try{
+        loadStationReports=()=>{calls++;return new Promise(resolve=>{release=resolve})};
+        const a=refreshCwaObservations(true),b=refreshCwaObservations(true);
+        if(a!==b||calls!==1||!rd("cwaRefresh").disabled)throw Error("CWA duplicate refresh");
+        release([{status:"rejected",reason:Error("HTTP 503")},{status:"rejected",reason:Error("HTTP 503")}]);
+        await a;
+        if(cwaStationsCache!==initial||cwaLastFetchTime!==received||!status().includes("更新失敗")||!summary().includes("上次成功資料")||rd("cwaRefresh").disabled)throw Error("CWA failed refresh lost cached observation");
+        isBrowserOnline=false;
+        await refreshCwaObservations(true);
+        if(calls!==1||!status().includes("離線")||!rd("cwaRefresh").disabled)throw Error("CWA offline attempted refresh");
+        let refused=false;try{await requestCwa("O-A0001-001",new AbortController())}catch(e){refused=e.message.includes("離線")}
+        if(!refused)throw Error("CWA dataset offline guard");
+        cwaLastFetchTime=Date.now()-301000;renderCwaNearestStations();
+        if(!summary().includes("快取過期"))throw Error("CWA stale cache not labelled");
+        isBrowserOnline=true;
+        loadStationReports=async()=>[{status:"fulfilled",value:[{}]},{status:"fulfilled",value:initial}];
+        // Use original normalized station shape/valid WGS84 coordinates, so the other source succeeds.
+        await refreshCwaObservations(true);
+        if(!cwaStationsCache?.length||!status().includes("部分測站資料暫缺")||!status().includes("O-A0001-001")||stationRefreshFailed)throw Error("CWA partial report diagnostics");
+      }finally{
+        isBrowserOnline=true;loadStationReports=original;
+        await refreshCwaObservations(true);
+      }
+    });
+    console.log("PASS: CWA duplicate refresh, offline guard, retained stale cache and partial source diagnostics");
+
+    await p.evaluate(async()=>{
       const original=window.fetch;
       const w=currentWxData;
       const button=document.querySelector("section.spot-compare-card button");
