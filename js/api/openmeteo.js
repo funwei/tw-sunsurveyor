@@ -2,7 +2,7 @@
 async function loadCompareOpenMeteo(spot, force = false, signal) {
   const key = compareSpotKey(spot);
   const cached = spotWeekCache.get(key);
-  if (!force && cached && Date.now() - cached.receivedAt < SPOT_WEEK_CACHE_TTL) return cached;
+  if (!force && cached && freshForecast(cached.hourly) && cached.receivedAt===cached.hourly._received) return cached;
   const vars =
     "temperature_2m,relative_humidity_2m,dew_point_2m,precipitation_probability,cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,visibility,wind_speed_10m,wind_direction_10m,weather_code,wind_gusts_10m,precipitation";
   const url =
@@ -12,22 +12,11 @@ async function loadCompareOpenMeteo(spot, force = false, signal) {
     spot.lon.toFixed(4) +
     "&hourly=" +
     vars +
-    "&forecast_days=7&timezone=Asia%2FTaipei&models=ecmwf_ifs";
+    "&forecast_days=7&timezone=Asia%2FTaipei&models=ecmwf_ifs&temperature_unit=celsius&wind_speed_unit=kmh&precipitation_unit=mm";
   const json = await safeOpenMeteoFetch(url, 10000, signal);
   signal?.throwIfAborted();
-  if (!json?.hourly || !Array.isArray(json.hourly.time)) throw new Error("Open‑Meteo 回應缺少逐時預報");
-  const result = {
-    hourly: json.hourly,
-    receivedAt: Date.now(),
-    latitude: json.latitude,
-    longitude: json.longitude,
-    timezone: json.timezone,
-  };
-  result.hourly._source = "Open-Meteo";
-  result.hourly._model = "ECMWF IFS";
-  result.hourly._received = result.receivedAt;
-  result.hourly._gridLatitude = json.latitude;
-  result.hourly._gridLongitude = json.longitude;
+  const hourly=normalizeOpenMeteo(json,spot.lat,spot.lon);
+  const result = {hourly,receivedAt:hourly._received,latitude:json.latitude,longitude:json.longitude,timezone:json.timezone};
   spotWeekCache.delete(key);
   spotWeekCache.set(key, result);
   while (spotWeekCache.size > SPOT_WEEK_CACHE_LIMIT)
@@ -73,7 +62,7 @@ async function fetchMetNorwayHourly(lat, lon) {
     throw error;
   } finally {clearTimeout(timer)}
   const ts=json?.properties?.timeseries;
-  if(!Array.isArray(ts)||!ts.length)throw Error("MET Norway 暫無資料");
+  if(!Array.isArray(ts)||!ts.length||ts.length>240)throw Error("MET Norway 暫無資料");
   const out = {
     _source: "MET Norway",
     _model: "MET Norway",
@@ -92,14 +81,14 @@ async function fetchMetNorwayHourly(lat, lon) {
   };
   for (const item of ts) {
     const stamp=Date.parse(item?.time);
-    if(!Number.isFinite(stamp))continue;
+    if(!Number.isFinite(stamp)||typeof item.time!=="string"||!/^\d{4}-\d\d-\d\dT\d\d:00:00Z$/.test(item.time)||new Date(stamp).toISOString().slice(0,19)!==item.time.slice(0,19))continue;
     const tw = new Date(stamp + 8 * 3600000);
     const iso = `${tw.getUTCFullYear()}-${String(tw.getUTCMonth() + 1).padStart(2, "0")}-${String(tw.getUTCDate()).padStart(2, "0")}T${String(tw.getUTCHours()).padStart(2, "0")}:00`;
     const inst = item.data?.instant?.details || {};
     const next1 = item.data?.next_1_hours?.details || {};
-    const t = Number.isFinite(inst.air_temperature) ? inst.air_temperature : null;
-    const rh = Number.isFinite(inst.relative_humidity) ? inst.relative_humidity : null;
-    const cc = Number.isFinite(inst.cloud_area_fraction) ? inst.cloud_area_fraction : null;
+    const t = forecastValue("temperature_2m",inst.air_temperature);
+    const rh = forecastValue("relative_humidity_2m",inst.relative_humidity);
+    const cc = forecastValue("cloud_cover",inst.cloud_area_fraction);
     out.time.push(iso);
     out.temperature_2m.push(t);
     out.relative_humidity_2m.push(rh);
@@ -123,30 +112,26 @@ async function fetchMetNorwayHourly(lat, lon) {
     );
   }
   if(!out.time.length)throw Error("MET Norway 暫無有效預報");
-  return out;
+  // Bound the sample array; preserve sparse long-range values without interpolation.
+  const fields=forecastSeries(Object.fromEntries(Object.entries(out).map(([k,v])=>[k,Array.isArray(v)?v.slice(0,168):v])),null,false);
+  return {...fields,_source:"MET Norway",_model:"MET Norway",_received:Date.now(),_forecastSchema:1,_requestLat:lat,_requestLon:lon,_daily:null};
 }
 
-async function fetchHourlyWithFallback(lat, lon) {
+async function fetchHourlyWithFallback(lat, lon, {force=false}={}) {
   const cacheKey = weatherPointKey(lat, lon);
-  if (wxCache.has(cacheKey)) return wxCache.get(cacheKey);
+  if ((!force||!isBrowserOnline) && wxCache.has(cacheKey)) return wxCache.get(cacheKey);
   if (!isBrowserOnline) throw Error("離線，沒有有效快取");
   if (wxInFlight.has(cacheKey)) return wxInFlight.get(cacheKey);
 
   const reqPromise = (async () => {
     try {
       try {
-        const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(3)}&longitude=${lon.toFixed(3)}&hourly=temperature_2m,relative_humidity_2m,dew_point_2m,precipitation_probability,cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,visibility,wind_speed_10m,wind_direction_10m,weather_code,wind_gusts_10m,precipitation&daily=weather_code&forecast_days=7&timezone=Asia%2FTaipei&models=ecmwf_ifs`;
+        const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(3)}&longitude=${lon.toFixed(3)}&hourly=temperature_2m,relative_humidity_2m,dew_point_2m,precipitation_probability,cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,visibility,wind_speed_10m,wind_direction_10m,weather_code,wind_gusts_10m,precipitation&daily=weather_code&forecast_days=7&timezone=Asia%2FTaipei&models=ecmwf_ifs&temperature_unit=celsius&wind_speed_unit=kmh&precipitation_unit=mm`;
         const json = await safeOpenMeteoFetch(url, 7500);
-        if (json?.hourly?.time?.length > 0) {
-          json.hourly._source = "Open-Meteo";
-          json.hourly._model = "ECMWF IFS";
-          json.hourly._gridLatitude = json.latitude;
-          json.hourly._gridLongitude = json.longitude;
-          json.hourly._daily = json.daily;
-          wxCache.set(cacheKey, json.hourly);
-          savePersistentCache(STORAGE_KEY_WX_CACHE, wxCache, 25);
-          return json.hourly;
-        }
+        const hourly=normalizeOpenMeteo(json,lat,lon);
+        wxCache.set(cacheKey,hourly);
+        savePersistentCache(STORAGE_KEY_WX_CACHE,wxCache,25);
+        return hourly;
       } catch (e) {}
       const metHourly = await fetchMetNorwayHourly(lat, lon);
       wxCache.set(cacheKey, metHourly);
