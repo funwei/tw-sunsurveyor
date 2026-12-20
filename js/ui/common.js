@@ -55,6 +55,7 @@ function openSettingsModal() {
   document.getElementById("tdxIdInput").value = tdxCredentials.id;
   document.getElementById("tdxSecretInput").value = "";
   updateTdxStatus();
+  renderSpotImportPanel();
   openModal("settingsModal");
 }
 
