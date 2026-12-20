@@ -36,14 +36,14 @@ try {
   const savedWx = JSON.parse(localStorage.getItem(STORAGE_KEY_WX_CACHE) || "{}");
   const nowMs = Date.now();
   Object.entries(savedWx).forEach(([k, v]) => {
-    if (k.startsWith("point:") && v?.ts === v?.data?._received && freshForecast(v?.data,nowMs))
+    if (k.startsWith("point:") && v?.ts === v?.data?._received && validStoredWeather(k,v?.data,nowMs))
       wxCache.set(k, v.data);
   });
 } catch (e) {}
 
 function savePersistentCache(storageKey, mapObj, maxEntries = 25) {
   try {
-    const entries = Array.from(mapObj.entries()).slice(-maxEntries);
+    const entries = Array.from(mapObj.entries()).filter(([k,v])=>storageKey!==STORAGE_KEY_WX_CACHE||validStoredWeather(k,v)).slice(-maxEntries);
     const out = {};
     entries.forEach(([k, v]) => {
       out[k] = storageKey === STORAGE_KEY_WX_CACHE ? { ts: v._received, data: v } : v;
