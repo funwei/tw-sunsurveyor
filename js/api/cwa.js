@@ -310,8 +310,8 @@ function combineCwaStationReports(results,now=Date.now()){
 
 function cwaObservationAgeText(st,now=Date.now()) {
   if(!Number.isFinite(st?._obsMs)||st._obsMs>now)return "觀測時間待確認";
-  const age=Math.floor((now-st._obsMs)/60000);
-  return "距今 "+age+" 分鐘"+(age>60?"（觀測過期）":age>30?"（觀測延遲）":"");
+  const age=(now-st._obsMs)/60000;
+  return "距今 "+Math.floor(age)+" 分鐘"+(age>60?"（觀測過期）":age>30?"（觀測延遲）":"");
 }
 
 async function loadStationReports() {

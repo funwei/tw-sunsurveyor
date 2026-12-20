@@ -230,8 +230,8 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
         if(calls!==1||!status().includes("離線")||!rd("cwaRefresh").disabled)throw Error("CWA offline attempted refresh");
         let refused=false;try{await requestCwa("O-A0001-001",new AbortController())}catch(e){refused=e.message.includes("離線")}
         if(!refused)throw Error("CWA dataset offline guard");
-        cwaLastFetchTime=Date.now()-301000;renderCwaNearestStations();
-        if(!summary().includes("快取過期"))throw Error("CWA stale cache not labelled");
+        cwaLastFetchTime=Date.now()-301000;refreshReadingTime();
+        if(!summary().includes("快取過期")||!status().includes("快取過期")||calls!==1)throw Error("CWA stale cache not labelled in both views without request");
         isBrowserOnline=true;
         loadStationReports=async()=>[{status:"fulfilled",value:[{}]},{status:"fulfilled",value:initial}];
         // Use original normalized station shape/valid WGS84 coordinates, so the other source succeeds.
@@ -243,6 +243,20 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
       }
     });
     console.log("PASS: CWA duplicate refresh, offline guard, retained stale cache and partial source diagnostics");
+    await p.waitForFunction(()=>currentWxData&&freshForecast(currentWxData));
+    await p.evaluate(()=>{
+      const original=loadCwaWeekForecast,w=currentWxData,received=w._received;
+      let calls=0;
+      try{
+        loadCwaWeekForecast=async()=>{calls++;throw Error("timer must not request CWA")};
+        w._received=Date.now()-1800001;
+        refreshReadingTime();
+        if(calls||!rd("compactForecastState").textContent.includes("資料過期"))throw Error("timer fetched town forecast when point forecast expired");
+        if(rd("townWeekNow").textContent.includes("載入中"))throw Error("cache-only town view incorrectly loading");
+      }finally{loadCwaWeekForecast=original;w._received=received;renderHourlyWeather()}
+    });
+    console.log("PASS: minute tick updates both CWA views and expired forecast without API traffic");
+
     assert.equal(advancedWeatherRequests.length,0,"advanced weather must be manual");
     await p.evaluate(()=>{rd("advancedWeatherPanel").open=true;renderAdvancedWeatherPanel();});
     assert.equal(advancedWeatherRequests.length,0,"opening panel must not query");
