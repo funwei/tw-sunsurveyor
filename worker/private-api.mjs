@@ -156,6 +156,7 @@ export function privateWorker(assets) {
           });
         }
         if(path.startsWith("/api/tdx/cctv/"))return serveTdx(req,env,path.slice("/api/tdx/cctv/".length),account);
+        if(path.startsWith("/api/tdx/rail/"))return serveTdx(req,env,path.slice("/api/tdx/".length),account,true);
         const id=path.slice("/api/cwa/".length);
         if(path.startsWith("/api/cwa/") && cwaIds.has(id) && req.method==="GET")
           return serveCwa(req,env,id,account);

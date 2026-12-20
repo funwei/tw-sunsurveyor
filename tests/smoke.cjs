@@ -151,3 +151,6 @@ require("node:child_process").execFileSync(process.execPath,["--test","tests/mar
 
 // Private validation file: pre-event forecasts, bounded import and no storage/network.
 require("node:child_process").execFileSync(process.execPath,["--test","tests/validation.test.cjs"],{stdio:"inherit"});
+
+// TDX railway schemas and time/identity/expiry checks (offline fixtures).
+require("node:child_process").execFileSync(process.execPath,["--test","tests/rail.test.mjs"],{stdio:"inherit"});

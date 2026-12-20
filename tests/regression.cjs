@@ -93,6 +93,12 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
       if(privateFixture && u.hostname === "test.invalid" && path.startsWith("/api/")) {
         privateRequests.push({path,search:u.search,method:r.request().method(),auth:r.request().headers().authorization});
         if(path.startsWith("/api/tdx/cctv/"))return r.fulfill({status:tdxFixtureStatus,json:[{CCTVID:path,PositionLat:25.12,PositionLon:121.4,VideoImageURL:"https://camera-fixture.thb.gov.tw/tdx.png"}]});
+        if(path.startsWith("/api/tdx/rail/")){
+          const t=Date.now(),live=path.includes("/live/"),date=live?null:path.split("/")[5],trainNo=path.split("/").at(-1);
+          const row=live?{trainNo,type:"自強",stationId:"1000",station:"臺北",delay:0,updated:t-1000,status:1}:
+            {trainNo,type:"自強",start:"臺北",end:"花蓮",extra:1,suspended:0,note:"測試",overnight:null,stops:[{sequence:1,id:"1000",name:"臺北",arrival:null,departure:"08:10",suspended:0},{sequence:2,id:"7000",name:"花蓮",arrival:"10:00",departure:null,suspended:0}]};
+          return r.fulfill({json:{kind:live?"live":"timetable",date,trainNo,received:t,updated:t-1000,sourceUpdated:t-1000,rows:[row]}});
+        }
         if(path==="/api/brief") return r.fulfill({status:429,json:{code:"daily_quota"}});
         if(path==="/api/cwa/F-D0047-095") return r.fulfill({json:{success:"true",records:{Locations:[{Location:[{
           LocationName:"測試海岸沿海",Geocode:"65000010",Latitude:25.12,Longitude:121.4,
@@ -301,6 +307,11 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
       counts:validationRows.length
     }));
     assert.deepEqual(privacy.storage,[]);assert.equal(privacy.counts,2);
+    await p.evaluate(()=>{
+      rd("railPanel").open=true;renderRailPanel();
+      if(!rd("railControls").hidden||!rd("railStatus").textContent.includes("私人後端"))throw Error("public rail must not use API");
+      rd("railPanel").open=false;
+    });
     await p.evaluate(()=>{rd("validationPanel").open=false;readTab("map")});
     console.log("PASS: private forecast journal, dedupe, local download/import, temporal observation and no persistent record");
     for(const [toggle,panel] of [["searchToggle","mapSearchDock"],["quickToggle","quickTools"]]){
@@ -767,6 +778,28 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
     assert.ok(marineCalls().every(r=>r.method==="GET"&&!r.search&&!r.auth));
     assert.deepEqual(privateDirectRequests,[]);assert.deepEqual(errors,[]);
     console.log("PASS: on-demand coastal forecast, missing issue time, 3-hour sample and expiry guard");
+    const railCalls=()=>privateRequests.filter(r=>r.path.startsWith("/api/tdx/rail/"));
+    assert.equal(railCalls().length,0);
+    await p.evaluate(async()=>{
+      readTab("photo");rd("railPanel").open=true;renderRailPanel();
+      rd("railDate").value=railToday(Date.now()+RAIL_DAY);rd("railTrainNo").value="0123";renderRailPanel();
+      if(!rd("railLiveLoad").disabled||rd("railScheduleLoad").disabled)throw Error("rail date controls");
+      await requestRail("timetable");
+      if(!rd("railResults").textContent.includes("08:10")||!rd("railResults").textContent.includes("加班車"))throw Error("rail schedule");
+      await requestRail("timetable");
+      rd("railDate").value=railToday();renderRailPanel();
+      if(rd("railLiveLoad").disabled||rd("railResults").textContent.includes("08:10"))throw Error("rail exact date");
+      await requestRail("live");
+      if(!rd("railLiveResult").textContent.includes("0 分鐘")||!rd("railLiveResult").textContent.includes("非 GPS"))throw Error("rail live");
+      rd("railDate").value=railToday(Date.now()+RAIL_DAY);renderRailPanel();
+      if(!rd("railLiveResult").textContent.includes("非今日")||!rd("railLiveLoad").disabled)throw Error("rail future live");
+      rd("railDate").value=railToday();railCache.get("live/"+railToday()+"/0123").received=Date.now()-31000;renderRailPanel();
+      if(!rd("railLiveResult").textContent.includes("逾30秒")||rd("railLiveResult").textContent.includes("0 分鐘"))throw Error("rail expiry");
+      rd("railPanel").open=false;
+    });
+    assert.equal(railCalls().length,2);assert.ok(railCalls().every(r=>r.method==="GET"&&!r.search&&!r.auth));
+    assert.deepEqual(privateDirectRequests,[]);assert.deepEqual(errors,[]);
+    console.log("PASS: private railway manual queries, date identity, cache and expired live data");
     const privateTdxCalls=()=>privateRequests.filter(r=>r.path.startsWith("/api/tdx/cctv/"));
     assert.equal(privateTdxCalls().length,0,"private TDX must not load in background");
     await p.evaluate(()=>{openSettingsModal();requestPrivateTdxCctv()});

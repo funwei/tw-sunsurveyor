@@ -276,3 +276,38 @@ test("coastal forecast relay is an exact identifier, authenticated, quota-gated,
   h.state.quota=429;
   assert.equal((await h.send(path)).status,429);assert.equal(h.calls.upstream,3);
 });
+
+test("TDX railway is independently gated, shares quota and token, projects the exact train and bounds cache",async()=>{
+  const h=harness(),now=Date.now(),stamp=new Date(now-1000).toISOString(),date=new Date(now+28800000).toISOString().slice(0,10);
+  let tokens=0,requests=0,invalid=false;
+  Object.assign(h.env,{TDX_ENABLE:"1",TDX_CLIENT_ID:tdxId,TDX_CLIENT_SECRET:tdxSecret});
+  globalThis.fetch=async(target,options)=>{
+    const u=new URL(target),headers=new Headers(options.headers);
+    assert.equal(u.origin,"https://tdx.transportdata.tw");assert.equal(options.redirect,"error");
+    if(u.pathname==="/auth/realms/TDXConnect/protocol/openid-connect/token"){
+      tokens++;assert.equal(options.method,"POST");return Response.json({access_token:tdxToken,expires_in:3600});
+    }
+    requests++;assert.equal(headers.get("Authorization"),"Bearer "+tdxToken);
+    const base={AuthorityCode:"TRA",UpdateTime:stamp,SrcUpdateTime:stamp,Count:1};
+    if(u.pathname==="/api/basic/v3/Rail/TRA/DailyTrainTimetable/TrainDate/"+date){
+      assert.equal(u.searchParams.get("$filter"),"TrainInfo/TrainNo eq '0123'");assert.equal(u.searchParams.get("$top"),"5");
+      assert.equal(u.searchParams.get("$format"),"JSON");
+      return Response.json({...base,TrainDate:date,TrainTimetables:[{TrainInfo:{TrainNo:"0123",TrainTypeName:{Zh_tw:"自強"},ExtraTrainFlag:1},StopTimes:[{StopSequence:1,StationID:"1000",DepartureTime:"08:10"},{StopSequence:2,StationID:"7000",ArrivalTime:"10:00"}]}]});
+    }
+    assert.equal(u.pathname,"/api/basic/v3/Rail/TRA/TrainLiveBoard/TrainNo/"+(invalid?"0124":"0123"));
+    return Response.json({...base,TrainLiveBoards:[{TrainNo:"0123",StationID:"1000",DelayTime:0,UpdateTime:stamp}]});
+  };
+  const path="/api/tdx/rail/timetable/"+date+"/0123",live="/api/tdx/rail/live/0123";
+  assert.equal((await h.send(path)).status,503);assert.equal(requests,0);assert.equal(h.calls.quota,0);
+  h.env.TDX_RAIL_ENABLE="1";
+  for(const [p,opts,status] of [[path+"?url=bad",{},400],[path,{method:"POST"},404],["/api/tdx/cctv/rail/live/0123",{},404],[path,{headers:{Origin:"https://evil.invalid"}},403]])assert.equal((await h.send(p,opts)).status,status);
+  assert.equal((await h.send(path,{},{})).status,403);
+  const res=await h.send(path);assert.equal(res.status,200);assert.equal(res.headers.get("Cache-Control"),"private, no-store");
+  const body=await res.text();assert.ok(![tdxToken,tdxId,tdxSecret].some(v=>body.includes(v)));
+  assert.equal(JSON.parse(body).rows[0].stops[1].arrival,"10:00");
+  assert.equal((await h.send(path)).status,200);assert.equal(requests,1);
+  const l=await h.send(live);assert.equal(l.status,200);assert.equal((await l.json()).rows[0].delay,0);
+  assert.equal(tokens,1);assert.equal(requests,2);assert.equal(h.saved.size,2);
+  invalid=true;assert.equal((await h.send("/api/tdx/rail/live/0124")).status,502);assert.equal(h.saved.size,2);
+  assert.equal(h.calls.quota,4);h.state.quota=429;assert.equal((await h.send(path)).status,429);assert.equal(requests,3);
+});
