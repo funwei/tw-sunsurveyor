@@ -911,8 +911,9 @@
     <select id="ol-mode" aria-label="拍攝題材"><option value="both">雙圖層</option><option value="fire">火燒雲</option><option value="sea">雲海</option></select>
     <select id="ol-period" aria-label="拍攝時段"></select><button id="ol-home">全台</button>
   </div>
-  <div class="ol-line"><small><span class="ol-fire">火燒雲</span> ／ <span class="ol-sea">雲海</span>　條件分・非機率</small><button id="ol-refresh">更新</button></div>
+  <div class="ol-line"><small><span class="ol-fire">火燒雲</span> ／ <span class="ol-sea">雲海</span>　條件分・非機率</small><button id="ol-refresh" title="直接查詢全部預設機位，會使用多筆 API 額度">手動全台更新</button></div>
   <div id="ol-status" role="status"></div>
+  <small class="readMeta">預設讀取共用摘要；手動全台更新會使用多筆氣象 API 查詢。</small>
   <div id="ol-layout">
     <div id="ol-map"></div>
     <div id="ol-side">
@@ -935,7 +936,7 @@
 <script src="./js/ui/rail.js?v=20261220railnotice"></script>
 <script src="./js/photo/rail-light.js?v=20261220raillight"></script>
 <script src="./js/ui/rail-light.js?v=20261220raillight"></script>
-<script src="./js/ui/outlook.js?v=20261220validation"></script>
+<script src="./js/ui/outlook.js?v=20261220summaryguard"></script>
 <script src="./js/app/main.js?v=20261220comparefresh"></script>
 <script src="./js/ui/framing.js?v=20261219ui"></script>
 </body>
