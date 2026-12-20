@@ -190,30 +190,52 @@ function navigateToSpot() {
   window.location.href = url;
 }
 
-let locationAttempt = 0;
-async function smartLocateUser() {
-  const ticket=++locationAttempt, revision=mapPickRevision, initial=planner.spot;
-  const current=()=>ticket===locationAttempt && revision===mapPickRevision && initial===planner.spot;
+let locationAttempt = 0,locationFlight=null;
+function usablePhotoLocation(pos,now=Date.now()){
+  const {latitude,longitude,accuracy}=pos?.coords||{};
+  return [latitude,longitude,accuracy,pos?.timestamp].every(Number.isFinite)&&
+    Math.abs(latitude)<=90&&Math.abs(longitude)<=180&&accuracy>=0&&accuracy<=1000&&
+    pos.timestamp<=now&&now-pos.timestamp<=30000;
+}
+function smartLocateUser(){
+  const revision=mapPickRevision,initial=planner.spot;
+  // The automatic mobile request, toolbar and retry share the same GPS work.
+  if(locationFlight?.revision===revision&&locationFlight.initial===initial)return locationFlight.promise;
+  const flight={revision,initial,ticket:++locationAttempt,promise:null};
+  locationFlight=flight;
+  flight.promise=runSmartLocation(flight).finally(()=>{if(locationFlight===flight)locationFlight=null});
+  return flight.promise;
+}
+async function runSmartLocation({ticket,revision,initial}){
+  const current=()=>ticket===locationAttempt&&revision===mapPickRevision&&initial===planner.spot;
   const notice=document.getElementById("gpsNotice");
   const message=notice.querySelector("span"),retry=notice.querySelector("button");
-  notice.hidden=false; retry.hidden=true;
+  notice.hidden=false;retry.hidden=true;
   message.textContent="正在取得目前位置，請允許瀏覽器定位。";
   const getGeo=opts=>new Promise((resolve,reject)=>{
-    if(!navigator.geolocation) return reject(new Error("unsupported"));
+    if(!navigator.geolocation)return reject(new Error("unsupported"));
     navigator.geolocation.getCurrentPosition(resolve,reject,opts);
   });
   try{
     let pos;
-    try{pos=await getGeo({enableHighAccuracy:true,timeout:8000,maximumAge:0})}
-    catch(err){
-      if(!current()||err.code===1||!navigator.geolocation) throw err;
+    try{
+      pos=await getGeo({enableHighAccuracy:true,timeout:8000,maximumAge:0});
+      if(!usablePhotoLocation(pos))throw Error("accuracy");
+    }catch(err){
+      if(!current()||err.code===1||!navigator.geolocation)throw err;
       pos=await getGeo({enableHighAccuracy:false,timeout:5000,maximumAge:15000});
     }
     if(!current())return;
-    const {latitude:lat,longitude:lon,altitude,accuracy}=pos.coords;
-    if(!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180)throw Error("invalid");
-    const label="目前位置"+(Number.isFinite(accuracy)?"（精度約 "+Math.ceil(accuracy)+" 公尺）":"");
-    const elev=Number.isFinite(altitude)?Math.round(altitude):null;
+    if(!usablePhotoLocation(pos))throw Error("accuracy");
+    const {latitude:lat,longitude:lon,accuracy}=pos.coords;
+    // GPS altitude is relative to the ellipsoid (and can lack vertical
+    // accuracy). The terrain/sea-level estimate used by photography must
+    // instead come from the ground-elevation service, or stay unknown.
+    message.textContent="已取得定位（精度約 "+Math.ceil(accuracy)+" 公尺），正在取得地形海拔…";
+    const height=await fetchPointElevation(lat,lon,null);
+    if(!current())return;
+    const elev=Number.isFinite(height)&&height>=-100&&height<=6000?Math.round(height):null;
+    const label="目前位置（精度約 "+Math.ceil(accuracy)+" 公尺 · "+(elev===null?"海拔未取得":"地形海拔推估")+"）";
     const select=document.getElementById("spotSelect");
     select.querySelector('option[value="current"]')?.remove();
     select.add(new Option(label,"current"),0);
@@ -221,24 +243,19 @@ async function smartLocateUser() {
     document.getElementById("updateSpotBtn").disabled=true;
     document.getElementById("deleteSpotBtn").disabled=true;
     notice.hidden=true;
+    // Commit once, so a DEM response cannot trigger a second forecast or
+    // terrain scan, nor replace a location the user selected in the meantime.
     setLocation(lat,lon,elev,null,label,true);
     showToast("📍 "+label);
-    if(elev===null){
-      const rev=mapPickRevision, saved=planner.spot;
-      const height=await fetchPointElevation(lat,lon,null);
-      if(ticket===locationAttempt&&rev===mapPickRevision&&saved===planner.spot&&Number.isFinite(height))
-        setLocation(lat,lon,height,null,label,false);
-    }
   }catch(err){
     if(!current())return;
-    const reason=err.code===1?"未允許定位":err.code===3?"定位逾時":"無法取得位置";
+    const reason=err.code===1?"未允許定位":err.code===3?"定位逾時":err.message==="accuracy"?"定位精度不足（超過 1 km、過期或缺值）":"無法取得位置";
     const fallback=initial.label.startsWith("預設機位 · ");
     message.textContent=reason+(fallback?"，下方是預設機位，並非你的所在地。":"，保留原機位。");
-    if(fallback && !currentWxData)fetchWeatherForecast(initial.lat,initial.lon,true);
+    if(fallback&&!currentWxData)fetchWeatherForecast(initial.lat,initial.lon,true);
     retry.hidden=false;
     showToast(reason+"，可手動選擇機位");
   }finally{
     if(ticket===locationAttempt&&!current())notice.hidden=true;
   }
 }
-
