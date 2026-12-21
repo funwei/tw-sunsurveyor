@@ -55,7 +55,8 @@ function insideRing(ring, x, y) {
 async function resolveTown(spot) {
   const key = compareSpotKey(spot);
   if (districts.has(key)) return districts.get(key);
-  if (!boundaryTask)
+  if (!boundaryTask) {
+    if(!isBrowserOnline)throw Error("離線，未下載行政界線");
     boundaryTask = fetch("https://cdn.jsdelivr.net/npm/taiwan-atlas@2021.9.20/towns-10t.json", {
       signal: AbortSignal.timeout(12000),
       referrerPolicy: "no-referrer",
@@ -66,6 +67,7 @@ async function resolveTown(spot) {
         boundaryTask = null;
         throw Error("行政界線下載失敗");
       });
+  }
   const towns = await boundaryTask;
   const matches = towns.filter((t) =>
     t.polys.some((p) => p.reduce((v, r) => v !== insideRing(r, spot.lon, spot.lat), false)),
@@ -94,6 +96,7 @@ function nextCwaIssue(ms) {
   return (Math.floor((ms - offset) / cycle) + 1) * cycle + offset;
 }
 async function loadCwaWeekForecast(spot, signal) {
+  if(signal.aborted)return;
   const epoch = stationEpoch;
   const district = await resolveTown(spot);
   if (signal.aborted || epoch !== stationEpoch) return;
@@ -167,7 +170,10 @@ function normalizeCwaKey(raw) {
 }
 
 function fetchCwaDataset(id) {
-  if (cwaPending.has(id)) return cwaPending.get(id).promise;
+  const pending=cwaPending.get(id);
+  // An intentional cancellation must never be joined by a newer county selection.
+  // A timeout remains in flight until its failure/cooldown has been registered.
+  if(pending&&(!pending.controller.signal.aborted||pending.controller.signal.reason==="timeout"))return pending.promise;
   const controller = new AbortController();
   const promise = requestCwa(id, controller).finally(() => {
     if (cwaPending.get(id)?.controller === controller) cwaPending.delete(id);
@@ -191,6 +197,7 @@ async function requestCwa(id, controller) {
       { signal: controller.signal, cache: "no-store", referrerPolicy: "no-referrer",
         credentials: privateMode ? "same-origin" : "omit", redirect: privateMode ? "error" : "follow" },
     );
+    controller.signal.throwIfAborted();
     if (response.status === 429) {
       cwaRetryAt = Math.max(cwaRetryAt, retryDeadline(response));
       throw Error("HTTP 429 限流至 " + twStamp(cwaRetryAt));
@@ -202,6 +209,7 @@ async function requestCwa(id, controller) {
           (privateMode ? " 私人服務暫無法取得資料" : " 服務錯誤")),
       );
     const json = await response.json();
+    controller.signal.throwIfAborted();
     if (String(json?.success) === "false" ||
         [TIDE_DATASET,MARINE_DATASET].includes(id) && !(json?.success===true||json?.success==="true")) throw Error("CWA 拒絕查詢");
     const rec = json?.records,
