@@ -424,7 +424,7 @@ function renderHourlyWeather(cacheOnly=false) {
   const cLow = safeNum(currentWxData.cloud_cover_low, idx);
   const cMid = safeNum(currentWxData.cloud_cover_mid, idx);
   const cHigh = safeNum(currentWxData.cloud_cover_high, idx);
-  const visKm = Number.isFinite(currentWxData.visibility?.[idx])?(currentWxData.visibility[idx]/1000).toFixed(1):"—";
+  const visText = visibilityKmText(currentWxData.visibility?.[idx]);
   const windSpd = currentWxData.wind_speed_10m?.[idx];
   const windDir = currentWxData.wind_direction_10m?.[idx];
 
@@ -482,7 +482,7 @@ function renderHourlyWeather(cacheOnly=false) {
   const windEl = document.getElementById("wxWindText");
   windEl.textContent = `${validWindSpeed(windSpd) ? windSpd+" km/h" : "風速無資料"} · ${windDirectionText(windDir,windSpd)}${windSpd >= 25 ? " ⚠️強風" : ""}`;
   windEl.style.color = windSpd >= 25 ? "#fb923c" : "#f1f5f9";
-  document.getElementById("wxVisRain").textContent = `${visKm} km / ${pop}%`;
+  document.getElementById("wxVisRain").textContent = `${visText} / ${pop}%`;
 
   document.getElementById("barHighCloud").style.width = `${cHigh}%`;
   document.getElementById("valHighCloud").textContent = `${cHigh}%`;

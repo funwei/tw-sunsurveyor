@@ -120,7 +120,7 @@ async function showWeatherPointPopup(lat, lon, revision, retryAfterCooldown = tr
       ],
       [
         "能見度",
-        fmt(Number.isFinite(value("visibility")) ? value("visibility") / 1000 : null, " km", 1),
+        visibilityKmText(value("visibility")),
       ],
       [
         "降雨量 / 機率",
@@ -282,7 +282,7 @@ function renderWeatherGrid(field, stamp) {
         selectedWeatherLayer === "rain"
           ? [rain, amount, clouds].some(Number.isFinite)
           : selectedWeatherLayer === "visibility"
-            ? Number.isFinite(visibility)
+            ? validVisibilityMeters(visibility)
             : Number.isFinite(temperature) || Number.isFinite(humidity);
       if (!valid) continue;
       const lat =
@@ -308,7 +308,7 @@ function renderWeatherGrid(field, stamp) {
         signal = Math.max(0, Math.min(100, (20 - km) * 5));
         color =
           km < 1 ? [239, 68, 68] : km < 5 ? [245, 158, 11] : km < 10 ? [148, 163, 184] : [34, 211, 238];
-        label = `${km.toFixed(1)} km 能見`;
+        label = `${visibilityKmText(visibility)} 能見`;
       } else {
         signal = Math.max(0, Math.min(100, ((temperature - 10) / 25) * 100));
         color =

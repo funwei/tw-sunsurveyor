@@ -400,7 +400,7 @@ function renderCloudSeaBadge(){
   if(model){
     const pct=v=>v===null?"—":v+"%";
     lines.push("所選整點模式 · 低／中／高雲 "+[model.low,model.mid,model.high].map(pct).join("／")+
-      " · 能見度 "+(model.visibility===null?"—":Math.round(model.visibility)+" m"));
+      " · 能見度 "+visibilityKmText(model.visibility));
     if(model.lcl!==null)lines.push("模式露點差 "+model.spread.toFixed(1)+"°C · LCL 約 "+Math.round(model.lcl)+" m（相對機位，非實測雲底或雲頂）");
     else lines.push("模式露點缺值，無法估算 LCL");
   }else lines.push("所選整點 Open-Meteo 資料不足或已過期，暫無 LCL 推估");

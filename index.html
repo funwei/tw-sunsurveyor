@@ -26,7 +26,7 @@
     </section>
     <div class="readTools split-date"><input type="date" aria-label="選擇日期" id="readDate" onchange="chooseDay(this.value)"><input type="time" aria-label="選擇時間" id="readTime" onchange="chooseHour(this.value)"></div>
     <div class="panel-header">
-      <div><h1>TW-SunSurveyor</h1><div id="appVersion" class="stat-label" style="font-size:14px;line-height:1.4;">v0.9.0-beta.6 · 測試版</div></div>
+      <div><h1>TW-SunSurveyor</h1><div id="appVersion" class="stat-label" style="font-size:14px;line-height:1.4;">v0.9.0-beta.7 · 測試版</div></div>
       <div style="display:flex;gap:5px;">
         <button class="btn-tool" id="btnLocateTop" onclick="smartLocateUser()">📍 定位</button>
         <button class="btn-tool" onclick="toggleRedNight()">🔴 紅光</button>
@@ -756,7 +756,7 @@
 <div id="settingsModal" class="modal-backdrop">
   <div class="modal-card">
     <div class="modal-title">⚙️ 進階設定與機位管理</div>
-    <div id="settingsAppVersion" class="stat-label" style="font-size:14px;line-height:1.4;margin-bottom:12px;">v0.9.0-beta.6 · 測試版</div>
+    <div id="settingsAppVersion" class="stat-label" style="font-size:14px;line-height:1.4;margin-bottom:12px;">v0.9.0-beta.7 · 測試版</div>
     <div id="privateApiInfo" hidden class="stat-label" style="margin-bottom:12px;">
       私人帳號模式：CWA、AI 與選用 TDX 由後端管理，不需輸入金鑰。
       <button id="privateStatusCheck" type="button" class="readerBtn" onclick="checkPrivateStatus()">檢查後端設定</button>
@@ -861,7 +861,7 @@
 <script src="./js/data/spots.js?v=20261220mountains"></script>
 <script src="./js/app/custom-spots.js?v=20261220spotguard"></script>
 <script src="./js/app/config.js?v=20261220spotguard"></script>
-<script src="./js/ui/common.js?v=20261220gpsguard"></script>
+<script src="./js/ui/common.js?v=20261221viskm"></script>
 <script src="./js/state.js?v=20261220forecastguard"></script>
 <script src="./js/api/forecast-schema.js?v=20261221ifsday"></script>
 <script src="./js/api/cache.js?v=20261221ifsday"></script>
@@ -872,13 +872,13 @@
 <script src="./js/ui/weather.js?v=20261220retainifs"></script>
 <script src="./js/photo/cloud-sea.js?v=20261220mountains"></script>
 <script src="./js/ui/jma.js?v=20261221jmavalues"></script>
-<script src="./js/ui/cwa.js?v=20261221jma"></script>
+<script src="./js/ui/cwa.js?v=20261221viskm"></script>
 <script src="./js/ui/tide.js?v=20261220tidemoon"></script>
 <script src="./js/ui/marine.js?v=20261220marine"></script>
 <script src="./js/map/core.js?v=20261220split"></script>
 <script src="./js/photo/framing.js?v=20261219ui"></script>
 <script src="./js/map/light.js?v=20261219ui"></script>
-<script src="./js/map/clouds.js?v=20261220lightpath"></script>
+<script src="./js/map/clouds.js?v=20261221viskm"></script>
 <script src="./js/map/wind.js?v=20261220weaknet"></script>
 <script src="./js/map/astronomy.js?v=20261219ui"></script>
 <script src="./js/ui/photo-brief.js?v=20261220singleflight"></script>
@@ -888,7 +888,7 @@
 <script src="./js/map/cctv.js?v=20261220tdx"></script>
 <script src="./js/photo/advanced-weather.js?v=20261220advanced"></script>
 <script src="./js/ui/advanced-weather.js?v=20261220windheight"></script>
-<script src="./js/ui/reader.js?v=20261221sources"></script>
+<script src="./js/ui/reader.js?v=20261221viskm"></script>
 <dialog id="frame" aria-label="取景構圖">
  <header><strong>取景構圖</strong><button id="frame-close">關閉</button></header>
  <div id="frame-title"></div>
@@ -940,7 +940,7 @@
 <script src="./js/photo/rail-light.js?v=20261220raillight"></script>
 <script src="./js/ui/rail-light.js?v=20261220raillight"></script>
 <script src="./js/ui/outlook.js?v=20261220calendarintegrity"></script>
-<script src="./js/app/main.js?v=20261220retainifs"></script>
+<script src="./js/app/main.js?v=20261221viskm"></script>
 <script src="./js/ui/framing.js?v=20261219ui"></script>
 </body>
 </html>
