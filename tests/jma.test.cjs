@@ -1,0 +1,28 @@
+const test=require("node:test"),assert=require("node:assert/strict"),vm=require("node:vm"),fs=require("node:fs");
+function harness(){
+ const c=vm.createContext({AbortController,URLSearchParams,console,document:{getElementById:()=>null},isBrowserOnline:true});
+ vm.runInContext('const planner={spot:{lat:25.17,lon:121.44},date:new Date(Date.now()+28800000).toISOString().slice(0,10),clock:"13:00"};const weatherPointKey=(a,b)=>a+","+b,freshForecast=w=>!!w&&Date.now()-w._received<1800000,escapeHtmlStr=s=>String(s),twStamp=()=>"時間",windDirectionText=()=>"東北風";',c);
+ for(const p of ["js/api/forecast-schema.js","js/ui/jma.js"])vm.runInContext(fs.readFileSync(p,"utf8"),c);
+ return {c,run:s=>vm.runInContext(s,c)};
+}
+const fixture=()=>({latitude:25.15,longitude:121.4375,utc_offset_seconds:28800,
+ hourly_units:{temperature_2m:"°C",precipitation:"mm",cloud_cover_low:"%",cloud_cover_mid:"%",cloud_cover_high:"%",wind_speed_10m:"km/h",wind_direction_10m:"°"},
+ hourly:{time:[new Date(Date.now()+28800000).toISOString().slice(0,10)+"T13:00"],temperature_2m:[15.8],precipitation:[0],cloud_cover_low:[39],cloud_cover_mid:[59],cloud_cover_high:[0],wind_speed_10m:[18.6],wind_direction_10m:[46]}});
+test("JMA validates point, timezone and native time; zero retained and absent probability stays null",()=>{
+ const {c,run}=harness();c.v=fixture();
+ let w=run("normalizeJmaComparison(v,25.17,121.44)");
+ assert.equal(w._source,"JMA MSM");assert.equal(w.cloud_cover_high[0],0);assert.equal(w.precipitation[0],0);assert.equal(w.precipitation_probability[0],null);
+ for(const patch of [{latitude:26},{utc_offset_seconds:0},{hourly:{...fixture().hourly,time:["2020-01-01T13:00"]}}]){c.v={...fixture(),...patch};assert.throws(()=>run("normalizeJmaComparison(v,25.17,121.44)"))}
+ assert.equal(run("jmaDomain(22,120.74)"),false);
+});
+test("JMA query is manual, coalesced, cached, exact-point, and never silently switches models",async()=>{
+ const {c,run}=harness();let calls=0;let finish;
+ c.safeOpenMeteoFetch=(url)=>{calls++;assert.match(url,/models=jma_msm/);return new Promise(r=>finish=r)};
+ assert.match(run("jmaPanelHtml(planner.date,planner.clock)"),/尚未查詢/);assert.equal(calls,0);
+ const first=run("loadJmaComparison()");await run("loadJmaComparison()");assert.equal(calls,1);
+ finish(fixture());await first;
+ let html=run("jmaPanelHtml(planner.date,planner.clock)");assert.match(html,/降水量 0 mm/);assert.match(html,/39%／59%／0%/);assert.match(html,/降雨機率 —/);
+ await run("loadJmaComparison()");assert.equal(calls,1);
+ run("planner.spot={lat:22,lon:120.74}");assert.match(run("jmaPanelHtml(planner.date,planner.clock)"),/範圍外/);await run("loadJmaComparison()");assert.equal(calls,1);
+ run("planner.spot={lat:25.2,lon:121.44};isBrowserOnline=false");assert.match(run("jmaPanelHtml(planner.date,planner.clock)"),/尚未查詢/);await run("loadJmaComparison()");assert.equal(calls,1);
+});
