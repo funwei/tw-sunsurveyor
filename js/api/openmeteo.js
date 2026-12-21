@@ -114,7 +114,9 @@ async function fetchMetNorwayHourly(lat, lon) {
   if(!out.time.length)throw Error("MET Norway 暫無有效預報");
   // Bound the sample array; preserve sparse long-range values without interpolation.
   const fields=forecastSeries(Object.fromEntries(Object.entries(out).map(([k,v])=>[k,Array.isArray(v)?v.slice(0,168):v])),null,false);
-  return {...fields,_source:"MET Norway",_model:"MET Norway",_received:Date.now(),_forecastSchema:1,_requestLat:lat,_requestLon:lon,_daily:null};
+  const received=Date.now();
+  if(!hasRecentMetForecast(fields.time,received))throw Error("MET Norway 未包含近期預報");
+  return {...fields,_source:"MET Norway",_model:"MET Norway",_received:received,_forecastSchema:1,_requestLat:lat,_requestLon:lon,_daily:null};
 }
 
 async function fetchHourlyWithFallback(lat, lon, {force=false}={}) {
