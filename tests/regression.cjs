@@ -716,6 +716,15 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
         assert.ok(m.b<=n.t+1&&d.b<=n.t+1,"split nav overlap "+JSON.stringify(boxes));
         assert.ok(m.b<=d.t+1||d.r<=m.l+1,"split map/data overlap "+JSON.stringify(boxes));
         assert.ok(k.t>=d.t-1&&k.b<=d.b+1,"summary offscreen "+JSON.stringify(boxes));
+        const controls=await p.evaluate(()=>{
+          const box=id=>{const r=rd(id).getBoundingClientRect();return {l:r.left,r:r.right,t:r.top,b:r.bottom,w:r.width}};
+          const grid=document.querySelector(".split-date").getBoundingClientRect();
+          return {date:box("readDate"),time:box("readTime"),left:grid.left,right:grid.right};
+        });
+        const {date,time,left,right}=controls;
+        assert.ok([date,time].every(x=>x.w>0&&x.l>=left-1&&x.r<=right+1),"date controls overflow "+JSON.stringify(controls));
+        assert.ok(date.r<=time.l+1||date.b<=time.t+1,"date/time overlap "+JSON.stringify(controls));
+        if(width<=480)assert.ok(date.b<=time.t+1,"narrow native controls must stack");
       }
       await p.evaluate(()=>{
         restoreSpotView();layerPrefs.sun=true;layerPrefs.fov=true;

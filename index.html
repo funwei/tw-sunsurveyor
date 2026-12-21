@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   <link rel="stylesheet" href="./css/base.css?v=20261220layer">
-<link rel="stylesheet" href="./css/mobile-reader.css?v=20261220layer">
+<link rel="stylesheet" href="./css/mobile-reader.css?v=20261221datefit">
 <link rel="stylesheet" href="./css/overlays.css?v=20261220cctv"><link rel="stylesheet" href="./css/outlook.css?v=20261220railnotice"><link rel="stylesheet" href="./css/map-controls.css?v=20261220layer"></head>
 <body class="mobile-tab-map spot-map-wide">
 
@@ -26,7 +26,7 @@
     </section>
     <div class="readTools split-date"><input type="date" aria-label="選擇日期" id="readDate" onchange="chooseDay(this.value)"><input type="time" aria-label="選擇時間" id="readTime" onchange="chooseHour(this.value)"></div>
     <div class="panel-header">
-      <div><h1>TW-SunSurveyor</h1><div id="appVersion" class="stat-label" style="font-size:14px;line-height:1.4;">v0.9.0-beta.8 · 測試版</div></div>
+      <div><h1>TW-SunSurveyor</h1><div id="appVersion" class="stat-label" style="font-size:14px;line-height:1.4;">v0.9.0-beta.9 · 測試版</div></div>
       <div style="display:flex;gap:5px;">
         <button class="btn-tool" id="btnLocateTop" onclick="smartLocateUser()">📍 定位</button>
         <button class="btn-tool" onclick="toggleRedNight()">🔴 紅光</button>
@@ -756,7 +756,7 @@
 <div id="settingsModal" class="modal-backdrop">
   <div class="modal-card">
     <div class="modal-title">⚙️ 進階設定與機位管理</div>
-    <div id="settingsAppVersion" class="stat-label" style="font-size:14px;line-height:1.4;margin-bottom:12px;">v0.9.0-beta.8 · 測試版</div>
+    <div id="settingsAppVersion" class="stat-label" style="font-size:14px;line-height:1.4;margin-bottom:12px;">v0.9.0-beta.9 · 測試版</div>
     <div id="privateApiInfo" hidden class="stat-label" style="margin-bottom:12px;">
       私人帳號模式：CWA、AI 與選用 TDX 由後端管理，不需輸入金鑰。
       <button id="privateStatusCheck" type="button" class="readerBtn" onclick="checkPrivateStatus()">檢查後端設定</button>

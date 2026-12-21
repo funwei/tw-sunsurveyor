@@ -85,3 +85,9 @@ body[data-view=map] #foldBtn{display:block}
 body:not(.red-night) .cloud-sea-card[data-level="green"]{border-inline-start-color:#37cfa4}
 body:not(.red-night) .cloud-sea-card[data-level="yellow"]{border-inline-start-color:#eac56a}
 body:not(.red-night) .cloud-sea-card[data-level="orange"]{border-inline-start-color:#f59e66}
+
+/* Native iOS date/time controls can exceed their grid track despite min-width:0. */
+.split-date > input:is([type=date],[type=time]){display:block;box-sizing:border-box;inline-size:100%;min-inline-size:0;max-inline-size:100%;padding-inline:8px;border:1px solid #34445b;border-radius:10px;background:#101c2e;color:#eff6ff;font-family:inherit;text-align:center;overflow:hidden;-webkit-appearance:none;appearance:none}
+.split-date > input::-webkit-date-and-time-value{min-width:0;text-align:center;margin:0}
+.split-date > input::-webkit-datetime-edit{min-width:0;padding:0}
+@media(max-width:480px){.split-date{grid-template-columns:minmax(0,1fr)}}
