@@ -91,3 +91,8 @@ body:not(.red-night) .cloud-sea-card[data-level="orange"]{border-inline-start-co
 .split-date > input::-webkit-date-and-time-value{min-width:0;text-align:center;margin:0}
 .split-date > input::-webkit-datetime-edit{min-width:0;padding:0}
 @media(max-width:480px){.split-date{grid-template-columns:minmax(0,1fr)}}
+
+/* Portrait readers prioritize data; retain the same interactive map. */
+@media (max-width:820px) and (orientation:portrait){
+ body[data-view]:not([data-view=map]) .app-layout{grid-template-rows:minmax(0,clamp(150px,25dvh,220px)) minmax(0,1fr)}
+}
