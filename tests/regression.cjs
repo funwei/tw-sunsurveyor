@@ -279,16 +279,18 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
     assert.match(await p.locator("#jmaForecastPanel").textContent(),/降雨機率 —/);
     assert.equal(jmaRequests.length,1);
     assert.equal(jmaRequests[0].searchParams.get("models"),"jma_msm");
-    await p.evaluate(()=>{
+    await p.evaluate(async()=>{
       const box=rd("townWeekNow"),panel=rd("jmaForecastPanel");
       if(box.clientWidth&&box.scrollWidth>box.clientWidth+2)throw Error("JMA comparison overflows mobile card");
       if(!panel.querySelector("button").disabled)throw Error("JMA fresh cache is not disabled");
       const original=planner.spot;
       try{
-        planner.spot={...original,lat:22,lon:120.74};
+        planner.selectSpot(22,120.74,0,"恆春");
+        if(planner.spot.lat!==22||planner.spot.lon!==120.74)throw Error("Hengchun fixture not selected");
         renderCwaTownCache();
         if(!rd("jmaForecastPanel").textContent.includes("範圍外")||rd("jmaForecastPanel").querySelector("button"))throw Error("Hengchun must not use another model");
-      }finally{planner.spot=original;renderCwaTownCache()}
+        await loadJmaComparison();
+      }finally{planner.selectSpot(original.lat,original.lon,original.elev,original.label);renderCwaTownCache()}
     });
     assert.equal(jmaRequests.length,1,"unsupported point or repaint issued JMA request");
     await p.setViewportSize(viewport);
