@@ -40,10 +40,15 @@ function normalizeJmaComparison(json,lat,lon,now=Date.now()){
     !w.time.some((t,i)=>t.startsWith(today+"T")&&JMA_FIELDS.some(k=>w[k][i]!==null)))throw Error("JMA 暫無有效近期預報");
   return {...w,_source:"JMA MSM",_received:now,_requestLat:lat,_requestLon:lon};
 }
+// A cache acquired yesterday must still cover the current Taiwan calendar day.
+function freshJmaComparison(w,now=Date.now()){
+  const today=new Date(now+28800000).toISOString().slice(0,10);
+  return freshForecast(w)&&w.time.some(t=>t.startsWith(today+"T"));
+}
 function jmaPanelHtml(date,clock){
   const {lat,lon}=planner.spot,key=weatherPointKey(lat,lon);
   if(!jmaDomain(lat,lon))return "JMA MSM 區域模式範圍外，暫不提供（不改用其他模式）";
-  const w=jmaCompareCache.get(key),fresh=freshForecast(w),i=fresh?w.time.indexOf(date+"T"+clock.slice(0,2)+":00"):-1;
+  const w=jmaCompareCache.get(key),fresh=freshJmaComparison(w),i=fresh?w.time.indexOf(date+"T"+clock.slice(0,2)+":00"):-1;
   const val=(k,u)=>Number.isFinite(w?.[k]?.[i])?w[k][i]+u:"—";
   const busy=jmaCompareFlight?.key===key,err=jmaCompareErrors.get(key);
   let body=i>=0? "整點 "+escapeHtmlStr(date+" "+clock.slice(0,2)+":00")+" · 台灣時間<br>"+
@@ -66,7 +71,7 @@ function renderJmaComparisonPanel(){
 }
 async function loadJmaComparison(){
   const {lat,lon}=planner.spot,key=weatherPointKey(lat,lon);
-  if(!jmaDomain(lat,lon)||!isBrowserOnline||freshForecast(jmaCompareCache.get(key))||jmaCompareFlight?.key===key||
+  if(!jmaDomain(lat,lon)||!isBrowserOnline||freshJmaComparison(jmaCompareCache.get(key))||jmaCompareFlight?.key===key||
      Date.now()<(jmaCompareErrors.get(key)?.until||0)||Date.now()<jmaCooldownDeadline())return;
   jmaCompareFlight?.controller.abort();
   const task={key,controller:new AbortController()};
