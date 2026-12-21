@@ -50,3 +50,10 @@ test("daily temperature requires 24 distinct valid hourly values",()=>{
  assert.equal(ctx.dayBrief(w,date).temperaturePartial,true);
  assert.equal(ctx.dayBrief(null,date).temperaturePartial,false);
 });
+
+test("fresh forecast time refresh rechecks reader calendar without fetching",()=>{
+ const c=vm.createContext({document:{hidden:false,body:{dataset:{view:"weather"}},addEventListener(){},getElementById(){return null}},setInterval(){}});
+ vm.runInContext(fs.readFileSync("js/ui/reader.js","utf8"),c);
+ vm.runInContext(`let calls=[]; let planner={date:"2026-06-01",clock:"00:00"},spotWeekCache=new Map(),currentWxData={},remoteWxData=null; function freshForecast(){return true} function renderCwaNearestStations(){} function renderCwaTownCache(){} function renderMoonlessCalendar(){} renderCompactWeather=()=>{}; showReading=(cacheOnly)=>calls.push(cacheOnly); refreshReadingTime();`,c);
+ assert.equal(vm.runInContext("calls.length",c),1);assert.equal(vm.runInContext("calls[0]",c),true);
+});
