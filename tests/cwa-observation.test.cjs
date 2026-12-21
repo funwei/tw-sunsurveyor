@@ -99,3 +99,70 @@ test("weather source cards keep CWA and Open-Meteo separate and hide expired or 
     assert.doesNotMatch(html,/降雨機率 90%/);assert.match(html,/12 小時降雨機率 30%/);
   }
 });
+
+function cwaNetworkHarness(){
+  const c=vm.createContext({AbortController,AbortSignal,setTimeout,clearTimeout,privateMode:true,isBrowserOnline:true,TIDE_DATASET:"TIDE",MARINE_DATASET:"MARINE"});
+  vm.runInContext(fs.readFileSync("js/api/cwa.js","utf8"),c);
+  vm.runInContext('const compareSpotKey=s=>s.lat+"_"+s.lon;',c);
+  return {c,run:s=>vm.runInContext(s,c)};
+}
+test("CWA rapid A-B-A switch does not join a cancelled county request",async()=>{
+  const {c,run}=cwaNetworkHarness(),requests=[];
+  c.fetch=(url,{signal})=>new Promise(resolve=>requests.push({url,signal,resolve}));
+  const tick=()=>new Promise(resolve=>setImmediate(resolve));
+  const response=marker=>({ok:true,json:async()=>({success:true,records:{Locations:[{LocationsName:"台北市",Location:[{LocationName:"信義區",marker}]}]}})});
+  run(`const a={lat:25,lon:121},b={lat:24,lon:120};
+    districts.set(compareSpotKey(a),{id:"F-D0047-063",county:"台北市",town:"信義區"});
+    districts.set(compareSpotKey(b),{id:"F-D0047-075",county:"台中市",town:"西區"});
+    const a1=new AbortController(),b1=new AbortController(),a2=new AbortController();`);
+  const first=run("loadCwaWeekForecast(a,a1.signal)").catch(()=>null);
+  await tick();
+  run("a1.abort()");
+  const middle=run("loadCwaWeekForecast(b,b1.signal)").catch(()=>null);
+  await tick();
+  run("b1.abort()");
+  const last=run("loadCwaWeekForecast(a,a2.signal)");
+  await tick();
+  const count=requests.length;
+  // Transport/body delivery may lag cancellation. Finish latest then obsolete jobs.
+  if(requests[2])requests[2].resolve(response("new"));
+  requests[0].resolve(response("obsolete"));
+  requests[1].resolve(response("other"));
+  const result=await last;
+  await Promise.all([first,middle]);
+  assert.equal(count,3,"a cancelled county request cannot serve a new selection");
+  assert.equal(result.list[0].marker,"new");
+  assert.equal(run('weeks.get("F-D0047-063").list[0].marker'),"new");
+  assert.equal(run("cwaPending.size"),0);
+});
+test("CWA offline unknown district must not launch an administrative boundary request",async()=>{
+  const {c,run}=cwaNetworkHarness();let calls=0;
+  c.isBrowserOnline=false;
+  c.fetch=async()=>{calls++;throw Error("unexpected network request")};
+  await assert.rejects(run("loadCwaWeekForecast({lat:25,lon:121},new AbortController().signal)"),/離線/);
+  assert.equal(calls,0);
+});
+
+test("CWA active and timed-out jobs still coalesce until the cooldown is registered",async()=>{
+  const {c,run}=cwaNetworkHarness();let calls=0,finish;
+  c.fetch=()=>{calls++;return new Promise(resolve=>finish=resolve)};
+  const a=run('fetchCwaDataset("O-A0001-001")');
+  assert.equal(run('fetchCwaDataset("O-A0001-001")'),a);
+  run('cwaPending.get("O-A0001-001").controller.abort("timeout")');
+  assert.equal(run('fetchCwaDataset("O-A0001-001")'),a);
+  finish({ok:true,json:async()=>({success:true,records:{Station:[fixture()]}})});
+  await assert.rejects(a,/連線逾時/);
+  await assert.rejects(run('fetchCwaDataset("O-A0001-001")'),/連線逾時/);
+  assert.equal(calls,1);
+  assert.equal(run("cwaPending.size"),0);
+});
+test("CWA offline can still reuse an already verified district and unexpired local forecast",async()=>{
+  const {c,run}=cwaNetworkHarness();let calls=0;c.isBrowserOnline=false;
+  c.fetch=async()=>{calls++;throw Error("unexpected network request")};
+  run(`const spot={lat:25,lon:121};
+    districts.set(compareSpotKey(spot),{id:"F-D0047-063",county:"台北市",town:"信義區"});
+    weeks.set("F-D0047-063",{list:[{county:"台北市",locationName:"信義區"}],received:Date.now(),expires:Date.now()+10000});`);
+  const entry=await run("loadCwaWeekForecast(spot,new AbortController().signal)");
+  assert.equal(entry.list[0].locationName,"信義區");
+  assert.equal(calls,0);
+});
