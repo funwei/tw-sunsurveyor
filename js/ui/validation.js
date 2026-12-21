@@ -59,6 +59,8 @@ function renderValidationJournal(){
         if(next){validationRows=validationRows.map(x=>x===r?next:x);renderValidationJournal()}
       };
       label.append(select);card.append(label);
+      const observation=r.observations[kind];
+      if(observation)card.append(make("small",validationLabels[kind]+"觀測登記："+twStamp(observation.logged)+"（台灣時間）"));
     }
     const remove=make("button","移除此筆暫存");remove.type="button";remove.className="btn-tool";
     remove.onclick=()=>{validationRows=validationRows.filter(x=>x!==r);renderValidationJournal()};
@@ -78,7 +80,10 @@ async function importValidationJournal(input){
   input.value="";
   try{
     if(f.size>VALIDATION_BYTES)throw Error("檔案過大");
-    const next=validationMerge(validationRows,validationParse(await f.text()));
+    // Await file input before reading the current journal; edits and other imports
+    // may complete during file I/O. The synchronous merge remains atomic.
+    const incoming=validationParse(await f.text());
+    const next=validationMerge(validationRows,incoming);
     validationRows=next;renderValidationJournal();
     status.textContent="已載入本機檔案；未傳送任何資料。";
   }catch(e){status.textContent="匯入失敗："+e.message}
