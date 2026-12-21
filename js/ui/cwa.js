@@ -80,14 +80,17 @@ function renderTownForecastSources(date,clock,cwaHtml){
   let model="所選整點暫無資料";
   if(i>=0){
     model="整點 "+escapeHtmlStr(hour.replace("T"," "))+" · 台灣時間<br>"+
-      "降雨機率 "+value("precipitation_probability","%")+" · 氣溫 "+value("temperature_2m","°C")+
-      " · 濕度 "+value("relative_humidity_2m","%")+"<br>取得 "+twStamp(w._received);
+      "氣溫 "+value("temperature_2m","°C")+" · 濕度 "+value("relative_humidity_2m","%")+"<br>"+
+      "小時降水量 "+value("precipitation"," mm")+" · 降雨機率 "+value("precipitation_probability","%")+"<br>"+
+      "低／中／高雲 "+value("cloud_cover_low","%")+"／"+value("cloud_cover_mid","%")+"／"+value("cloud_cover_high","%")+"<br>"+
+      "風速 "+value("wind_speed_10m"," km/h")+" · 風向 "+windDirectionText(forecastValue("wind_direction_10m",w.wind_direction_10m?.[i]),forecastValue("wind_speed_10m",w.wind_speed_10m?.[i]))+"<br>取得 "+twStamp(w._received);
   }else if(freshForecast(w)&&samePoint&&w._source==="MET Norway"){
     model="Open-Meteo 暫無資料（上方顯示 MET Norway 備援）";
   }
   const panel=(title,body)=>'<div style="border:1px solid #334155;border-radius:8px;padding:8px;min-width:0;overflow-wrap:anywhere"><b>'+title+'</b><div>'+body+'</div></div>';
   return '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:8px">'+
     panel("中央氣象署 CWA",cwaHtml)+panel("Open-Meteo · ECMWF IFS",model)+
+    (typeof jmaPanelHtml==="function"?panel("日本氣象廳 JMA MSM",'<div id="jmaForecastPanel">'+jmaPanelHtml(date,clock)+'</div>'):"")+
     '</div><div style="margin-top:6px">各來源原始預報獨立顯示；鄉鎮範圍、預報時段與機率定義不同，不直接相減或平均，請自行判斷。</div>';
 }
 let townViewTask, townViewRevision=0;

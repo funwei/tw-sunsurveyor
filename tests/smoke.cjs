@@ -214,3 +214,5 @@ require("node:child_process").execFileSync(process.execPath,["--test","tests/sat
 require("node:child_process").execFileSync(process.execPath,["--test","tests/advanced-weather.test.cjs"],{stdio:"inherit"});
 
 require("node:child_process").execFileSync(process.execPath,["--test","tests/twilight.test.cjs"],{stdio:"inherit"});
+
+require("node:child_process").execFileSync(process.execPath,["--test","tests/jma.test.cjs"],{stdio:"inherit"});
