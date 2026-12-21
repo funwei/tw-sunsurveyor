@@ -62,6 +62,9 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
       },
     }));
     let privateFixture=false;
+    // Only the JMA feature PR or an explicitly opted-in run uses the live endpoint;
+    // normal push/main regression remains deterministic and uses no real weather calls.
+    const liveJmaCheck=process.env.JMA_LIVE_CHECK==="1"||process.env.GITHUB_HEAD_REF==="feat/jma-msm-on-demand";
     const cameraRequests=[],advancedWeatherRequests=[],jmaRequests=[];
     const cameraFixture=[[25.0805,121.7812,"https://camera-fixture.thb.gov.tw/good.png","測試可用影像"],[25.0806,121.7812,"https://camera-fixture.thb.gov.tw/fail.png","測試無法預覽"],
       ...Array.from({length:43},(_,i)=>[25.081+i*0.0001,121.7812,"https://camera-fixture.thb.gov.tw/later"+i+".png","候選"+i]),null];
@@ -179,6 +182,7 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
       }
       if(path==="/v1/jma"){
         jmaRequests.push(u);
+        if(liveJmaCheck)return r.continue(); // real Chromium cross-origin fetch, not APIRequestContext
         const time=hourly.time.slice(0,72);
         return r.fulfill({json:{latitude:+u.searchParams.get("latitude"),longitude:+u.searchParams.get("longitude"),utc_offset_seconds:28800,hourly_units:{temperature_2m:"°C",relative_humidity_2m:"%",precipitation:"mm",cloud_cover:"%",cloud_cover_low:"%",cloud_cover_mid:"%",cloud_cover_high:"%",wind_speed_10m:"km/h",wind_direction_10m:"°"},hourly:{time,...Object.fromEntries(u.searchParams.get("hourly").split(",").map(k=>[k,time.map(()=>weatherFixture[k])]))}}});
       }
@@ -275,7 +279,9 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
       if(!panel||!panel.textContent.includes("尚未查詢"))throw Error("missing JMA comparison card");
       panel.querySelector("button").click();
     });
-    await p.waitForFunction(()=>rd("jmaForecastPanel")?.textContent.includes("取得 "));
+    await p.waitForFunction(()=>!jmaCompareFlight);
+    const jmaPanelText=await p.locator("#jmaForecastPanel").textContent();
+    assert.match(jmaPanelText,/取得 /, "JMA browser request did not return usable data: "+jmaPanelText);
     assert.match(await p.locator("#jmaForecastPanel").textContent(),/降雨機率 —/);
     assert.equal(jmaRequests.length,1);
     assert.equal(jmaRequests[0].searchParams.get("models"),"jma_msm");
@@ -294,7 +300,7 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
     });
     assert.equal(jmaRequests.length,1,"unsupported point or repaint issued JMA request");
     await p.setViewportSize(viewport);
-    console.log("PASS: JMA explicit query, mobile comparison, no background or out-of-domain traffic");
+    console.log("PASS: JMA explicit query, mobile comparison, no background or out-of-domain traffic ("+(liveJmaCheck?"live API / Chromium CORS":"mocked API")+")");
     await p.evaluate(()=>{
       const spot=TAIWAN_SPOTS[0],date=new Date(Date.now()+86400000+28800000).toISOString().slice(0,10);
       const key=compareSpotKey(spot),previous=spotWeekCache.get(key),dateInput=rd("compareDate"),priorDate=dateInput.value;
