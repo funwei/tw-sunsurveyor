@@ -79,3 +79,23 @@ test("station cache age uses acquisition time and rejects future acquisition",()
   assert.equal(ctx.cwaStationCacheFresh(1300000),false);
   assert.equal(ctx.cwaStationCacheFresh(999999),false);
 });
+
+test("weather source cards keep CWA and Open-Meteo separate and hide expired or wrong-point data",()=>{
+  const c=vm.createContext({});
+  vm.runInContext(fs.readFileSync("js/api/forecast-schema.js","utf8")+"\n"+fs.readFileSync("js/ui/cwa.js","utf8"),c);
+  vm.runInContext(`const planner={spot:{lat:25,lon:121}};
+    const freshForecast=w=>!!w?.fresh,twStamp=()=>"取得時間";
+    const escapeHtmlStr=s=>String(s);
+    let currentWxData={fresh:true,_source:"Open-Meteo",_requestLat:25,_requestLon:121,_received:1,time:["2026-12-25T08:00"],precipitation_probability:[90],temperature_2m:[12],relative_humidity_2m:[0]};
+    const draw=()=>renderTownForecastSources("2026-12-25","08:30","12 小時降雨機率 30%");
+  `,c);
+  const run=s=>vm.runInContext(s,c);
+  let html=run("draw()");
+  assert.match(html,/中央氣象署 CWA/);assert.match(html,/12 小時降雨機率 30%/);
+  assert.match(html,/Open-Meteo · ECMWF IFS/);assert.match(html,/整點 2026-12-25 08:00/);
+  assert.match(html,/降雨機率 90%/);assert.match(html,/濕度 0%/);assert.match(html,/不直接相減或平均/);
+  for(const patch of ['{_requestLat:24}','{fresh:false}','{_source:"MET Norway"}','{time:[]}']){
+    html=run("currentWxData={...currentWxData,_requestLat:25,fresh:true,_source:'Open-Meteo',time:['2026-12-25T08:00'],..."+patch+"};draw()");
+    assert.doesNotMatch(html,/降雨機率 90%/);assert.match(html,/12 小時降雨機率 30%/);
+  }
+});

@@ -67,22 +67,44 @@ function renderCwaPeriodSummary(spot, date, period) {
 }
 const spotWeekErrors = new Map();
 
+// Display both providers independently. The current town product is a
+// 12-hour area forecast, not the same event as a model's hourly probability.
+function renderTownForecastSources(date,clock,cwaHtml){
+  const hour=date+"T"+clock.slice(0,2)+":00",w=currentWxData;
+  const samePoint=w?._requestLat===planner.spot.lat&&w?._requestLon===planner.spot.lon;
+  const i=freshForecast(w)&&samePoint&&w._source==="Open-Meteo"?(w.time||[]).indexOf(hour):-1;
+  const value=(key,unit)=>{
+    const v=forecastValue(key,w?.[key]?.[i]);
+    return v===null?"暫無資料":v+unit;
+  };
+  let model="所選整點暫無資料";
+  if(i>=0){
+    model="整點 "+escapeHtmlStr(hour.replace("T"," "))+" · 台灣時間<br>"+
+      "降雨機率 "+value("precipitation_probability","%")+" · 氣溫 "+value("temperature_2m","°C")+
+      " · 濕度 "+value("relative_humidity_2m","%")+"<br>取得 "+twStamp(w._received);
+  }else if(freshForecast(w)&&samePoint&&w._source==="MET Norway"){
+    model="Open-Meteo 暫無資料（上方顯示 MET Norway 備援）";
+  }
+  const panel=(title,body)=>'<div style="border:1px solid #334155;border-radius:8px;padding:8px;min-width:0;overflow-wrap:anywhere"><b>'+title+'</b><div>'+body+'</div></div>';
+  return '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:8px">'+
+    panel("中央氣象署 CWA",cwaHtml)+panel("Open-Meteo · ECMWF IFS",model)+
+    '</div><div style="margin-top:6px">各來源原始預報獨立顯示；鄉鎮範圍、預報時段與機率定義不同，不直接相減或平均，請自行判斷。</div>';
+}
 let townViewTask, townViewRevision=0;
 // Timer/visibility/network changes only repaint already acquired data.
 function renderCwaTownCache(date=planner.date,clock=planner.clock){
   const node=document.getElementById("townWeekNow");
   if(!node)return;
-  if(!cwaAvailable()){node.textContent="";return}
   const [h,m]=clock.split(":").map(Number);
   node.style.display="block";node.style.marginBlock="10px";
-  node.innerHTML=(isBrowserOnline?"":"離線 · ")+renderCwaPeriodSummary(planner.spot,date,h*60+m);
+  node.innerHTML=renderTownForecastSources(date,clock,(isBrowserOnline?"":"離線 · ")+renderCwaPeriodSummary(planner.spot,date,h*60+m));
 }
 function updateTownNow(date, clock) {
   const revision=++townViewRevision;
   const node = document.getElementById("townWeekNow");
   if (!node) return;
   if (!cwaAvailable()) {
-    node.textContent = "";
+    renderCwaTownCache(date,clock);
     return;
   }
   const spot = { lat: planner.spot.lat, lon: planner.spot.lon },
@@ -96,17 +118,17 @@ function updateTownNow(date, clock) {
   if(!isBrowserOnline){renderCwaTownCache(date,clock);return;}
   node.style.display = "block";
   node.style.marginBlock = "10px";
-  node.textContent = "CWA 鄉鎮預報載入中…";
+  node.innerHTML = renderTownForecastSources(date,clock,"CWA 鄉鎮預報載入中…");
   loadCwaWeekForecast(spot, signal)
     .then(() => {
       if (!signal.aborted && node.isConnected && revision===townViewRevision) {
-        node.innerHTML = renderCwaPeriodSummary(spot, date, h * 60 + m);
+        node.innerHTML = renderTownForecastSources(date,clock,renderCwaPeriodSummary(spot, date, h * 60 + m));
         renderSpotComparePanel();
       }
     })
     .catch((err) => {
       if (!signal.aborted && node.isConnected && revision===townViewRevision)
-        node.textContent = "CWA 鄉鎮預報 · 暫無資料（" + err.message + "）";
+        node.innerHTML = renderTownForecastSources(date,clock,"CWA 鄉鎮預報 · 暫無資料（" + escapeHtmlStr(err.message) + "）");
     });
 }
 
@@ -139,7 +161,7 @@ function clearCwaKey() {
   document.getElementById("cwaKeyInput").value = "";
   renderCwaNearestStations();
   updateCwaObservationSummary();
-  if (document.getElementById("townWeekNow")) document.getElementById("townWeekNow").textContent = "";
+  renderCwaTownCache();
   showToast("🗑️ 已清除本機 CWA 授權碼");
 }
 
