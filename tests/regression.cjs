@@ -743,6 +743,18 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
         if(rd("compactLow").textContent!=="—"||rd("compactVisibility").textContent!=="—"||!rd("compactForecastState").textContent.includes("過期"))throw Error("split stale value");
         renderCompactWeather(currentWxData,planner.date,planner.clock);
       });
+      await p.click("#readerMapToggle");
+      assert.equal(await p.locator("#visualStage").isVisible(),false);
+      assert.equal(await p.locator("#readerMapToggle").getAttribute("aria-expanded"),"false");
+      await p.click('[data-tab="astro"]');
+      assert.equal(await p.locator("#visualStage").isVisible(),false);
+      await p.click('[data-tab="map"]');
+      assert.equal(await p.locator("#visualStage").isVisible(),true);
+      await p.click('[data-tab="photo"]');
+      assert.equal(await p.locator("#visualStage").isVisible(),false);
+      await p.click("#readerMapToggle");
+      assert.equal(await p.locator("#visualStage").isVisible(),true);
+      assert.equal(await p.locator("#readerMapToggle").getAttribute("aria-expanded"),"true");
       await p.click('[data-tab="map"]');
       assert.equal(await p.locator(".control-panel").isVisible(),false);
       assert.equal(await p.locator("#foldBtn").isVisible(),true);
