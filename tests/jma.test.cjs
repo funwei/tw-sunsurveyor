@@ -50,3 +50,14 @@ test("JMA abort propagates and invalid or missing readings are never fabricated"
  assert.match(run("jmaPanelHtml(planner.date,planner.clock)"),/風速 — · 風向 無資料/);
  assert.match(run("jmaPanelHtml(planner.date,planner.clock)"),/—／59%／0%/);
 });
+
+test("JMA cache without current Taiwan day coverage cannot block manual refresh",async()=>{
+ const {c,run}=harness();let calls=0;
+ c.v=fixture();
+ run("jmaCompareCache.set(weatherPointKey(planner.spot.lat,planner.spot.lon),{...normalizeJmaComparison(v,25.17,121.44),time:['2020-01-01T23:00']})");
+ assert.match(run("jmaPanelHtml(planner.date,planner.clock)"),/快取過期/);
+ c.fetch=async()=>{calls++;return {ok:true,json:async()=>fixture()}};
+ await run("loadJmaComparison()");assert.equal(calls,1);
+ await run("loadJmaComparison()");assert.equal(calls,1);
+ assert.equal(run("freshJmaComparison(jmaCompareCache.get(weatherPointKey(planner.spot.lat,planner.spot.lon)))"),true);
+});
