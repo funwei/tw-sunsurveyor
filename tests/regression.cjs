@@ -203,6 +203,11 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
       return r.abort();
     });
     await p.goto("https://test.invalid/");
+    // A visible release label is shared by both header and settings (including mobile).
+    const displayedVersion=await p.locator("#appVersion").textContent();
+    assert.match(displayedVersion,/^v\d+\.\d+\.\d+(?:-beta\.\d+)? · (測試版|正式版)$/);
+    assert.equal(await p.locator("#settingsAppVersion").textContent(),displayedVersion);
+    assert.equal(await p.locator("#appVersion").isVisible(),true);
     await p.waitForSelector("#cwaObservationSummary", { timeout: 5000 });
     assert.deepEqual(errors, []);
     await p.evaluate(() => {
@@ -272,6 +277,10 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
     assert.equal(jmaRequests.length,0,"JMA must be manual");
     const viewport=p.viewportSize();
     await p.setViewportSize({width:390,height:844});
+    await p.evaluate(()=>openSettingsModal());
+    assert.equal(await p.locator("#settingsAppVersion").isVisible(),true);
+    assert.equal(await p.locator("#settingsAppVersion").textContent(),displayedVersion);
+    await p.evaluate(()=>closeModal("settingsModal"));
     await p.evaluate(()=>{
       if(!jmaDomain(planner.spot.lat,planner.spot.lon))throw Error("JMA fixture outside domain");
       renderCwaTownCache();
