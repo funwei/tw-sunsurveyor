@@ -47,6 +47,12 @@ run(src('js/ui/reader.js'));
  vm.runInContext('showReading(true);currentWxData={_received:1};showReading(true)',readerCtx);
  assert.match(vm.runInContext('nodes.get("readingNow").innerHTML',readerCtx),/預報資料過期/);
  console.log('PASS: reader renders missing and expired forecast');
+// Elevation-only edits must invalidate the rendered location, including zero and unknown.
+ for(const [elev,label] of [[757,"757 m"],[0,"0 m"],[null,"暫無資料"]]){
+   vm.runInContext('planner.spot.elev='+JSON.stringify(elev)+';showReading(true)',readerCtx);
+   assert.ok(vm.runInContext('nodes.get("readingNow").innerHTML',readerCtx).includes('海拔 '+label),'reader elevation: '+label);
+ }
+ console.log('PASS: reader invalidates on elevation-only changes');
 
 
 // The weekly maximum is a single hourly value, not the daily probability.

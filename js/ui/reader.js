@@ -109,7 +109,7 @@ function showReading(cacheOnly=false){
  renderSpotComparePanel();
  renderMoonlessCalendar();
  const raw=currentWxData,fresh=freshForecast(raw),w=fresh?raw:null,now=new Date(Date.now()+28800000).toISOString().slice(0,10);
- const key=[date,clock,fresh,planner.spot.label,now,planner.spot.lat,planner.spot.lon].join('/');
+ const key=[date,clock,fresh,planner.spot.label,now,planner.spot.lat,planner.spot.lon,Number.isFinite(planner.spot.elev)?planner.spot.elev:'unknown'].join('/');
  renderCompactWeather(raw,date,clock);
  renderRailLightPanel();
  renderAdvancedWeatherPanel();
