@@ -4,14 +4,27 @@ function readSize(n){
  document.documentElement.style.setProperty('--read',n+'px');rd('readSize').value=n;
  try{localStorage.setItem('tw_read_size',n)}catch{}
 }
+let readerMapFolded=false;
+try{readerMapFolded=localStorage.getItem('tw_reader_map_folded')==='1'}catch{}
+function syncReaderMap(){
+ document.body.classList.toggle('reader-map-folded',readerMapFolded);
+ const b=rd('readerMapToggle');b.setAttribute('aria-expanded',String(!readerMapFolded));b.textContent=readerMapFolded?'展開地圖 ▼':'收起地圖 ▲';
+}
+function toggleReaderMap(){
+ closeMapPanels();readerMapFolded=!readerMapFolded;syncReaderMap();
+ try{localStorage.setItem('tw_reader_map_folded',readerMapFolded?'1':'0')}catch{}
+ if(!readerMapFolded)requestAnimationFrame(()=>map.invalidateSize({pan:false}));
+}
 function readTab(v){
  if(v==='cloud'){openCamModal('cwa_sat');return}
  closeMapPanels();
  document.body.dataset.view=v;
+ syncReaderMap();
  document.querySelectorAll('[data-page]').forEach(el=>el.hidden=el.dataset.page!==v);
  document.querySelectorAll('#readingNav button').forEach(b=>b.setAttribute('aria-current',b.dataset.tab===v?'page':'false'));
  document.querySelector('.control-panel').scrollTop=0;
  switchMobileTab(v==='map'?'map':'data');
+ if(v==='map'||!readerMapFolded)requestAnimationFrame(()=>map.invalidateSize({pan:false}));
  if(v==='weather'){renderRoadPanel();renderParkingPanel()}
  if(v==='astro')renderMoonlessCalendar();
  if(v==='photo'){renderSpotComparePanel();renderFireCloudPanel();renderRailPanel();renderRailLightPanel()}
