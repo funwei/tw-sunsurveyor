@@ -58,11 +58,21 @@ function normalizeOpenMeteo(json,lat,lon,now=Date.now()){
   return {...w,_source:"Open-Meteo",_model:"ECMWF IFS",_received:now,_forecastSchema:1,_requestLat:lat,_requestLon:lon,
     _gridLatitude:json.latitude,_gridLongitude:json.longitude,_daily:normalizedDaily(json.daily,json.daily_units)};
 }
+// MET may begin at the next forecast hour or use sparse native time steps.
+// A fresh receipt alone cannot make past-only or distant-future data usable.
+function hasRecentMetForecast(times,now=Date.now()){
+  const hour=Math.floor((now+28800000)/3600000)*3600000;
+  return Array.isArray(times)&&times.some(t=>{
+    const stamp=weatherLocalStamp(t);
+    return stamp!==null&&stamp>=hour&&stamp<=hour+24*3600000;
+  });
+}
 function validStoredWeather(key,w,now=Date.now()){
   if(w?._forecastSchema!==1||!freshForecast(w,now)||!Number.isFinite(w._requestLat)||!Number.isFinite(w._requestLon)||
     key!==weatherPointKey(w._requestLat,w._requestLon)||!["Open-Meteo","MET Norway"].includes(w._source))return false;
   try{
     const normalized=forecastSeries(w,null,false);
+    if(w._source==="MET Norway"&&!hasRecentMetForecast(normalized.time,now))return false;
     // No previously malformed or unprojected cache values may be restored.
     return Object.keys(FORECAST_FIELDS).every(k=>Array.isArray(w[k])&&w[k].length===normalized[k].length&&w[k].every((v,i)=>v===normalized[k][i]));
   }catch{return false}

@@ -1,4 +1,5 @@
 const test=require("node:test"),assert=require("node:assert/strict"),vm=require("node:vm"),fs=require("node:fs");
+function metTime(offset=0){return new Date(Math.floor(Date.now()/3600000)*3600000+offset*3600000).toISOString().replace(".000Z","Z");}
 function harness(){
   const c=vm.createContext({console,AbortController,URL,URLSearchParams,Response,setTimeout,clearTimeout,localStorage:{getItem:()=>null,setItem(){}},STORAGE_KEY_WX_CACHE:"test",isBrowserOnline:true});
   vm.runInContext(fs.readFileSync("js/api/forecast-schema.js","utf8")+"\n"+fs.readFileSync("js/api/cache.js","utf8")+"\n"+fs.readFileSync("js/api/openmeteo.js","utf8"),c);
@@ -33,9 +34,9 @@ test("fallback rejects empty and invalid-date datasets; valid degraded model pre
   await assert.rejects(run("fetchMetNorwayHourly(25,121)"),/暫無資料/);
   c.fetch=async()=>Response.json({properties:{timeseries:[{time:"invalid"}]}});
   await assert.rejects(run("fetchMetNorwayHourly(25,121)"),/暫無有效預報/);
-  c.fetch=async()=>Response.json({properties:{timeseries:[{time:"2026-12-19T21:00:00Z",data:{instant:{details:{air_temperature:12,relative_humidity:90,wind_speed:2,cloud_area_fraction:70}}}}]}});
+  c.fetch=async()=>Response.json({properties:{timeseries:[{time:metTime(),data:{instant:{details:{air_temperature:12,relative_humidity:90,wind_speed:2,cloud_area_fraction:70}}}}]}});
   const w=await run("fetchMetNorwayHourly(25,121)");
-  assert.equal(w.time[0],"2026-12-20T05:00");assert.equal(w.wind_speed_10m[0],7.2);
+  assert.equal(w.time[0],new Date(Date.parse(metTime())+28800000).toISOString().slice(0,16));assert.equal(w.wind_speed_10m[0],7.2);
   assert.equal(w.cloud_cover_low[0],null);assert.equal(w.visibility[0],null);
 });
 
@@ -114,7 +115,7 @@ test("forced refresh preserves effective IFS instead of fetching a reduced fallb
   c.fetch=async url=>{
     calls.push(String(url));
     if(String(url).includes("open-meteo"))return new Response(null,{status:503});
-    return Response.json({properties:{timeseries:[{time:"2026-12-19T21:00:00Z",data:{instant:{details:{air_temperature:12,relative_humidity:90,wind_speed:2,cloud_area_fraction:70}}}}]}});
+    return Response.json({properties:{timeseries:[{time:metTime(),data:{instant:{details:{air_temperature:12,relative_humidity:90,wind_speed:2,cloud_area_fraction:70}}}}]}});
   };
   const fallback=await run("fetchHourlyWithFallback(25,121,{force:true})");
   assert.equal(calls.length,2);assert.equal(fallback._source,"MET Norway");
@@ -131,4 +132,20 @@ test("failed update never retains another location forecast",async()=>{
   await run("fetchWeatherForecast(25,121,true,true)");
   assert.equal(run("currentWxData"),null);
   assert.ok(run("lastWxErrorMsg"));
+});
+
+test("MET backup rejects past-only and remote-future timelines; accepts upcoming sparse samples",async()=>{
+  const {c,run}=harness();
+  const item=offset=>({time:metTime(offset),data:{instant:{details:{air_temperature:12,relative_humidity:90}}}});
+  for(const offsets of [[-48,-24],[-3,-1],[25,48]]){
+    c.fetch=async()=>Response.json({properties:{timeseries:offsets.map(item)}});
+    await assert.rejects(run("fetchMetNorwayHourly(25,121)"),/近期預報/);
+  }
+  c.fetch=async()=>Response.json({properties:{timeseries:[item(0),item(6),item(30)]}});
+  const w=await run("fetchMetNorwayHourly(25,121)");
+  assert.equal(w.time.length,3);
+  c.w=w;
+  assert.equal(run("validStoredWeather(weatherPointKey(25,121),w)"),true);
+  c.w={...w,time:[metTime(-48),metTime(-24),metTime(-1)].map(t=>new Date(Date.parse(t)+28800000).toISOString().slice(0,16))};
+  assert.equal(run("validStoredWeather(weatherPointKey(25,121),w)"),false);
 });
