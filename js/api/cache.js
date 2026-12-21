@@ -14,7 +14,10 @@ const SPOT_WEEK_CACHE_LIMIT = 12;
 const SPOT_WEEK_CACHE_TTL = 30 * 60 * 1000;
 
 function freshForecast(w, now=Date.now()) {
-  return Number.isFinite(w?._received) && now >= w._received && now-w._received < SPOT_WEEK_CACHE_TTL;
+  if(!(Number.isFinite(w?._received)&&now>=w._received&&now-w._received<SPOT_WEEK_CACHE_TTL))return false;
+  // Normalized IFS snapshots must also cover today's Taiwan calendar day.
+  // Other sources and receipt-only metadata retain their existing age rules.
+  return w._forecastSchema!==1||w._source!=="Open-Meteo"||hasUsableIfsDay(w,now);
 }
 const wxCache = new (class extends Map {
   set(k, v) {
