@@ -1,7 +1,7 @@
 const test=require("node:test"),assert=require("node:assert/strict"),vm=require("node:vm"),fs=require("node:fs");
 function harness(){
  const c=vm.createContext({AbortController,URLSearchParams,setTimeout,clearTimeout,console,document:{getElementById:()=>null},isBrowserOnline:true});
- vm.runInContext('let openMeteoCooldownUntil=0;const retryDeadline=r=>Date.now()+Math.max(60000,Number(r.headers.get("Retry-After"))*1000||0);const planner={spot:{lat:25.17,lon:121.44},date:new Date(Date.now()+28800000).toISOString().slice(0,10),clock:"13:00"};const weatherPointKey=(a,b)=>a+","+b,freshForecast=w=>!!w&&Date.now()-w._received<1800000,escapeHtmlStr=s=>String(s),twStamp=()=>"時間";',c);
+ vm.runInContext('let openMeteoCooldownUntil=0;const retryDeadline=r=>Date.now()+Math.max(60000,Number(r.headers.get("Retry-After"))*1000||0);const planner={spot:{lat:25.17,lon:121.44},date:new Date(Date.now()+28800000).toISOString().slice(0,10),clock:"13:00"};const weatherPointKey=(a,b)=>a+","+b,freshForecast=(w,now=Date.now())=>!!w&&now>=w._received&&now-w._received<1800000,escapeHtmlStr=s=>String(s),twStamp=()=>"時間";',c);
  for(const p of ["js/ui/common.js","js/api/forecast-schema.js","js/ui/jma.js"])vm.runInContext(fs.readFileSync(p,"utf8"),c);
  return {c,run:s=>vm.runInContext(s,c)};
 }
@@ -60,4 +60,45 @@ test("JMA cache without current Taiwan day coverage cannot block manual refresh"
  await run("loadJmaComparison()");assert.equal(calls,1);
  await run("loadJmaComparison()");assert.equal(calls,1);
  assert.equal(run("freshJmaComparison(jmaCompareCache.get(weatherPointKey(planner.spot.lat,planner.spot.lon)))"),true);
+});
+
+test("JMA cache must have usable values on the current Taiwan day, not only timestamps",async()=>{
+ const {c,run}=harness();
+ let now=Date.parse("2026-12-21T15:55:00Z"),calls=0;
+ c.Date=class extends Date {static now(){return now}};
+ const old=fixture();
+ old.hourly.time=["2026-12-21T23:00","2026-12-22T00:00"];
+ for(const k of Object.keys(old.hourly).filter(k=>k!=="time"))old.hourly[k]=[old.hourly[k][0],null];
+ c.v=old;
+ run("jmaCompareCache.set(weatherPointKey(planner.spot.lat,planner.spot.lon),normalizeJmaComparison(v,25.17,121.44))");
+ assert.equal(run("freshJmaComparison(jmaCompareCache.get(weatherPointKey(planner.spot.lat,planner.spot.lon)))"),true);
+ now+=10*60000; // 00:05 Taiwan time, within the 30-minute cache TTL
+ run('planner.date="2026-12-22";planner.clock="00:00"');
+ assert.match(run("jmaPanelHtml(planner.date,planner.clock)"),/快取過期/);
+ const next=fixture();
+ next.hourly.time=["2026-12-22T00:00"];
+ c.fetch=async()=>{calls++;return {ok:true,json:async()=>next}};
+ await run("loadJmaComparison()");
+ assert.equal(calls,1);
+ assert.match(run("jmaPanelHtml(planner.date,planner.clock)"),/降水量 0 mm/);
+ await run("loadJmaComparison()");
+ assert.equal(calls,1);
+});
+
+test("JMA delayed response for switched-away point cannot overwrite latest requested point",async()=>{
+ const {c,run}=harness(),pending=[];
+ c.fetch=(url,{signal})=>new Promise(resolve=>pending.push({url,signal,resolve}));
+ const a=run("loadJmaComparison()");
+ run("planner.spot={lat:25.5,lon:121.6}");
+ assert.match(run("jmaPanelHtml(planner.date,planner.clock)"),/尚未查詢/);
+ const b=run("loadJmaComparison()");
+ assert.equal(pending.length,2);
+ assert.equal(pending[0].signal.aborted,true);
+ const next=fixture();next.latitude=25.5;next.longitude=121.6;next.hourly.temperature_2m=[21];
+ pending[1].resolve({ok:true,json:async()=>next});await b;
+ pending[0].resolve({ok:true,json:async()=>fixture()});await a;
+ assert.match(run("jmaPanelHtml(planner.date,planner.clock)"),/氣溫 21°C/);
+ assert.equal(run("jmaCompareCache.has(weatherPointKey(25.17,121.44))"),false);
+ assert.equal(run("jmaCompareFlight"),null);
+ assert.equal(pending.length,2);
 });
