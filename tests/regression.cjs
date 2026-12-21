@@ -712,7 +712,8 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
           return {map:rect("#visualStage"),panel:rect(".control-panel"),nav:rect("#readingNav"),summary:rect(".split-summary"),same:document.querySelectorAll("#mapContainer").length===1};
         });
         const {map:m,panel:d,nav:n,summary:k}=boxes;
-        assert.ok(boxes.same&&m.w>=200&&m.h>=200&&d.w>=250&&d.h>=200,"split usable "+JSON.stringify(boxes));
+        assert.ok(boxes.same&&m.w>=200&&m.h>=(width<height&&width<=820?150:200)&&d.w>=250&&d.h>=200,"split usable "+JSON.stringify(boxes));
+        if(width<height&&width<=820)assert.ok(m.h<=220&&d.h>m.h,"portrait data priority "+JSON.stringify(boxes));
         assert.ok(m.b<=n.t+1&&d.b<=n.t+1,"split nav overlap "+JSON.stringify(boxes));
         assert.ok(m.b<=d.t+1||d.r<=m.l+1,"split map/data overlap "+JSON.stringify(boxes));
         assert.ok(k.t>=d.t-1&&k.b<=d.b+1,"summary offscreen "+JSON.stringify(boxes));
