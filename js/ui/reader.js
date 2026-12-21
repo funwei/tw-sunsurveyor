@@ -92,6 +92,12 @@ function lightBrief(w,date,rs,now=Date.now()){
    (!x.complete?"（缺資料 "+x.count+"/"+x.required+" 整點）":"（"+x.count+" 整點）");
  return '<div class="readCard"><b>晨昏拍攝時段推估</b>'+light.map(x=>'<div class="readPair">'+x.desc+details(x)+'</div>').join('')+'<p style="color:var(--mint);margin:12px 0 4px">'+suggest+'</p><div class="readMeta">日出、日落前 30 至後 20 分鐘，檢查剩餘窗口前後整點；降雨、低雲及溫濕資料齊全且所有整點未達風險門檻才推薦，取較差條件比較。時間為模式整點估算，未計山脊遮蔽。</div></div>'
 }
+function readerWeatherValue(k,v,u){
+ if(k==="visibility")return visibilityKmText(v);
+ const ranges={cloud_cover_low:[0,100],cloud_cover_mid:[0,100],cloud_cover_high:[0,100],precipitation_probability:[0,100],relative_humidity_2m:[0,100],temperature_2m:[-100,70],dew_point_2m:[-100,70],wind_speed_10m:[0,500],wind_gusts_10m:[0,500],precipitation:[0,Infinity]};
+ const range=ranges[k];
+ return Number.isFinite(v)&&(!range||(v>=range[0]&&v<=range[1]))?Number(v.toFixed(1))+u:"—";
+}
 function renderCompactWeather(w,date,clock){
  const hour=clock.slice(0,2)+":00",i=w?.time?.indexOf(date+"T"+hour)??-1;
  const fresh=freshForecast(w),valid=fresh&&i>=0;
@@ -122,7 +128,7 @@ function showReading(cacheOnly=false){
  rd('readDate').value=date;rd('readTime').value=clock;
  rd('readRank').textContent='台灣機位逐點查詢 · 不執行背景批次掃描';
  const times=w?.time||[],i=times.indexOf(date+'T'+hour+':00');
- const value=(k,j,u)=>k==="visibility"?visibilityKmText(w?.[k]?.[j]):Number.isFinite(w?.[k]?.[j])&&(!['wind_speed_10m','wind_gusts_10m'].includes(k)||validWindSpeed(w[k][j]))?Number(w[k][j].toFixed(1))+u:'—';
+ const value=(k,j,u)=>readerWeatherValue(k,w?.[k]?.[j],u);
  const metric=(label,k,u)=>'<div class="readPair"><span>'+label+'</span><b>'+value(k,i,u)+'</b></div>';
  const rs=ensureDailyAstroCache(date).sunRS;
  const dailyBrief=dayBrief(w,date);

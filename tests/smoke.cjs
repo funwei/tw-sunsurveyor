@@ -228,3 +228,11 @@ require("node:child_process").execFileSync(process.execPath,["--test","tests/adv
 require("node:child_process").execFileSync(process.execPath,["--test","tests/twilight.test.cjs"],{stdio:"inherit"});
 
 require("node:child_process").execFileSync(process.execPath,["--test","tests/jma.test.cjs"],{stdio:"inherit"});
+
+// Detailed and hourly reader must reject invalid values just like compact weather.
+for(const [k,v,u] of [["precipitation_probability",101,"%"],["relative_humidity_2m",-1,"%"],["cloud_cover_low",120,"%"],["temperature_2m",999,"°C"],["precipitation",-1," mm"],["wind_speed_10m",501," km/h"],["dew_point_2m",null,"°C"]]){
+ assert.equal(run("readerWeatherValue("+JSON.stringify(k)+","+JSON.stringify(v)+","+JSON.stringify(u)+")"),"—");
+}
+assert.equal(run('readerWeatherValue("precipitation_probability",0,"%")'),"0%");
+assert.equal(run('readerWeatherValue("temperature_2m",-5,"°C")'),"-5°C");
+console.log("PASS: detailed reader numeric ranges and missing values");
