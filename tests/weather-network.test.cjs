@@ -149,3 +149,47 @@ test("MET backup rejects past-only and remote-future timelines; accepts upcoming
   c.w={...w,time:[metTime(-48),metTime(-24),metTime(-1)].map(t=>new Date(Date.parse(t)+28800000).toISOString().slice(0,16))};
   assert.equal(run("validStoredWeather(weatherPointKey(25,121),w)"),false);
 });
+
+test("IFS rejects a new response when today's timestamps contain no usable readings",()=>{
+  const {c,run}=harness();
+  c.now=Date.parse("2026-12-22T00:05:00+08:00");
+  c.v=f(25,121,"2026-12-22");
+  c.v.hourly.time=["2026-12-22T00:00","2026-12-23T00:00"];
+  for(const k of Object.keys(c.v.hourly).filter(k=>k!=="time"))
+    c.v.hourly[k]=[null,c.v.hourly[k][1]];
+  assert.throws(()=>run("normalizeOpenMeteo(v,25,121,now)"),/今日/);
+});
+
+test("IFS day coverage expires consistently across display, point and compare caches at Taiwan midnight",async()=>{
+  const {c,run}=harness();
+  let now=Date.parse("2026-12-21T23:55:00+08:00"),calls=0;
+  c.Date=class extends Date{ static now(){return now} };
+  c.v=f(25,121,"2026-12-21");
+  c.v.hourly.time=["2026-12-21T23:00","2026-12-22T00:00"];
+  for(const k of Object.keys(c.v.hourly).filter(k=>k!=="time"))
+    c.v.hourly[k]=[c.v.hourly[k][0],null];
+  run(`const old=normalizeOpenMeteo(v,25,121);
+  const compareSpotKey=s=>s.lat+"_"+s.lon;
+  wxCache.set(weatherPointKey(25,121),old);
+  spotWeekCache.set(compareSpotKey({lat:25,lon:121}),{hourly:old,receivedAt:old._received});`);
+  assert.equal(run("freshForecast(old)"),true);
+  assert.equal(run("freshForecast(old,NaN)"),false);
+  assert.equal(run("validStoredWeather(weatherPointKey(25,121),old)"),true);
+  now+=10*60000;
+  assert.equal(run("freshForecast(old)"),false,"an age-fresh but unusable IFS day must not remain displayable");
+  assert.equal(run("wxCache.has(weatherPointKey(25,121))"),false);
+  assert.equal(run("validStoredWeather(weatherPointKey(25,121),old)"),false);
+  c.isBrowserOnline=false;
+  c.fetch=async()=>{calls++;return Response.json(f(25,121,"2026-12-22"))};
+  await assert.rejects(run("fetchHourlyWithFallback(25,121)"),/離線/);
+  await assert.rejects(run("loadCompareOpenMeteo({lat:25,lon:121})"),/離線/);
+  assert.equal(calls,0);
+  c.isBrowserOnline=true;
+  const next=await run("fetchHourlyWithFallback(25,121)");
+  assert.equal(calls,1);assert.equal(next.temperature_2m[0],18);
+  const comparison=await run("loadCompareOpenMeteo({lat:25,lon:121})");
+  assert.equal(calls,2);assert.equal(comparison.hourly.time[0],"2026-12-22T05:00");
+  await run("fetchHourlyWithFallback(25,121)");
+  await run("loadCompareOpenMeteo({lat:25,lon:121})");
+  assert.equal(calls,2,"still-valid caches must not cause repeated queries");
+});
