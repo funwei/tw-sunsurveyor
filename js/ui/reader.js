@@ -162,7 +162,7 @@ function refreshReadingTime(){
  const refreshCompare=spotWeekCache.size&&(document.body.dataset.view==="photo"||spotCompareMarkersVisible);
  if(!currentWxData){if(refreshCompare)renderSpotComparePanel();renderCwaNearestStations();renderCwaTownCache();if(typeof renderTidePanel==="function")renderTidePanel();if(typeof renderMarinePanel==="function")renderMarinePanel();return}
  if(!freshForecast(currentWxData) || (remoteWxData && !freshForecast(remoteWxData)))renderHourlyWeather(true);
- else if(refreshCompare)renderSpotComparePanel();
+ else showReading(true); // Rebuild the seven-day calendar after Taiwan midnight, without network requests.
  const target=rd("homeLight");
  if(target)target.innerHTML=lightBrief(currentWxData,planner.date,ensureDailyAstroCache(planner.date).sunRS);
  renderCwaNearestStations();
