@@ -35,15 +35,17 @@ function normalizeJmaComparison(json,lat,lon,now=Date.now()){
      Math.abs(json.latitude-lat)>.15||Math.abs(json.longitude-lon)>.15||json.utc_offset_seconds!==28800)
     throw Error("JMA 網格或時區不符");
   const w=forecastSeries(json.hourly,json.hourly_units,true);
-  const today=new Date(now+28800000).toISOString().slice(0,10);
-  if(w.time.length>72||!w.time.some(t=>t.startsWith(today+"T"))||
-    !w.time.some((t,i)=>t.startsWith(today+"T")&&JMA_FIELDS.some(k=>w[k][i]!==null)))throw Error("JMA 暫無有效近期預報");
+  if(w.time.length>72||!jmaHasUsableDay(w,now))throw Error("JMA 暫無有效近期預報");
   return {...w,_source:"JMA MSM",_received:now,_requestLat:lat,_requestLon:lon};
 }
-// A cache acquired yesterday must still cover the current Taiwan calendar day.
-function freshJmaComparison(w,now=Date.now()){
+// A timestamp with no usable forecast values does not cover the Taiwan day.
+function jmaHasUsableDay(w,now){
   const today=new Date(now+28800000).toISOString().slice(0,10);
-  return freshForecast(w)&&w.time.some(t=>t.startsWith(today+"T"));
+  return Array.isArray(w?.time)&&w.time.some((t,i)=>t.startsWith(today+"T")&&
+    JMA_FIELDS.some(k=>Number.isFinite(w[k]?.[i])));
+}
+function freshJmaComparison(w,now=Date.now()){
+  return freshForecast(w,now)&&jmaHasUsableDay(w,now);
 }
 function jmaPanelHtml(date,clock){
   const {lat,lon}=planner.spot,key=weatherPointKey(lat,lon);
@@ -56,7 +58,7 @@ function jmaPanelHtml(date,clock){
     "小時降水量 "+val("precipitation"," mm")+" · 降雨機率 —<br>"+
     "低／中／高雲 "+val("cloud_cover_low","%")+"／"+val("cloud_cover_mid","%")+"／"+val("cloud_cover_high","%")+"<br>"+
     "風速 "+val("wind_speed_10m"," km/h")+" · 風向 "+windDirectionText(w.wind_direction_10m?.[i],w.wind_speed_10m?.[i])+"<br>取得 "+twStamp(w._received):
-    fresh?"所選整點無 JMA 資料":w?"JMA 快取過期":"尚未查詢 JMA 預報";
+    fresh?"所選整點無 JMA 資料":w?"JMA 快取過期或今日無有效預報":"尚未查詢 JMA 預報";
   if(busy)body+="<br>載入中…";
   if(err)body+="<br>"+escapeHtmlStr(err.message);
   const cooling=Date.now()<jmaCooldownDeadline();
