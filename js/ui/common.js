@@ -24,6 +24,16 @@ function validWindSpeed(speed) {
   return Number.isFinite(speed) && speed >= 0;
 }
 
+// Open-Meteo visibility is stored in metres; convert only when displaying it.
+function validVisibilityMeters(meters) {
+  return Number.isFinite(meters) && meters >= 0 && meters <= 200000;
+}
+function visibilityKmText(meters) {
+  if(!validVisibilityMeters(meters))return "—";
+  if(meters>0 && meters<1)return "低於 0.001 km";
+  return Number((meters/1000).toFixed(3))+" km";
+}
+
 function isCalmWind(speed, unit = "km/h") {
   return validWindSpeed(speed) && speed < (unit === "m/s" ? 1 : WIND_CALM_KMH);
 }

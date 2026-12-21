@@ -41,8 +41,9 @@ run(src('js/ui/reader.js'));
  const document={body:{dataset:{view:"weather"}},addEventListener(){},getElementById(id){if(!nodes.has(id))nodes.set(id,{style:{},firstElementChild:{insertAdjacentHTML(){}},querySelector(){return null}});return nodes.get(id)}};
  const window={},setInterval=()=>{},planner={date:"2026-06-01",clock:"03:00",spot:{label:"test",lat:25,lon:121}},isBrowserOnline=true,lastWxErrorMsg="";
  let currentWxData=null;
- const freshForecast=()=>false,renderSpotComparePanel=()=>{},renderMoonlessCalendar=()=>{},renderRailLightPanel=()=>{},renderAdvancedWeatherPanel=()=>{},ensureDailyAstroCache=()=>({sunRS:{}}),getSunPosition=()=>({alt:-20}),getMoonPosition=()=>({illum:0,isWaxing:true}),escapeHtmlStr=s=>s,windDirectionText=()=>"—",updateCwaObservationSummary=()=>{},renderCwaTownCache=()=>{},renderTidePanel=()=>{},renderMarinePanel=()=>{},renderParkingPanel=()=>{};
+ const freshForecast=w=>!!w?.fresh,renderSpotComparePanel=()=>{},renderMoonlessCalendar=()=>{},renderRailLightPanel=()=>{},renderAdvancedWeatherPanel=()=>{},ensureDailyAstroCache=()=>({sunRS:{}}),getSunPosition=()=>({alt:-20}),getMoonPosition=()=>({illum:0,isWaxing:true}),escapeHtmlStr=s=>s,updateCwaObservationSummary=()=>{},renderCwaTownCache=()=>{},renderTidePanel=()=>{},renderMarinePanel=()=>{},renderParkingPanel=()=>{};
  `,readerCtx);
+ vm.runInContext(src('js/ui/common.js'),readerCtx);
  vm.runInContext(src('js/ui/reader.js'),readerCtx);
  vm.runInContext('showReading(true);currentWxData={_received:1};showReading(true)',readerCtx);
  assert.match(vm.runInContext('nodes.get("readingNow").innerHTML',readerCtx),/預報資料過期/);
@@ -53,6 +54,17 @@ run(src('js/ui/reader.js'));
    assert.ok(vm.runInContext('nodes.get("readingNow").innerHTML',readerCtx).includes('海拔 '+label),'reader elevation: '+label);
  }
  console.log('PASS: reader invalidates on elevation-only changes');
+// Visibility is metres in the model, kilometres in both mobile weather displays.
+ for(const [meters,display] of [[30520,"30.52 km"],[1000,"1 km"],[500,"0.5 km"],[5,"0.005 km"],[0,"0 km"],[0.5,"低於 0.001 km"],[null,"—"],[-1,"—"],[200001,"—"],["30520","—"]]){
+   readerCtx.testVis=meters;
+   vm.runInContext('currentWxData={fresh:true,_source:"Open-Meteo",time:["2026-06-01T03:00"],visibility:[testVis]};showReading(true)',readerCtx);
+   assert.equal(vm.runInContext('nodes.get("compactVisibility").textContent',readerCtx),display);
+   assert.ok(vm.runInContext('nodes.get("readingNow").innerHTML',readerCtx).includes("<span>能見度</span><b>"+display+"</b>"));
+   assert.equal(vm.runInContext('currentWxData.visibility[0]',readerCtx),meters);
+ }
+ vm.runInContext('currentWxData.fresh=false;showReading(true)',readerCtx);
+ assert.equal(vm.runInContext('nodes.get("compactVisibility").textContent',readerCtx),"—");
+ console.log('PASS: compact and detailed visibility in km; original metre data unchanged');
 
 
 // The weekly maximum is a single hourly value, not the daily probability.

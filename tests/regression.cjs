@@ -487,7 +487,7 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
         cwaStationsCache=[station(profile.high[0],65),station(profile.low[0],92)];
         renderCloudSeaBadge();
         const card=document.getElementById("cloudSeaBadge");
-        if(card.hidden||card.dataset.level!=="green"||!card.textContent.includes("資料信心：較高（觀測資料）")||!card.textContent.includes("LCL 約 1000 m"))throw Error("cloud sea complete fixture: "+card.textContent);
+        if(card.hidden||card.dataset.level!=="green"||!card.textContent.includes("資料信心：較高（觀測資料）")||!card.textContent.includes("LCL 約 1000 m")||!card.textContent.includes("能見度 20 km"))throw Error("cloud sea complete fixture: "+card.textContent);
         if(card.scrollWidth>card.clientWidth)throw Error("cloud sea card overflow");
         cwaStationsCache=[station(profile.high[0],95)];
         renderCloudSeaBadge();
@@ -726,11 +726,11 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
         if(!first||JSON.stringify(first)===JSON.stringify(ray())||!ray())throw Error("split sun line did not follow time");
         if(!overlayGroup.getLayers().some(l=>l.options?.color==="#06b6d4"))throw Error("split FOV missing");
         if(rd("readTime").value!=="17:00"||!rd("compactForecastState").textContent.includes("17:00"))throw Error("split timeline desync");
-        const sample={_received:Date.now(),_source:"Open-Meteo",time:[planner.date+"T17:00"],cloud_cover_low:[0],cloud_cover_mid:[null],cloud_cover_high:[120],precipitation_probability:[55],wind_speed_10m:[10],visibility:[1000]};
+        const sample={_received:Date.now(),_source:"Open-Meteo",time:[planner.date+"T17:00"],cloud_cover_low:[0],cloud_cover_mid:[null],cloud_cover_high:[120],precipitation_probability:[55],wind_speed_10m:[10],visibility:[30520]};
         renderCompactWeather(sample,planner.date,"17:00");
-        if(rd("compactLow").textContent!=="0%"||rd("compactMid").textContent!=="—"||rd("compactHigh").textContent!=="—"||rd("compactRain").textContent!=="55%")throw Error("split number guard");
+        if(rd("compactLow").textContent!=="0%"||rd("compactMid").textContent!=="—"||rd("compactHigh").textContent!=="—"||rd("compactRain").textContent!=="55%"||rd("compactVisibility").textContent!=="30.52 km")throw Error("split number guard");
         sample._received=Date.now()-31*60000;renderCompactWeather(sample,planner.date,"17:00");
-        if(rd("compactLow").textContent!=="—"||!rd("compactForecastState").textContent.includes("過期"))throw Error("split stale value");
+        if(rd("compactLow").textContent!=="—"||rd("compactVisibility").textContent!=="—"||!rd("compactForecastState").textContent.includes("過期"))throw Error("split stale value");
         renderCompactWeather(currentWxData,planner.date,planner.clock);
       });
       await p.click('[data-tab="map"]');
@@ -863,7 +863,7 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
         await new Promise((r) => requestAnimationFrame(r));
         assertMap(
           planner.spot === origin &&
-            document.querySelector(".weather-point-card")?.innerText.includes("總雲量"),
+            document.querySelector(".weather-point-card")?.innerText.includes("總雲量") && document.querySelector(".weather-point-card")?.innerText.includes("15 km"),
           "popup",
         );
         await new Promise(r=>setTimeout(r,500));
