@@ -73,3 +73,52 @@ test("night exactly 80 score and fog gate remain separate, invalid rows do not c
   ],ended))`));
   assert.equal(groups.length,1);assert.equal(groups[0].high.seen,1);assert.equal(groups[0].risk.unseen,1);
 });
+
+function importHarness(){
+  const status={textContent:""},clock=Date.parse("2026-12-21T12:00:00+08:00");
+  const ctx=vm.createContext({TextEncoder,Date:class extends Date{static now(){return clock}},document:{getElementById:()=>status}});
+  for(const p of ["js/data/spots.js","js/photo/validation.js","js/ui/validation.js"])vm.runInContext(fs.readFileSync(p,"utf8"),ctx);
+  const run=s=>vm.runInContext(s,ctx);
+  run(`renderValidationJournal=()=>{};
+    const saved=Date.parse("2026-12-20T01:00:00+08:00"),spot=TAIWAN_SPOTS[0].lat+"_"+TAIWAN_SPOTS[0].lon,
+    base={spot,date:"2026-12-20",minute:400,period:"dawn",source:"om-summary",received:saved-60000,fire:80,sea:null,astro:null,risk:"none"};
+    const one=validationCapture(base,saved),
+      two=validationCapture({...base,minute:410,fire:81},saved),
+      three=validationCapture({...base,minute:420,fire:82},saved);
+  `);
+  function begin(name,expression){
+    let finish;
+    const text=run("validationStringify("+expression+")");
+    ctx[name]={value:"local.json",files:[{size:new TextEncoder().encode(text).length,text:()=>new Promise(resolve=>finish=resolve)}]};
+    const done=run("importValidationJournal("+name+")");
+    assert.equal(ctx[name].value,"");
+    return {done,resolve:()=>finish(text)};
+  }
+  return {run,begin,status};
+}
+
+test("overlapping private journal imports merge against the latest completed state",async()=>{
+  const {run,begin}=importHarness();
+  const a=begin("firstFile","[one]"),b=begin("secondFile","[two]");
+  a.resolve();await a.done;
+  b.resolve();await b.done;
+  assert.deepEqual(JSON.parse(run("JSON.stringify(validationRows.map(r=>r.minute).sort())")),[400,410]);
+});
+
+test("delayed import preserves additions and removals made while reading the file",async()=>{
+  const {run,begin}=importHarness();
+  run("validationRows=[one]");
+  const pending=begin("pendingFile","[two]");
+  run("validationRows=[three]"); // User removed one and captured three while file reading was pending.
+  pending.resolve();await pending.done;
+  assert.deepEqual(JSON.parse(run("JSON.stringify(validationRows.map(r=>r.minute).sort())")),[410,420]);
+});
+
+test("delayed import detects a newly logged conflicting observation without replacing it",async()=>{
+  const {run,begin,status}=importHarness();
+  const pending=begin("conflictingFile",'[validationObserve(one,"fire","not-seen")]');
+  run('validationRows=[validationObserve(one,"fire","seen")]');
+  pending.resolve();await pending.done;
+  assert.equal(run("validationRows[0].observations.fire.state"),"seen");
+  assert.match(status.textContent,/觀測結果衝突/);
+});
