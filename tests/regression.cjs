@@ -62,7 +62,7 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
       },
     }));
     let privateFixture=false;
-    const cameraRequests=[],advancedWeatherRequests=[];
+    const cameraRequests=[],advancedWeatherRequests=[],jmaRequests=[];
     const cameraFixture=[[25.0805,121.7812,"https://camera-fixture.thb.gov.tw/good.png","測試可用影像"],[25.0806,121.7812,"https://camera-fixture.thb.gov.tw/fail.png","測試無法預覽"],
       ...Array.from({length:43},(_,i)=>[25.081+i*0.0001,121.7812,"https://camera-fixture.thb.gov.tw/later"+i+".png","候選"+i]),null];
     const privateRequests=[], privateDirectRequests=[];
@@ -177,6 +177,11 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
         const time=hourly.time,values={wind_speed_100m:0,wind_direction_100m:270,pressure_msl:1013,cape:0,total_column_integrated_water_vapour:32,shortwave_radiation:250};
         return r.fulfill({json:{latitude:+u.searchParams.get("latitude"),longitude:+u.searchParams.get("longitude"),utc_offset_seconds:28800,hourly:{time,...Object.fromEntries(Object.entries(values).map(([k,v])=>[k,time.map(()=>v)]))},hourly_units:{wind_speed_100m:"km/h",wind_direction_100m:"°",pressure_msl:"hPa",cape:"J/kg",total_column_integrated_water_vapour:"kg/m²",shortwave_radiation:"W/m²"}}});
       }
+      if(path==="/v1/jma"){
+        jmaRequests.push(u);
+        const time=hourly.time.slice(0,72);
+        return r.fulfill({json:{latitude:+u.searchParams.get("latitude"),longitude:+u.searchParams.get("longitude"),utc_offset_seconds:28800,hourly_units:{temperature_2m:"°C",relative_humidity_2m:"%",precipitation:"mm",cloud_cover:"%",cloud_cover_low:"%",cloud_cover_mid:"%",cloud_cover_high:"%",wind_speed_10m:"km/h",wind_direction_10m:"°"},hourly:{time,...Object.fromEntries(u.searchParams.get("hourly").split(",").map(k=>[k,time.map(()=>weatherFixture[k])]))}}});
+      }
       if (path.endsWith("/forecast")) {
         if(u.searchParams.get("hourly")?.split(",").length===9)outlookBatchRequests.push(u);
         let a = u.searchParams
@@ -260,6 +265,34 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
       }finally{loadCwaWeekForecast=original;w._received=received;renderHourlyWeather()}
     });
     console.log("PASS: minute tick updates both CWA views and expired forecast without API traffic");
+    assert.equal(jmaRequests.length,0,"JMA must be manual");
+    const viewport=p.viewportSize();
+    await p.setViewportSize({width:390,height:844});
+    await p.evaluate(()=>{
+      if(!jmaDomain(planner.spot.lat,planner.spot.lon))throw Error("JMA fixture outside domain");
+      renderCwaTownCache();
+      const panel=rd("jmaForecastPanel");
+      if(!panel||!panel.textContent.includes("尚未查詢"))throw Error("missing JMA comparison card");
+      panel.querySelector("button").click();
+    });
+    await p.waitForFunction(()=>rd("jmaForecastPanel")?.textContent.includes("取得 "));
+    assert.match(await p.locator("#jmaForecastPanel").textContent(),/降雨機率 —/);
+    assert.equal(jmaRequests.length,1);
+    assert.equal(jmaRequests[0].searchParams.get("models"),"jma_msm");
+    await p.evaluate(()=>{
+      const box=rd("townWeekNow"),panel=rd("jmaForecastPanel");
+      if(box.clientWidth&&box.scrollWidth>box.clientWidth+2)throw Error("JMA comparison overflows mobile card");
+      if(!panel.querySelector("button").disabled)throw Error("JMA fresh cache is not disabled");
+      const original=planner.spot;
+      try{
+        planner.spot={...original,lat:22,lon:120.74};
+        renderCwaTownCache();
+        if(!rd("jmaForecastPanel").textContent.includes("範圍外")||rd("jmaForecastPanel").querySelector("button"))throw Error("Hengchun must not use another model");
+      }finally{planner.spot=original;renderCwaTownCache()}
+    });
+    assert.equal(jmaRequests.length,1,"unsupported point or repaint issued JMA request");
+    await p.setViewportSize(viewport);
+    console.log("PASS: JMA explicit query, mobile comparison, no background or out-of-domain traffic");
     await p.evaluate(()=>{
       const spot=TAIWAN_SPOTS[0],date=new Date(Date.now()+86400000+28800000).toISOString().slice(0,10);
       const key=compareSpotKey(spot),previous=spotWeekCache.get(key),dateInput=rd("compareDate"),priorDate=dateInput.value;
