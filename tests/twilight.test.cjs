@@ -36,3 +36,17 @@ test("in-progress windows exclude already-finished hours without making stale fo
  const w=fixture();const n=Date.parse(date+"T06:05:00+08:00");w._received=n-60000;w.precipitation_probability[0]=100;
  const r=check(w,375,n);assert.equal(r.complete,true);assert.equal(r.required,2);assert.equal(r.risk,false);
 });
+
+test("daily temperature requires 24 distinct valid hourly values",()=>{
+ const time=Array.from({length:24},(_,h)=>date+"T"+String(h).padStart(2,"0")+":00");
+ const w=fixture(time);w.temperature_2m[0]=0;w.temperature_2m[23]=30;
+ assert.equal(ctx.dayBrief(w,date).temperatures.length,24);
+ assert.equal(Math.min(...ctx.dayBrief(w,date).temperatures),0);
+ assert.equal(Math.max(...ctx.dayBrief(w,date).temperatures),30);
+ w.time[23]=w.time[22];assert.equal(ctx.dayBrief(w,date).temperatures.length,0);
+ w.time[23]=date+"T23:00";w.temperature_2m[23]=999;
+ assert.equal(ctx.dayBrief(w,date).temperatures.length,23);
+ w.temperature_2m[23]=null;assert.equal(ctx.dayBrief(w,date).temperatures.length,23);
+ assert.equal(ctx.dayBrief(w,date).temperaturePartial,true);
+ assert.equal(ctx.dayBrief(null,date).temperaturePartial,false);
+});
