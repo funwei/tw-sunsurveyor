@@ -26,7 +26,7 @@
     </section>
     <div class="readTools split-date"><input type="date" aria-label="選擇日期" id="readDate" onchange="chooseDay(this.value)"><input type="time" aria-label="選擇時間" id="readTime" onchange="chooseHour(this.value)"></div>
     <div class="panel-header">
-      <div><h1>TW-SunSurveyor</h1><div id="appVersion" class="stat-label" style="font-size:14px;line-height:1.4;">v0.9.0-beta.5 · 測試版</div></div>
+      <div><h1>TW-SunSurveyor</h1><div id="appVersion" class="stat-label" style="font-size:14px;line-height:1.4;">v0.9.0-beta.6 · 測試版</div></div>
       <div style="display:flex;gap:5px;">
         <button class="btn-tool" id="btnLocateTop" onclick="smartLocateUser()">📍 定位</button>
         <button class="btn-tool" onclick="toggleRedNight()">🔴 紅光</button>
@@ -253,6 +253,7 @@
 <details id="validationPanel" class="readCard" ontoggle="renderValidationJournal()">
   <summary>私密出景驗證紀錄</summary>
   <p class="readMeta">在全台拍攝條件地圖或無月光銀河日曆暫存預報，時段結束後可選填觀察結果；未到場且無可信觀測請選「無法確認」。只記錄預設機位、預報與觀察選項，不含 GPS、相片或金鑰。</p>
+  <p class="readMeta">預報取得、保存與觀測登記均採台灣時間。來源未提供模式發報時間；觀測登記時間並非現場實際觀測時間。</p>
   <p class="readMeta">本頁記憶體暫存，重新整理即清空。需要保留時請匯出 JSON，自行妥善保存；檔案未加密，不會自動上傳或同步。</p>
   <div class="validation-tools">
     <button id="validationExport" class="readerBtn" type="button" disabled onclick="exportValidationJournal()">匯出 JSON</button>
@@ -755,7 +756,7 @@
 <div id="settingsModal" class="modal-backdrop">
   <div class="modal-card">
     <div class="modal-title">⚙️ 進階設定與機位管理</div>
-    <div id="settingsAppVersion" class="stat-label" style="font-size:14px;line-height:1.4;margin-bottom:12px;">v0.9.0-beta.5 · 測試版</div>
+    <div id="settingsAppVersion" class="stat-label" style="font-size:14px;line-height:1.4;margin-bottom:12px;">v0.9.0-beta.6 · 測試版</div>
     <div id="privateApiInfo" hidden class="stat-label" style="margin-bottom:12px;">
       私人帳號模式：CWA、AI 與選用 TDX 由後端管理，不需輸入金鑰。
       <button id="privateStatusCheck" type="button" class="readerBtn" onclick="checkPrivateStatus()">檢查後端設定</button>
@@ -929,7 +930,7 @@
 <script src="./js/photo/outlook-data.js?v=20261219outlook2"></script>
 <script src="./js/data/outlines.js?v=20261219ui"></script>
 <script src="./js/photo/validation.js?v=20261220validationstats"></script>
-<script src="./js/ui/validation.js?v=20261220validationstats"></script>
+<script src="./js/ui/validation.js?v=20261221validationimport"></script>
 <script src="./js/photo/rail.js?v=20261220railnotice"></script>
 <script src="./js/photo/road.js?v=20261220road"></script>
 <script src="./js/ui/road.js?v=20261220road"></script>
