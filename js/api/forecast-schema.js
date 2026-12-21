@@ -48,13 +48,18 @@ function normalizedDaily(daily,units){
     return {time,weather_code:daily.weather_code.map(v=>forecastValue("weather_code",v))};
   }catch{return null}
 }
+// IFS calendar coverage requires at least one validated reading for the local day.
+function hasUsableIfsDay(w,now=Date.now()){
+  const day=new Date(now+28800000).toISOString().slice(0,10);
+  return Array.isArray(w?.time)&&w.time.some((t,i)=>typeof t==="string"&&t.startsWith(day+"T")&&
+    Object.keys(FORECAST_FIELDS).some(k=>forecastValue(k,w[k]?.[i])!==null));
+}
 function normalizeOpenMeteo(json,lat,lon,now=Date.now()){
   // Same conservative grid threshold as the existing scheduled outlook.
   if(!Number.isFinite(lat)||!Number.isFinite(lon)||!Number.isFinite(json?.latitude)||!Number.isFinite(json?.longitude)||
     Math.abs(json.latitude-lat)>=.25||Math.abs(json.longitude-lon)>=.25||json.utc_offset_seconds!==28800)throw Error("Open-Meteo 網格或時區不符");
   const w=forecastSeries(json.hourly,json.hourly_units,true);
-  const day=new Date(now+28800000).toISOString().slice(0,10);
-  if(!w.time.some(t=>t.startsWith(day+"T")))throw Error("Open-Meteo 未包含台灣今日預報");
+  if(!hasUsableIfsDay(w,now))throw Error("Open-Meteo 未包含台灣今日有效預報");
   return {...w,_source:"Open-Meteo",_model:"ECMWF IFS",_received:now,_forecastSchema:1,_requestLat:lat,_requestLon:lon,
     _gridLatitude:json.latitude,_gridLongitude:json.longitude,_daily:normalizedDaily(json.daily,json.daily_units)};
 }
