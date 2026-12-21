@@ -1,8 +1,8 @@
 const test=require("node:test"),assert=require("node:assert/strict"),vm=require("node:vm"),fs=require("node:fs");
 function harness(){
  const c=vm.createContext({AbortController,URLSearchParams,setTimeout,clearTimeout,console,document:{getElementById:()=>null},isBrowserOnline:true});
- vm.runInContext('let openMeteoCooldownUntil=0;const retryDeadline=r=>Date.now()+Math.max(60000,Number(r.headers.get("Retry-After"))*1000||0);const planner={spot:{lat:25.17,lon:121.44},date:new Date(Date.now()+28800000).toISOString().slice(0,10),clock:"13:00"};const weatherPointKey=(a,b)=>a+","+b,freshForecast=w=>!!w&&Date.now()-w._received<1800000,escapeHtmlStr=s=>String(s),twStamp=()=>"時間",windDirectionText=()=>"東北風";',c);
- for(const p of ["js/api/forecast-schema.js","js/ui/jma.js"])vm.runInContext(fs.readFileSync(p,"utf8"),c);
+ vm.runInContext('let openMeteoCooldownUntil=0;const retryDeadline=r=>Date.now()+Math.max(60000,Number(r.headers.get("Retry-After"))*1000||0);const planner={spot:{lat:25.17,lon:121.44},date:new Date(Date.now()+28800000).toISOString().slice(0,10),clock:"13:00"};const weatherPointKey=(a,b)=>a+","+b,freshForecast=w=>!!w&&Date.now()-w._received<1800000,escapeHtmlStr=s=>String(s),twStamp=()=>"時間";',c);
+ for(const p of ["js/ui/common.js","js/api/forecast-schema.js","js/ui/jma.js"])vm.runInContext(fs.readFileSync(p,"utf8"),c);
  return {c,run:s=>vm.runInContext(s,c)};
 }
 const fixture=()=>({latitude:25.15,longitude:121.4375,utc_offset_seconds:28800,
@@ -47,6 +47,6 @@ test("JMA abort propagates and invalid or missing readings are never fabricated"
  await assert.rejects(run("safeJmaFetch('test',10)"),/abort/);
  c.v={...fixture(),hourly:{...fixture().hourly,wind_direction_10m:[null],wind_speed_10m:[null],cloud_cover_low:[101]}};
  run("jmaCompareCache.set(weatherPointKey(planner.spot.lat,planner.spot.lon),normalizeJmaComparison(v,25.17,121.44))");
- assert.match(run("jmaPanelHtml(planner.date,planner.clock)"),/風速 — · 風向 —/);
+ assert.match(run("jmaPanelHtml(planner.date,planner.clock)"),/風速 — · 風向 無資料/);
  assert.match(run("jmaPanelHtml(planner.date,planner.clock)"),/—／59%／0%/);
 });

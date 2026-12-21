@@ -50,7 +50,7 @@ function jmaPanelHtml(date,clock){
     "氣溫 "+val("temperature_2m","°C")+" · 濕度 "+val("relative_humidity_2m","%")+"<br>"+
     "小時降水量 "+val("precipitation"," mm")+" · 降雨機率 —<br>"+
     "低／中／高雲 "+val("cloud_cover_low","%")+"／"+val("cloud_cover_mid","%")+"／"+val("cloud_cover_high","%")+"<br>"+
-    "風速 "+val("wind_speed_10m"," km/h")+" · 風向 "+(Number.isFinite(w.wind_direction_10m?.[i])||Number.isFinite(w.wind_speed_10m?.[i])&&w.wind_speed_10m[i]<1?windDirectionText(w.wind_direction_10m?.[i],w.wind_speed_10m?.[i]):"—")+"<br>取得 "+twStamp(w._received):
+    "風速 "+val("wind_speed_10m"," km/h")+" · 風向 "+windDirectionText(w.wind_direction_10m?.[i],w.wind_speed_10m?.[i])+"<br>取得 "+twStamp(w._received):
     fresh?"所選整點無 JMA 資料":w?"JMA 快取過期":"尚未查詢 JMA 預報";
   if(busy)body+="<br>載入中…";
   if(err)body+="<br>"+escapeHtmlStr(err.message);
