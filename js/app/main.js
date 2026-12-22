@@ -167,7 +167,7 @@ function openTaiwanSpotCompare() {
   });
   if (points.length) map.fitBounds(points, { padding: [34, 34], maxZoom: 8 });
   if (isMobileViewport()) switchMobileTab("map");
-  requestAnimationFrame(() => map.invalidateSize());
+  requestAnimationFrame(invalidateVisibleMapSize);
   showToast("🗺️ 已顯示全台機位；點標記逐點查詢");
 }
 
