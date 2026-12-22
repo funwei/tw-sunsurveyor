@@ -627,6 +627,20 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
     await pastRow.locator("select").first().selectOption("not-seen");
     assert.match(await p.innerText("#validationCount"),/1 筆已填觀測/);
     assert.equal(await p.evaluate(()=>validationRows.find(x=>x.fire===0).observations.fire.state),"not-seen");
+    const observationDetails=await p.evaluate(()=>{
+      const r=validationRows.find(x=>x.fire===0);
+      return {time:r.date+"T07:00",logged:r.observations.fire.logged};
+    });
+    assert.match(await pastRow.innerText(),/實際觀測：未提供/);
+    await pastRow.locator('input[type="datetime-local"]').fill(observationDetails.time);
+    await pastRow.getByLabel("證據來源（選填）").selectOption("in-person");
+    await pastRow.getByRole("button",{name:"儲存觀測時間及來源"}).click();
+    const observed=await p.evaluate(()=>validationRows.find(x=>x.fire===0).observations.fire);
+    assert.equal(observed.observed,Date.parse(observationDetails.time+":00+08:00"));
+    assert.equal(observed.logged,observationDetails.logged);
+    assert.equal(observed.evidence,"in-person");
+    assert.match(await pastRow.innerText(),/證據來源：現場目視/);
+
     await p.locator("#validationPanel summary").filter({hasText:"預報與實際觀測對照"}).click();
     assert.match(await p.innerText("#validationSummary"),/未滿 80 分：\d+ 筆｜看到 0／未看到 1/);
     assert.match(await p.innerText("#validationSummary"),/時段未結束 1/);
