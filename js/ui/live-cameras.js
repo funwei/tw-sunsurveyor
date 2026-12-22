@@ -64,13 +64,12 @@
       const link = document.createElement("a");
       link.className = "readerBtn live-camera-link";
       link.href = camera.url;
-      link.target = "_blank";
       link.rel = "noopener noreferrer";
       link.textContent = "開啟官方影像";
       card.append(title,place,source,link);
       list.append(card);
     }
-    status.textContent = "顯示 " + items.length + " 個官方影像入口。影像只在官方頁開啟，本頁不預載影片。";
+    status.textContent = "顯示 " + items.length + " 個官方影像入口。點選後在此分頁開啟官方頁，按返回即可回到預報；本頁不預載影片。";
   }
 
   window.renderLiveCameraPanel = renderLiveCameraPanel;
