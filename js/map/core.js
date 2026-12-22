@@ -73,7 +73,9 @@ function switchBaseMap(key) {
 }
 
 function initLeafletMap() {
-  map = L.map("mapContainer", { zoomControl: true, attributionControl: false }).setView(
+  // The application's resize handler knows whether the shared map is visible.
+  // Leaflet's independent window resize handler would also resize hidden maps.
+  map = L.map("mapContainer", { zoomControl: true, attributionControl: false, trackResize: false }).setView(
     [planner.spot.lat, planner.spot.lon],
     11,
   );
@@ -155,7 +157,7 @@ function viewAim() {
   aimMap();
   requestAnimationFrame(() => {
     if (!map || !hasTargetBearing() || document.body.dataset.view !== "map") return;
-    map.invalidateSize({ pan: false });
+    invalidateVisibleMapSize();
     const y = Math.min(90, Math.floor(map.getSize().y * 0.22));
     map.fitBounds(
       [
@@ -276,6 +278,15 @@ document.addEventListener("keydown",e=>{
   if(e.key==="Escape"&&!document.querySelector("dialog[open]"))closeMapPanels();
 });
 
+function invalidateVisibleMapSize() {
+  if (!map || visualMode !== "map") return;
+  const el = map.getContainer();
+  // A folded map has zero dimensions. Retain its last visible geometry so
+  // reopening does not shift the geographical center or GPS marker.
+  if (!el.clientWidth || !el.clientHeight) return;
+  map.invalidateSize({ pan: true, animate: false });
+}
+
 function syncSpotMapLayout() {
   syncMapActions();
   const wide =
@@ -283,7 +294,7 @@ function syncSpotMapLayout() {
     mapContentMode === "spot" &&
     !(isMobileViewport() && document.body.classList.contains("mobile-tab-data"));
   document.body.classList.toggle("spot-map-wide", wide);
-  if (map && visualMode === "map") requestAnimationFrame(() => map.invalidateSize());
+  if (map && visualMode === "map") requestAnimationFrame(invalidateVisibleMapSize);
 }
 
 function toggleSpotDashboard() {
