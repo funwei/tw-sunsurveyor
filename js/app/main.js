@@ -68,22 +68,16 @@ function calcAtmosphericRefractionDeg(altDeg) {
 function updateDataModeBanner() {
   const banner = document.getElementById("dataModeBanner");
   if (!banner) return;
-  const hasWx = freshForecast(currentWxData);
-  const hasDem = !!(currentDemProfile && currentDemProfile.isOnlineDem);
-  const netTag = isBrowserOnline ? "線上" : "📴 離線";
-  if (isBrowserOnline && lastWxErrorMsg && hasWx) {
-    banner.textContent = "⚠️ 預報更新未完整成功｜保留有效機位資料，請核對取得時間";
-    banner.style.color = "#fbbf24";
-  } else if (isBrowserOnline && hasWx && hasDem) {
-    banner.textContent = "🌐 資料模式：即時預報與 100km DEM 地形模型";
-    banner.style.color = "#34d399";
-  } else if (hasWx || hasDem) {
-    banner.textContent = `${netTag}快取模式（氣象:${hasWx ? "就緒" : "無"} ｜ DEM:${hasDem ? "模型就緒" : "0°基準"}）`;
-    banner.style.color = "#fbbf24";
-  } else {
-    banner.textContent = `${netTag}純天文模式：本地日出月落/銀河＋0° 地形基準`;
-    banner.style.color = "#fb923c";
-  }
+  const targetHour=planner.date+"T"+planner.clock.slice(0,2)+":00";
+  const fresh=freshForecast(currentWxData);
+  const available=fresh&&hasForecastHour(currentWxData,targetHour);
+  const status=forecastHourState(currentWxData,targetHour);
+  const terrain=currentDemProfile?.isOnlineDem?"100 km DEM":"0° 地形基準";
+  const network=isBrowserOnline?"線上":"離線快取";
+  const warning=isBrowserOnline&&lastWxErrorMsg?
+    (available?"更新未完整成功，保留有效機位資料 · ":"更新未完整成功 · "):"";
+  banner.textContent=network+" · "+warning+status+" ｜ "+terrain;
+  banner.style.color=available&&isBrowserOnline&&!warning?"#34d399":"#fbbf24";
 }
 
 let spotCompareRequestSerial = 0, compareTask;
@@ -377,6 +371,7 @@ function forceReloadWeather() {
 
 
 function renderHourlyWeather(cacheOnly=false) {
+  updateDataModeBanner();
   showReading(cacheOnly);
   renderMapWind();
   const titleEl = document.getElementById("photoConditionTitle");
