@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   <link rel="stylesheet" href="./css/base.css?v=20261220layer">
-<link rel="stylesheet" href="./css/mobile-reader.css?v=20261222camerasametab">
+<link rel="stylesheet" href="./css/mobile-reader.css?v=20261222camera-tab">
 <link rel="stylesheet" href="./css/overlays.css?v=20261220cctv"><link rel="stylesheet" href="./css/outlook.css?v=20261220railnotice"><link rel="stylesheet" href="./css/map-controls.css?v=20261220layer"></head>
 <body class="mobile-tab-map spot-map-wide">
 
@@ -27,7 +27,7 @@
     </section>
     <div class="readTools split-date"><input type="date" aria-label="選擇日期" id="readDate" onchange="chooseDay(this.value)"><input type="time" aria-label="選擇時間" id="readTime" onchange="chooseHour(this.value)"></div>
     <div class="panel-header">
-      <div><h1>TW-SunSurveyor</h1><div id="appVersion" class="stat-label" style="font-size:14px;line-height:1.4;">v0.9.0-beta.21 · 測試版</div></div>
+      <div><h1>TW-SunSurveyor</h1><div id="appVersion" class="stat-label" style="font-size:14px;line-height:1.4;">v0.9.0-beta.22 · 測試版</div></div>
       <div style="display:flex;gap:5px;">
         <button class="btn-tool" id="btnLocateTop" onclick="smartLocateUser()">📍 定位</button>
         <button class="btn-tool" onclick="toggleRedNight()">🔴 紅光</button>
@@ -125,14 +125,7 @@
 </details>
 <h2 class="readTitle">逐時預報</h2><div id="hourRows" class="readScroll"></div>
 <h2 class="readTitle">未來七天</h2><div class="readMeta">點日期看逐時預報 · 圖示取當日最劇烈天氣；最高降雨機率是單一整點的最大值，不代表全天降雨機率或下雨時長。</div><div id="weekRows"></div>
-<details id="liveCameraPanel" class="readCard" ontoggle="renderLiveCameraPanel()">
-  <summary>即時影像</summary>
-  <p class="readMeta">點選後在此分頁開啟官方影像，按返回即可回到預報；不載入影片。來源中斷時請以官方頁面狀態為準。</p>
-  <div class="live-camera-label">地區</div><div id="liveCameraRegions" class="live-camera-filters" role="group" aria-label="即時影像地區篩選"></div>
-  <div class="live-camera-label">畫面用途</div><div id="liveCameraKinds" class="live-camera-filters" role="group" aria-label="即時影像用途篩選"></div>
-  <div id="liveCameraStatus" class="readMeta" role="status">展開後顯示官方影像入口。</div>
-  <div id="liveCameraList" class="live-camera-list"></div>
-</details>
+
 <button class="readerBtn" onclick="forceReloadWeather()">更新機位預報</button>
     <div class="section-title">
       <span>📡 中央氣象署 (CWA) 鄰近測站實測</span>
@@ -199,6 +192,14 @@
       </div>
     </div>
 </details>
+</section>
+<section data-page="camera" id="liveCameraPanel">
+  <h2 class="readTitle">即時影像</h2>
+  <p class="readMeta">選擇地區和畫面用途，再點官方影像。官方頁會在此分頁開啟；按返回回到預報。影片不會載入本頁。</p>
+  <div class="live-camera-label">地區</div><div id="liveCameraRegions" class="live-camera-filters" role="group" aria-label="即時影像地區篩選"></div>
+  <div class="live-camera-label">畫面用途</div><div id="liveCameraKinds" class="live-camera-filters" role="group" aria-label="即時影像用途篩選"></div>
+  <div id="liveCameraStatus" class="readMeta" role="status">選擇「即時影像」後載入官方入口。</div>
+  <div id="liveCameraList" class="live-camera-list"></div>
 </section>
 <section data-page="astro">    <details class="astro-legend" id="mapAstroLegend">
       <summary>天體方位與仰角</summary>
@@ -622,7 +623,7 @@
 </div>
 
 <!-- 底部時間軸控制列 -->
-<nav id="readingNav" aria-label="主要功能"><button data-tab="weather" onclick="readTab('weather')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18a4 4 0 0 1 0-8 7 7 0 0 1 13 2 3 3 0 1 1 1 6Z"/></svg>天氣</button><button data-tab="cloud" onclick="readTab('cloud')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12L20 4M4 5l15 15A11 11 0 0 1 4 5ZM9 17l-3 5h12"/></svg>雲圖</button><button data-tab="map" onclick="readTab('map')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6l7-3 6 3 7-3v15l-7 3-6-3-7 3ZM9 3v15m6-12v15"/></svg>地圖</button><button data-tab="astro" onclick="readTab('astro')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12Z"/></svg>天文</button><button data-tab="photo" onclick="readTab('photo')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 7h5l2-3h6l2 3h5v13H2ZM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0"/></svg><span>拍攝條件</span></button></nav>
+<nav id="readingNav" aria-label="主要功能"><button data-tab="weather" onclick="readTab('weather')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18a4 4 0 0 1 0-8 7 7 0 0 1 13 2 3 3 0 1 1 1 6Z"/></svg>天氣</button><button data-tab="cloud" onclick="readTab('cloud')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12L20 4M4 5l15 15A11 11 0 0 1 4 5ZM9 17l-3 5h12"/></svg>雲圖</button><button data-tab="map" onclick="readTab('map')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6l7-3 6 3 7-3v15l-7 3-6-3-7 3ZM9 3v15m6-12v15"/></svg>地圖</button><button data-tab="astro" onclick="readTab('astro')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12Z"/></svg>天文</button><button data-tab="photo" onclick="readTab('photo')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 7h5l2-3h6l2 3h5v13H2ZM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0"/></svg><span>拍攝條件</span><button data-tab="camera" aria-label="即時影像" onclick="readTab('camera')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4v13H3ZM12 11a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z"/></svg><span>即時影像</span></button></button></nav>
 <div class="timeline-bar">
   <div class="timeline-inner">
     <div class="mobile-tab-bar">
@@ -765,7 +766,7 @@
 <div id="settingsModal" class="modal-backdrop">
   <div class="modal-card">
     <div class="modal-title">⚙️ 進階設定與機位管理</div>
-    <div id="settingsAppVersion" class="stat-label" style="font-size:14px;line-height:1.4;margin-bottom:12px;">v0.9.0-beta.21 · 測試版</div>
+    <div id="settingsAppVersion" class="stat-label" style="font-size:14px;line-height:1.4;margin-bottom:12px;">v0.9.0-beta.22 · 測試版</div>
     <div id="privateApiInfo" hidden class="stat-label" style="margin-bottom:12px;">
       私人帳號模式：CWA、AI 與選用 TDX 由後端管理，不需輸入金鑰。
       <button id="privateStatusCheck" type="button" class="readerBtn" onclick="checkPrivateStatus()">檢查後端設定</button>
@@ -951,6 +952,6 @@
 <script src="./js/ui/outlook.js?v=20261220calendarintegrity"></script>
 <script src="./js/app/main.js?v=20261222demguard"></script>
 <script src="./js/ui/framing.js?v=20261219ui"></script>
-<script src="./js/ui/live-cameras.js?v=20261222camerasametab"></script>
+<script src="./js/ui/live-cameras.js?v=20261222camera-tab"></script>
 </body>
 </html>
