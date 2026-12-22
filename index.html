@@ -27,7 +27,7 @@
     </section>
     <div class="readTools split-date"><input type="date" aria-label="選擇日期" id="readDate" onchange="chooseDay(this.value)"><input type="time" aria-label="選擇時間" id="readTime" onchange="chooseHour(this.value)"></div>
     <div class="panel-header">
-      <div><h1>TW-SunSurveyor</h1><div id="appVersion" class="stat-label" style="font-size:14px;line-height:1.4;">v0.9.0-beta.13 · 測試版</div></div>
+      <div><h1>TW-SunSurveyor</h1><div id="appVersion" class="stat-label" style="font-size:14px;line-height:1.4;">v0.9.0-beta.14 · 測試版</div></div>
       <div style="display:flex;gap:5px;">
         <button class="btn-tool" id="btnLocateTop" onclick="smartLocateUser()">📍 定位</button>
         <button class="btn-tool" onclick="toggleRedNight()">🔴 紅光</button>
@@ -262,7 +262,7 @@
   </div>
   <div id="validationStatus" class="readMeta" role="status"></div><div id="validationCount" class="readMeta"></div><details class="readCard">
     <summary>預報與實際觀測對照</summary>
-    <p class="readMeta">每機位、時段、題材及來源只統計最早保存的一份預報，未登記不以未出景計。分開顯示 24 小時內及更早的預報；有風險者另列。80 分為對照門檻，不是出景機率。兩來源可能來自同一場景，勿合計；自願抽樣不能當成整體準確率。</p>
+    <p class="readMeta">每機位、時段、題材及來源只統計最早保存的一份預報，未登記不以未出景計。按預報取得時間距時段開始的提前量分為 24 小時內及超過 24 小時（非保存時間、非模式發報時間）；有風險者另列。80 分為對照門檻，不是出景機率。兩來源可能來自同一場景，勿合計；自願抽樣不能當成整體準確率。</p>
     <div id="validationSummary" aria-live="polite"></div>
   </details><div id="validationRows"></div>
 </details>
@@ -757,7 +757,7 @@
 <div id="settingsModal" class="modal-backdrop">
   <div class="modal-card">
     <div class="modal-title">⚙️ 進階設定與機位管理</div>
-    <div id="settingsAppVersion" class="stat-label" style="font-size:14px;line-height:1.4;margin-bottom:12px;">v0.9.0-beta.13 · 測試版</div>
+    <div id="settingsAppVersion" class="stat-label" style="font-size:14px;line-height:1.4;margin-bottom:12px;">v0.9.0-beta.14 · 測試版</div>
     <div id="privateApiInfo" hidden class="stat-label" style="margin-bottom:12px;">
       私人帳號模式：CWA、AI 與選用 TDX 由後端管理，不需輸入金鑰。
       <button id="privateStatusCheck" type="button" class="readerBtn" onclick="checkPrivateStatus()">檢查後端設定</button>
@@ -930,8 +930,8 @@
 </dialog>
 <script src="./js/photo/outlook-data.js?v=20261219outlook2"></script>
 <script src="./js/data/outlines.js?v=20261219ui"></script>
-<script src="./js/photo/validation.js?v=20261220validationstats"></script>
-<script src="./js/ui/validation.js?v=20261221validationimport"></script>
+<script src="./js/photo/validation.js?v=20261222validationlead"></script>
+<script src="./js/ui/validation.js?v=20261222validationlead"></script>
 <script src="./js/photo/rail.js?v=20261220railnotice"></script>
 <script src="./js/photo/road.js?v=20261220road"></script>
 <script src="./js/ui/road.js?v=20261220road"></script>
