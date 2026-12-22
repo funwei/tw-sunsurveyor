@@ -111,11 +111,17 @@ function readerWeatherValue(k,v,u){
  const range=ranges[k];
  return Number.isFinite(v)&&(!range||(v>=range[0]&&v<=range[1]))?Number(v.toFixed(1))+u:"—";
 }
+function forecastHourState(w,targetHour){
+ const source=w?._source==="MET Norway"?"MET Norway":"Open-Meteo · ECMWF IFS";
+ if(!freshForecast(w))return w?"預報資料過期，已隱藏舊數值":"尚未取得預報";
+ if(hasForecastHour(w,targetHour))return source;
+ return source+" · 該時段缺資料"+(!isBrowserOnline?"（離線）":Date.now()<openMeteoCooldownUntil?"（限流冷卻中）":"，可手動更新機位預報");
+}
 function renderCompactWeather(w,date,clock){
  const hour=clock.slice(0,2)+":00",i=w?.time?.indexOf(date+"T"+hour)??-1;
  const fresh=freshForecast(w),valid=fresh&&i>=0;
  rd("compactSpot").textContent=planner.spot.label;
- rd("compactForecastState").textContent=(!isBrowserOnline?"離線 · ":"")+(isBrowserOnline&&typeof activeWeatherRequest!=="undefined"&&activeWeatherRequest?.revision===weatherRevision?"更新中 · ":lastWxErrorMsg&&isBrowserOnline?(fresh?"更新未完整成功 · 保留有效資料 · ":"更新未完整成功 · "):"")+date+" "+hour+" 預報 · "+(!fresh?(w?"資料過期":"尚無資料"):i<0?"該時段缺資料":w._source==="MET Norway"?"MET Norway":"Open-Meteo");
+ rd("compactForecastState").textContent=(!isBrowserOnline?"離線 · ":"")+(isBrowserOnline&&typeof activeWeatherRequest!=="undefined"&&activeWeatherRequest?.revision===weatherRevision?"更新中 · ":lastWxErrorMsg&&isBrowserOnline?(fresh?"更新未完整成功 · 保留有效資料 · ":"更新未完整成功 · "):"")+date+" "+hour+" 預報 · "+forecastHourState(w,date+"T"+hour);
  const values=[["compactLow","cloud_cover_low","%",0,100],["compactMid","cloud_cover_mid","%",0,100],["compactHigh","cloud_cover_high","%",0,100],["compactRain","precipitation_probability","%",0,100],["compactWind","wind_speed_10m"," km/h",0,500]];
  for(const [id,key,unit,min,max] of values){
    const value=valid?w[key]?.[i]:null;
@@ -129,7 +135,8 @@ function showReading(cacheOnly=false){
  renderSpotComparePanel();
  renderMoonlessCalendar();
  const raw=currentWxData,fresh=freshForecast(raw),w=fresh?raw:null,now=new Date(Date.now()+28800000).toISOString().slice(0,10);
- const key=[date,clock,fresh,planner.spot.label,now,planner.spot.lat,planner.spot.lon,Number.isFinite(planner.spot.elev)?planner.spot.elev:'unknown'].join('/');
+ const hourState=forecastHourState(raw,date+"T"+hour+":00");
+ const key=[date,clock,fresh,hourState,planner.spot.label,now,planner.spot.lat,planner.spot.lon,Number.isFinite(planner.spot.elev)?planner.spot.elev:'unknown'].join('/');
  renderCompactWeather(raw,date,clock);
  renderRailLightPanel();
  renderAdvancedWeatherPanel();
@@ -146,7 +153,7 @@ function showReading(cacheOnly=false){
  const rs=ensureDailyAstroCache(date).sunRS;
  const dailyBrief=dayBrief(w,date);
  const sunBelow=getSunPosition(planner.spot.lat,planner.spot.lon,new Date(date+'T'+hour+':00:00+08:00')).alt<0;
- rd('readingNow').innerHTML='<div class="readHero"><div class="readMeta">📍 '+escapeHtmlStr(planner.spot.label)+' · '+planner.spot.lat.toFixed(4)+'°N, '+planner.spot.lon.toFixed(4)+'°E · 海拔 '+(Number.isFinite(planner.spot.elev)?planner.spot.elev+' m':'暫無資料')+'</div><div>'+date+'　'+hour+':00 預報</div><div style="margin-top:10px">'+skyLabel(w?.weather_code?.[i],sunBelow)+'</div><strong>'+value('temperature_2m',i,'°C')+'</strong><div>降雨機率 '+value('precipitation_probability',i,'%')+'　濕度 '+value('relative_humidity_2m',i,'%')+'</div><div class="readMeta">'+(i<0?(raw&&!fresh?'預報資料過期，已隱藏舊數值':'該時段暫無資料'):(w._source==='MET Norway'?'MET Norway':'Open-Meteo · '+(w._model||'ECMWF IFS'))+' · 台灣時間'+(w?._received?' · 取得於 '+new Date(w._received).toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false}):''))+'</div><div id="cwaObservationSummary" class="readMeta" role="status"></div><div class="readMeta"><div id="townWeekNow"></div>降雨機率為預報。鄰站累積雨量無法判斷此刻是否下雨。</div></div>'+
+ rd('readingNow').innerHTML='<div class="readHero"><div class="readMeta">📍 '+escapeHtmlStr(planner.spot.label)+' · '+planner.spot.lat.toFixed(4)+'°N, '+planner.spot.lon.toFixed(4)+'°E · 海拔 '+(Number.isFinite(planner.spot.elev)?planner.spot.elev+' m':'暫無資料')+'</div><div>'+date+'　'+hour+':00 預報</div><div style="margin-top:10px">'+skyLabel(w?.weather_code?.[i],sunBelow)+'</div><strong>'+value('temperature_2m',i,'°C')+'</strong><div>降雨機率 '+value('precipitation_probability',i,'%')+'　濕度 '+value('relative_humidity_2m',i,'%')+'</div><div class="readMeta">'+(hourState+' · 台灣時間'+(w?._received?' · 取得於 '+new Date(w._received).toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false}):''))+'</div><div id="cwaObservationSummary" class="readMeta" role="status"></div><div class="readMeta"><div id="townWeekNow"></div>降雨機率為預報。鄰站累積雨量無法判斷此刻是否下雨。</div></div>'+
  '<div id="cloudSeaBadge" class="readCard cloud-sea-card" role="status" hidden></div><div id="homeLight"></div><div class="readCard">'+metric('低雲','cloud_cover_low','%')+metric('中雲','cloud_cover_mid','%')+metric('高雲','cloud_cover_high','%')+metric('風速','wind_speed_10m',' km/h')+metric('陣風','wind_gusts_10m',' km/h')+'<div class="readPair"><span>風向（來向）</span><b>'+windDirectionText(w?.wind_direction_10m?.[i],w?.wind_speed_10m?.[i])+'</b></div>'+metric('小時降水量','precipitation',' mm')+metric('能見度','visibility',' km')+metric('露點'+(w?._source==='MET Norway'?'（推估）':''),'dew_point_2m','°C')+'</div>';
  updateCwaObservationSummary();
  if(cacheOnly)renderCwaTownCache(date,clock);else updateTownNow(date,clock);
