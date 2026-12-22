@@ -2,6 +2,8 @@
 let validationRows=[];
 const validationLabels={dawn:"晨光",dusk:"夕光",night:"銀河",fire:"火燒雲",sea:"雲海",astro:"銀河",
   "seen":"觀察到","not-seen":"未觀察到","uncertain":"無法確認"};
+const validationEvidenceLabels={"unknown":"未指定","in-person":"現場目視","photo":"照片紀錄","public-camera":"公開監視影像"};
+const validationLocalInput=ms=>new Date(ms+28800000).toISOString().slice(0,16);
 const validationSources={"om-summary":"Open-Meteo 全台摘要","om-point":"Open-Meteo 單點預報"};
 function validationCaptureMessage(input){
   const record=validationCapture(input);
@@ -60,7 +62,31 @@ function renderValidationJournal(){
       };
       label.append(select);card.append(label);
       const observation=r.observations[kind];
-      if(observation)card.append(make("small",validationLabels[kind]+"觀測登記："+twStamp(observation.logged)+"（台灣時間）"));
+      if(observation){
+        card.append(make("small",validationLabels[kind]+"觀測登記："+twStamp(observation.logged)+"（台灣時間）"),
+          make("small","實際觀測："+(observation.observed===null?"未提供":twStamp(observation.observed))+" · 證據來源："+validationEvidenceLabels[observation.evidence]));
+        const actual=document.createElement("input"),evidence=document.createElement("select");
+        const timeLabel=make("label","實際觀測時間（台灣時間，選填） ");
+        actual.type="datetime-local";
+        const window=validationWindow(r.date,r.minute,r.period);
+        actual.min=validationLocalInput(window.start);
+        actual.max=validationLocalInput(window.end);
+        actual.value=observation.observed===null?"":validationLocalInput(observation.observed);
+        timeLabel.append(actual);card.append(timeLabel);
+        const evidenceLabel=make("label","證據來源（選填） ");
+        evidence.append(...VALIDATION_EVIDENCE.map(k=>new Option(validationEvidenceLabels[k],k)));
+        evidence.value=observation.evidence;
+        evidenceLabel.append(evidence);card.append(evidenceLabel);
+        const save=make("button","儲存觀測時間及來源"),status=make("small","");
+        save.type="button";save.className="btn-tool";status.setAttribute("role","status");
+        save.onclick=()=>{
+          const observed=actual.value?Date.parse(actual.value+":00+08:00"):null;
+          const next=validationRecord({...r,observations:{...r.observations,[kind]:{...observation,observed,evidence:evidence.value}}});
+          if(!next){status.textContent="未保存：實際時間須位於此預報時段內。";return}
+          validationRows=validationRows.map(x=>x===r?next:x);renderValidationJournal();
+        };
+        card.append(save,status);
+      }
     }
     const remove=make("button","移除此筆暫存");remove.type="button";remove.className="btn-tool";
     remove.onclick=()=>{validationRows=validationRows.filter(x=>x!==r);renderValidationJournal()};
