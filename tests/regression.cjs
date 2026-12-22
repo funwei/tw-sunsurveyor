@@ -277,6 +277,32 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
     });
     console.log("PASS: minute tick updates both CWA views and expired forecast without API traffic");
     assert.equal(jmaRequests.length,0,"JMA must be manual");
+    await p.evaluate(async()=>{
+      const original=getTerrainHorizonForAz,originalFetch=safeOpenMeteoFetch;
+      const {lat,lon,elev}=planner.spot,day=planner.date;
+      const when=new Date(Date.parse(day+"T00:00:00+08:00")+planner.minutes*60000);
+      const az=Number(rd("camAzSlider").value);
+      const key="100km1_"+lat.toFixed(3)+"_"+lon.toFixed(3)+"_91",saved=demCache.get(key);
+      try{
+        let rejectOld,finish;
+        const old=new Promise((_,reject)=>rejectOld=reject);
+        getTerrainHorizonForAz=()=>old;
+        const prior=updateDirectionalDemAnalytics(lat,lon,elev,when,day,{az:10},{az:20});
+        demCache.delete(key);
+        safeOpenMeteoFetch=()=>new Promise(resolve=>finish=resolve);
+        rd("ridgeAngleText").textContent="old";
+        const pending=computeTerrainHorizon(lat,lon,elev,91);
+        if(rd("ridgeAngleText").textContent!=="—"||rd("demProfileSvg").childElementCount)throw Error("old terrain while awaiting new profile");
+        rd("effectiveSunText").textContent="new";
+        rejectOld(Error("obsolete direction"));await prior;
+        if(rd("effectiveSunText").textContent!=="new")throw Error("obsolete terrain error overwrote new selection");
+        finish({});await pending;
+      }finally{
+        getTerrainHorizonForAz=original;safeOpenMeteoFetch=originalFetch;
+        if(saved)demCache.set(key,saved);
+        await computeTerrainHorizon(lat,lon,elev,az);
+      }
+    });
     const viewport=p.viewportSize();
     await p.setViewportSize({width:390,height:844});
     await p.evaluate(()=>openSettingsModal());
