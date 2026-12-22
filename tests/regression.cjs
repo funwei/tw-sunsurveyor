@@ -270,6 +270,7 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
         loadCwaWeekForecast=async()=>{calls++;throw Error("timer must not request CWA")};
         w._received=Date.now()-1800001;
         refreshReadingTime();
+        if(!rd("dataModeBanner").textContent.includes("過期"))throw Error("expired weather banner after resume");
         if(calls||!rd("compactForecastState").textContent.includes("資料過期"))throw Error("timer fetched town forecast when point forecast expired");
         if(rd("townWeekNow").textContent.includes("載入中"))throw Error("cache-only town view incorrectly loading");
       }finally{loadCwaWeekForecast=original;w._received=received;renderHourlyWeather()}
@@ -1143,6 +1144,7 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
         openMeteoCooldownUntil=0;missingHourAttempts.delete(key);
         wxCache.set(key,prior);currentWxData=prior;planner.selectTime(future,17*60+40);
         renderHourlyWeather();
+        if(!rd("dataModeBanner").textContent.includes("MET Norway · 該時段缺資料"))throw Error("banner reports missing hour as ready");
         if(!rd("readingNow").textContent.includes("MET Norway · 該時段缺資料")||!rd("readingNow").textContent.includes("手動更新機位預報")||rd("readingNow").textContent.includes("21°C"))throw Error("sparse hour status");
         window.fetch=async(url,options)=>{
           const u=new URL(String(url));
@@ -1154,6 +1156,7 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
         };
         chooseDay(future);
         if(activeWeatherRequest)await activeWeatherRequest.promise;
+        if(!rd("dataModeBanner").textContent.includes("Open-Meteo · ECMWF IFS")||rd("dataModeBanner").textContent.includes("缺資料"))throw Error("banner did not recover with IFS");
         if(calls!==1||!rd("readingNow").textContent.includes("17.5°C")||!rd("readingNow").textContent.includes("Open-Meteo · ECMWF IFS"))throw Error("future hour did not recover");
         chooseDay(future);
         if(activeWeatherRequest)await activeWeatherRequest.promise;
