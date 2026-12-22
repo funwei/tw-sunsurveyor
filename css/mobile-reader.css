@@ -1,6 +1,6 @@
 
 :root{--read:18px;--dock:calc(69px + var(--safe-bottom));--mint:#67e8cc;--read-panel:#0a1323;--time-height:100px}
-#readingNav{position:fixed;z-index:var(--layer-nav);bottom:0;left:0;right:0;background:#0c1729;border-top:1px solid #34445b;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));padding:5px max(4px,calc((100vw - 780px)/2)) var(--safe-bottom);height:var(--dock)}
+#readingNav{position:fixed;z-index:var(--layer-nav);bottom:0;left:0;right:0;background:#0c1729;border-top:1px solid #34445b;display:grid;grid-template-columns:repeat(5,1fr);padding:5px max(4px,calc((100vw - 780px)/2)) var(--safe-bottom);height:var(--dock)}
 #readingNav button,.readerBtn,#weekRows button{background:transparent;color:#ccd8e8;border:0;border-radius:12px;font:inherit;cursor:pointer;min-height:48px}
 #readingNav button{font-size:clamp(16px,var(--read),19px);font-weight:650;display:grid;justify-items:center;align-content:center;gap:3px}
 #readingNav svg{width:23px;height:23px;stroke:currentColor;stroke-width:1.8;fill:none;stroke-linejoin:round;stroke-linecap:round}
@@ -96,19 +96,3 @@ body:not(.red-night) .cloud-sea-card[data-level="orange"]{border-inline-start-co
 #readerMapToggle{display:block;width:100%;margin:0 0 8px}
 body.reader-map-folded[data-view]:not([data-view=map]) .app-layout{grid-template-areas:"data";grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
 body.reader-map-folded[data-view]:not([data-view=map]) .visual-stage{display:none!important}
-
-/* On-demand official scenic/live camera catalogue; no media loaded in this page. */
-.live-camera-label{font-size:14px;font-weight:700;color:#cbd5e1;margin:10px 0 4px}
-.live-camera-filters{display:flex;gap:7px;overflow-x:auto;overscroll-behavior-x:contain;padding:3px 1px 7px;scrollbar-width:thin}
-.live-camera-filter{flex:0 0 auto;min-height:40px;padding:0 13px;border:1px solid #475569;border-radius:999px;background:#172033;color:#e2e8f0;font:inherit;font-size:14px;white-space:nowrap}
-.live-camera-filter[aria-pressed=true]{background:#99f6e4;border-color:#99f6e4;color:#0f2926;font-weight:700}
-.live-camera-list{display:grid;grid-template-columns:minmax(0,1fr);gap:9px;margin-top:8px}
-.live-camera-card{min-width:0;padding:12px;border:1px solid #334155;border-radius:12px;background:#101a2b}
-.live-camera-name{display:block;font-size:17px;color:#f1f5f9}
-.live-camera-place,.live-camera-source{margin-top:4px;color:#cbd5e1;font-size:14px;line-height:1.45}
-.live-camera-source{color:#a8b7ca;font-size:13px}
-.live-camera-link{display:inline-flex;align-items:center;justify-content:center;min-height:40px;margin-top:10px;padding:7px 12px;text-decoration:none}
-@media(min-width:720px){.live-camera-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
-
-#readingNav button[data-tab="camera"]{font-size:clamp(11px,3.1vw,14px);padding-inline:1px;white-space:nowrap}
-#readingNav button[data-tab="camera"] span{font-size:inherit}
