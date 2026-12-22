@@ -4,6 +4,9 @@ const planner = (() => {
   const minute = document.getElementById("minuteSlider");
   let spot;
   function selectSpot(lat, lon, elev, label) {
+    // JMA is an explicit query for the previous coordinates, not a background task.
+    // The initial selection precedes the JMA script; only cancel on an actual change.
+    if (spot && (lat !== spot.lat || lon !== spot.lon)) cancelJmaComparison();
     spot = Object.freeze({
       lat,
       lon,

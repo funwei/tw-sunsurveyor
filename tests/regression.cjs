@@ -308,6 +308,46 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
       }finally{planner.selectSpot(original.lat,original.lon,original.elev,original.label);renderCwaTownCache()}
     });
     assert.equal(jmaRequests.length,1,"unsupported point or repaint issued JMA request");
+    // Use controlled delayed responses, including an abort-insensitive transport,
+    // to exercise the actual shared planner selection path without extra API traffic.
+    await p.evaluate(async()=>{
+      const original=planner.spot,originalFetch=safeJmaFetch,online=isBrowserOnline;
+      const originalKey=weatherPointKey(original.lat,original.lon),originalCache=jmaCompareCache.get(originalKey);
+      const a={lat:25.115,lon:121.615},b={lat:25.125,lon:121.625};
+      const aKey=weatherPointKey(a.lat,a.lon),bKey=weatherPointKey(b.lat,b.lon),calls=[];
+      try{
+        safeJmaFetch=(_url,_timeout,signal)=>new Promise((resolve,reject)=>calls.push({signal,resolve,reject}));
+        planner.selectSpot(a.lat,a.lon,100,"測試機位 A");
+        const first=loadJmaComparison(),taskA=jmaCompareFlight;
+        if(calls.length!==1||!taskA||taskA.key!==aKey)throw Error("JMA A did not start");
+        planner.selectSpot(a.lat,a.lon,200,"更新同機位海拔");
+        if(jmaCompareFlight!==taskA||calls[0].signal.aborted)throw Error("same coordinates cancelled JMA");
+        planner.selectSpot(b.lat,b.lon,100,"測試機位 B");
+        renderCwaTownCache();
+        if(!calls[0].signal.aborted||jmaCompareFlight!==null||calls.length!==1)throw Error("switch alone did not cancel JMA immediately");
+        if(rd("jmaForecastPanel").textContent.includes("載入中")||!rd("jmaForecastPanel").textContent.includes("尚未查詢"))throw Error("old JMA loading state at B");
+        const second=loadJmaComparison(),taskB=jmaCompareFlight;
+        if(calls.length!==2||!taskB||taskB.key!==bKey)throw Error("explicit JMA B did not start");
+        calls[0].resolve({}); // deliberately arrives after cancellation
+        await first;
+        if(jmaCompareFlight!==taskB||jmaCompareCache.has(aKey)||jmaCompareErrors.has(aKey))throw Error("late JMA A altered active request or cache");
+        planner.selectSpot(original.lat,original.lon,original.elev,original.label);
+        if(!calls[1].signal.aborted||jmaCompareFlight!==null)throw Error("JMA B not cancelled on return");
+        calls[1].reject(Error("cancelled transport"));
+        await second;
+        if(jmaCompareErrors.has(bKey)||jmaCompareCache.has(bKey)||jmaCompareCache.get(originalKey)!==originalCache)throw Error("cancelled JMA B altered cache or errors");
+        planner.selectSpot(a.lat,a.lon,100,"測試離線");
+        isBrowserOnline=false;
+        await loadJmaComparison();
+        if(calls.length!==2||jmaCompareFlight)throw Error("offline JMA issued request");
+      }finally{
+        safeJmaFetch=originalFetch;isBrowserOnline=online;
+        planner.selectSpot(original.lat,original.lon,original.elev,original.label);
+        renderCwaTownCache();
+      }
+    });
+    assert.equal(jmaRequests.length,1,"race regression must not add API requests");
+    console.log("PASS: JMA selection cancellation, late response isolation, same-point elevation and offline guard");
     await p.setViewportSize(viewport);
     console.log("PASS: JMA explicit query, mobile comparison, no background or out-of-domain traffic ("+(liveJmaCheck?"live API / Chromium CORS":"mocked API")+")");
     await p.evaluate(()=>{

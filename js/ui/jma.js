@@ -2,6 +2,11 @@
 const JMA_FIELDS=["temperature_2m","relative_humidity_2m","precipitation","cloud_cover","cloud_cover_low","cloud_cover_mid","cloud_cover_high","wind_speed_10m","wind_direction_10m"];
 const jmaCompareCache=new Map(),jmaCompareErrors=new Map();
 let jmaCompareFlight=null,jmaCooldownUntil=0;
+function cancelJmaComparison(){
+  const task=jmaCompareFlight;
+  jmaCompareFlight=null;
+  task?.controller.abort();
+}
 // Respect the primary provider's existing cooldown, but never mutate it.
 function jmaCooldownDeadline(){
   return Math.max(jmaCooldownUntil,openMeteoCooldownUntil);
@@ -75,7 +80,7 @@ async function loadJmaComparison(){
   const {lat,lon}=planner.spot,key=weatherPointKey(lat,lon);
   if(!jmaDomain(lat,lon)||!isBrowserOnline||freshJmaComparison(jmaCompareCache.get(key))||jmaCompareFlight?.key===key||
      Date.now()<(jmaCompareErrors.get(key)?.until||0)||Date.now()<jmaCooldownDeadline())return;
-  jmaCompareFlight?.controller.abort();
+  cancelJmaComparison();
   const task={key,controller:new AbortController()};
   jmaCompareFlight=task;jmaCompareErrors.delete(key);renderJmaComparisonPanel();
   try{
