@@ -123,7 +123,7 @@ function switchMobileTab(tab) {
     btnData.classList.remove("active");
     syncSpotMapLayout();
     setTimeout(() => {
-      if (map && visualMode === "map") map.invalidateSize();
+      invalidateVisibleMapSize();
       updateAll(true);
     }, 60);
   }

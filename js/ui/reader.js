@@ -13,7 +13,7 @@ function syncReaderMap(){
 function toggleReaderMap(){
  closeMapPanels();readerMapFolded=!readerMapFolded;syncReaderMap();
  try{localStorage.setItem('tw_reader_map_folded',readerMapFolded?'1':'0')}catch{}
- if(!readerMapFolded)requestAnimationFrame(()=>map.invalidateSize({pan:false}));
+ if(!readerMapFolded)requestAnimationFrame(invalidateVisibleMapSize);
 }
 function readTab(v){
  if(v==='cloud'){openCamModal('cwa_sat');return}
@@ -24,7 +24,7 @@ function readTab(v){
  document.querySelectorAll('#readingNav button').forEach(b=>b.setAttribute('aria-current',b.dataset.tab===v?'page':'false'));
  document.querySelector('.control-panel').scrollTop=0;
  switchMobileTab(v==='map'?'map':'data');
- if(v==='map'||!readerMapFolded)requestAnimationFrame(()=>map.invalidateSize({pan:false}));
+ if(v==='map'||!readerMapFolded)requestAnimationFrame(invalidateVisibleMapSize);
  if(v==='weather'){renderRoadPanel();renderParkingPanel()}
  if(v==='astro')renderMoonlessCalendar();
  if(v==='photo'){renderSpotComparePanel();renderFireCloudPanel();renderRailPanel();renderRailLightPanel()}
