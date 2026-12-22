@@ -783,19 +783,54 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
         if(rd("compactLow").textContent!=="—"||rd("compactVisibility").textContent!=="—"||!rd("compactForecastState").textContent.includes("過期"))throw Error("split stale value");
         renderCompactWeather(currentWxData,planner.date,planner.clock);
       });
+      // Preserve the user's manually panned view as well as the underlying
+      // selected (potentially GPS) coordinates across every shared-map layout.
+      const oldMapView=await p.evaluate(()=>({center:map.getCenter(),zoom:map.getZoom()}));
+      const anchor=await p.evaluate(()=>{
+        map.setView([planner.spot.lat+0.008,planner.spot.lon+0.006],15,{animate:false});
+        const center=map.getCenter(),spot=planner.spot,marker=observerMarker.getLatLng();
+        return {center:{lat:center.lat,lng:center.lng},zoom:map.getZoom(),spot:[spot.lat,spot.lon],marker:[marker.lat,marker.lng]};
+      });
+      const checkMapAnchor=async(label)=>{
+        await p.waitForFunction(()=>{
+          const el=rd("mapContainer"),size=map.getSize();
+          return el.clientWidth>0&&el.clientHeight>0&&size.x===el.clientWidth&&size.y===el.clientHeight;
+        });
+        // Include the deferred mobile-tab refresh, not merely the first frame.
+        await p.waitForTimeout(100);
+        const actual=await p.evaluate(({center,zoom})=>{
+          const now=map.getCenter(),spot=planner.spot,marker=observerMarker.getLatLng();
+          return {shift:map.project(now,zoom).distanceTo(map.project(center,zoom)),zoom:map.getZoom(),spot:[spot.lat,spot.lon],marker:[marker.lat,marker.lng]};
+        },anchor);
+        assert.ok(actual.shift<=3,label+" map center drift (pixels): "+actual.shift);
+        assert.equal(actual.zoom,anchor.zoom,label+" zoom changed");
+        assert.deepEqual(actual.spot,anchor.spot,label+" selected GPS/spot coordinates changed");
+        assert.deepEqual(actual.marker,anchor.marker,label+" observer marker moved");
+      };
       await p.click("#readerMapToggle");
       assert.equal(await p.locator("#visualStage").isVisible(),false);
       assert.equal(await p.locator("#readerMapToggle").getAttribute("aria-expanded"),"false");
       await p.click('[data-tab="astro"]');
       assert.equal(await p.locator("#visualStage").isVisible(),false);
+      await p.waitForTimeout(100);
+      const hiddenSize=await p.evaluate(()=>({x:map.getSize().x,y:map.getSize().y}));
+      assert.ok(hiddenSize.x>0&&hiddenSize.y>0,"folded map discarded its last visible size");
       await p.click('[data-tab="map"]');
       assert.equal(await p.locator("#visualStage").isVisible(),true);
+      await checkMapAnchor("folded data to map");
       await p.click('[data-tab="photo"]');
       assert.equal(await p.locator("#visualStage").isVisible(),false);
       await p.click("#readerMapToggle");
       assert.equal(await p.locator("#visualStage").isVisible(),true);
       assert.equal(await p.locator("#readerMapToggle").getAttribute("aria-expanded"),"true");
+      await checkMapAnchor("reopened shared map");
+      await p.click('[data-tab="weather"]');
+      await checkMapAnchor("weather");
+      await p.click('[data-tab="astro"]');
+      await checkMapAnchor("astro");
       await p.click('[data-tab="map"]');
+      await checkMapAnchor("full map");
+      await p.evaluate(({center,zoom})=>map.setView(center,zoom,{animate:false}),oldMapView);
       assert.equal(await p.locator(".control-panel").isVisible(),false);
       assert.equal(await p.locator("#foldBtn").isVisible(),true);
       // All timeline states reserve exactly the rendered height (incl. nav).
