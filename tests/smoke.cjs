@@ -44,6 +44,9 @@ run(src('js/ui/reader.js'));
  const freshForecast=w=>!!w?.fresh,renderSpotComparePanel=()=>{},renderMoonlessCalendar=()=>{},renderRailLightPanel=()=>{},renderAdvancedWeatherPanel=()=>{},ensureDailyAstroCache=()=>({sunRS:{}}),getSunPosition=()=>({alt:-20}),getMoonPosition=()=>({illum:0,isWaxing:true}),escapeHtmlStr=s=>s,updateCwaObservationSummary=()=>{},renderCwaTownCache=()=>{},renderTidePanel=()=>{},renderMarinePanel=()=>{},renderParkingPanel=()=>{};
  `,readerCtx);
  vm.runInContext(src('js/ui/common.js'),readerCtx);
+ vm.runInContext(src('js/api/forecast-schema.js'),readerCtx);
+ vm.runInContext(src('js/api/openmeteo.js'),readerCtx);
+ vm.runInContext('let openMeteoCooldownUntil=0;',readerCtx);
  vm.runInContext(src('js/ui/reader.js'),readerCtx);
  vm.runInContext('showReading(true);currentWxData={_received:1};showReading(true)',readerCtx);
  assert.match(vm.runInContext('nodes.get("readingNow").innerHTML',readerCtx),/預報資料過期/);
@@ -236,3 +239,5 @@ for(const [k,v,u] of [["precipitation_probability",101,"%"],["relative_humidity_
 assert.equal(run('readerWeatherValue("precipitation_probability",0,"%")'),"0%");
 assert.equal(run('readerWeatherValue("temperature_2m",-5,"°C")'),"-5°C");
 console.log("PASS: detailed reader numeric ranges and missing values");
+
+require('node:child_process').execFileSync(process.execPath,['tests/target-hour.cjs'],{stdio:'inherit'});
