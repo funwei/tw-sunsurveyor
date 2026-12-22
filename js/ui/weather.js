@@ -41,7 +41,8 @@ async function runWeatherForecast(lat,lon,probe,localKey,revision,signal,forceRe
   }
   if(!current())return;
   try{
-    const localData=local??await fetchHourlyWithFallback(lat,lon,{force:forceRefresh});
+    const targetHour=planner.date+"T"+planner.clock.slice(0,2)+":00";
+    const localData=local??await fetchHourlyWithFallback(lat,lon,{force:forceRefresh,targetHour});
     if(!current())return;
     currentWxData=localData;lastWxErrorMsg="";
     updateDataModeBanner();renderHourlyWeather();
