@@ -1,6 +1,6 @@
 
 :root{--read:18px;--dock:calc(69px + var(--safe-bottom));--mint:#67e8cc;--read-panel:#0a1323;--time-height:100px}
-#readingNav{position:fixed;z-index:var(--layer-nav);bottom:0;left:0;right:0;background:#0c1729;border-top:1px solid #34445b;display:grid;grid-template-columns:repeat(5,1fr);padding:5px max(4px,calc((100vw - 780px)/2)) var(--safe-bottom);height:var(--dock)}
+#readingNav{position:fixed;z-index:var(--layer-nav);bottom:0;left:0;right:0;background:#0c1729;border-top:1px solid #34445b;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));padding:5px max(4px,calc((100vw - 780px)/2)) var(--safe-bottom);height:var(--dock)}
 #readingNav button,.readerBtn,#weekRows button{background:transparent;color:#ccd8e8;border:0;border-radius:12px;font:inherit;cursor:pointer;min-height:48px}
 #readingNav button{font-size:clamp(16px,var(--read),19px);font-weight:650;display:grid;justify-items:center;align-content:center;gap:3px}
 #readingNav svg{width:23px;height:23px;stroke:currentColor;stroke-width:1.8;fill:none;stroke-linejoin:round;stroke-linecap:round}
@@ -109,3 +109,6 @@ body.reader-map-folded[data-view]:not([data-view=map]) .visual-stage{display:non
 .live-camera-source{color:#a8b7ca;font-size:13px}
 .live-camera-link{display:inline-flex;align-items:center;justify-content:center;min-height:40px;margin-top:10px;padding:7px 12px;text-decoration:none}
 @media(min-width:720px){.live-camera-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+#readingNav button[data-tab="camera"]{font-size:clamp(11px,3.1vw,14px);padding-inline:1px;white-space:nowrap}
+#readingNav button[data-tab="camera"] span{font-size:inherit}
