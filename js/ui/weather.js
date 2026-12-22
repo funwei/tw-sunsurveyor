@@ -22,6 +22,7 @@ async function runWeatherForecast(lat,lon,probe,localKey,revision,signal,forceRe
   renderCompactWeather(currentWxData,planner.date,planner.clock);
   if(forceRemote)remoteWxData=null;
   const remLat=probe?.lat,remLon=probe?.lon,remKey=probe?.key;
+  const targetHour=planner.date+"T"+planner.clock.slice(0,2)+":00";
   let local=null,remote=null;
   // Avoid launching a second batch while an individual request is already running.
   if(probe&&(forceRefresh||!wxCache.has(localKey))&&!wxInFlight.has(localKey)&&!wxInFlight.has(remKey)&&Date.now()>=openMeteoCooldownUntil&&isBrowserOnline){
@@ -34,20 +35,25 @@ async function runWeatherForecast(lat,lon,probe,localKey,revision,signal,forceRe
       const batch=await safeOpenMeteoFetch(batchUrl,8000,signal);
       if(!current())return;
       if(!Array.isArray(batch)||batch.length!==2)throw Error("預報批次數量不符");
-      try{local=normalizeOpenMeteo(batch[0],lat,lon);wxCache.set(localKey,local)}catch{}
-      try{remote=normalizeOpenMeteo(batch[1],remLat,remLon);wxCache.set(remKey,remote)}catch{}
+      try{
+        const candidate=normalizeOpenMeteo(batch[0],lat,lon);wxCache.set(localKey,candidate);
+        if(hasForecastHour(candidate,targetHour))local=candidate;
+      }catch{}
+      try{
+        const candidate=normalizeOpenMeteo(batch[1],remLat,remLon);wxCache.set(remKey,candidate);
+        if(hasForecastHour(candidate,targetHour))remote=candidate;
+      }catch{}
       if(local||remote)savePersistentCache(STORAGE_KEY_WX_CACHE,wxCache,25);
     }catch{}
   }
   if(!current())return;
   try{
-    const targetHour=planner.date+"T"+planner.clock.slice(0,2)+":00";
     const localData=local??await fetchHourlyWithFallback(lat,lon,{force:forceRefresh,targetHour});
     if(!current())return;
     currentWxData=localData;lastWxErrorMsg="";
     updateDataModeBanner();renderHourlyWeather();
     if(!probe)return;
-    const remoteData=remote??await fetchHourlyWithFallback(remLat,remLon,{force:forceRefresh});
+    const remoteData=remote??await fetchHourlyWithFallback(remLat,remLon,{force:forceRefresh,targetHour});
     if(!current())return;
     remoteWxData=remoteData;renderHourlyWeather();
   }catch(e){
