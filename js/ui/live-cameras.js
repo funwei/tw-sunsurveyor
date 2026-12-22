@@ -35,7 +35,7 @@
 
   function renderLiveCameraPanel() {
     const panel = document.getElementById("liveCameraPanel");
-    if (!panel || !panel.open) return;
+    if (!panel || panel.hidden) return;
     const regionBox = document.getElementById("liveCameraRegions");
     const kindBox = document.getElementById("liveCameraKinds");
     const list = document.getElementById("liveCameraList");
