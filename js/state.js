@@ -130,4 +130,7 @@ function chooseHour(v) {
   const [h, m] = v.split(":").map(Number);
   planner.selectTime(planner.date, h * 60 + m);
   updateAll(true);
+  const {lat,lon}=planner.spot,key=weatherPointKey(lat,lon);
+  if(canRetryMissingHour(key,wxCache.get(key),planner.date+"T"+planner.clock.slice(0,2)+":00"))
+    fetchWeatherForecast(lat,lon);
 }
