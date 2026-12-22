@@ -122,3 +122,17 @@ test("delayed import detects a newly logged conflicting observation without repl
   assert.equal(run("validationRows[0].observations.fire.state"),"seen");
   assert.match(status.textContent,/觀測結果衝突/);
 });
+
+test("24-hour lead is based on forecast receipt, not journal save time",()=>{
+  run(`const leadStart=validationWindow(input.date,input.minute,input.period).start;
+    const leadSaved=leadStart-24*3600000+60000;
+    const leadExactly=validationCapture({...input,received:leadStart-24*3600000},leadSaved);
+    const leadOver=validationCapture({...input,received:leadStart-24*3600000-1},leadSaved);
+    const leadUnder=validationCapture({...input,received:leadStart-24*3600000+1},leadSaved);`);
+  assert.ok(run("leadExactly && leadOver && leadUnder"));
+  assert.ok(run("leadStart-leadOver.saved<24*3600000"));
+  assert.equal(run("validationSummary([leadExactly],ended)[0].lead"),"within-day");
+  assert.equal(run("validationSummary([leadOver],ended)[0].lead"),"over-day");
+  assert.equal(run("validationSummary([leadUnder],ended)[0].lead"),"within-day");
+  assert.equal(run("validationSummary(validationParse(validationStringify([leadOver]),ended),ended)[0].lead"),"over-day");
+});

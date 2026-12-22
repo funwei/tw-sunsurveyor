@@ -103,8 +103,8 @@ function validationSummary(rows,now=Date.now()){
   const groups=new Map();
   for(const {r,kind} of chosen.values()){
     const window=validationWindow(r.date,r.minute,r.period);
-    const hours=(window.start-r.saved)/3600000;
-    const lead=hours<=24?"within-day":"over-day";
+    // Group by when the forecast was obtained, not when the user saved it.
+    const lead=window.start-r.received<=24*3600000?"within-day":"over-day";
     const key=[kind,r.source,r.method,lead].join("|");
     if(!groups.has(key)){
       const counts=()=>({seen:0,unseen:0,uncertain:0,unlogged:0,future:0});

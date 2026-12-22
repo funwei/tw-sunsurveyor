@@ -97,7 +97,7 @@ function renderValidationSummary(){
   for(const g of groups){
     const section=make("div","");section.className="validation-entry";
     section.append(make("strong",validationLabels[g.kind]+" · "+validationSources[g.source]),
-      make("small",g.lead==="within-day"?"時段開始前 24 小時內":"時段開始前超過 24 小時"));
+      make("small",g.lead==="within-day"?"預報取得於時段開始前 24 小時內":"預報取得於時段開始前超過 24 小時"));
     for(const [key,label] of [["high","80 分以上"],["low","未滿 80 分"],["risk","已知氣象／霧風險"]]){
       const b=g[key],total=Object.values(b).reduce((a,n)=>a+n,0);
       if(!total)continue;
