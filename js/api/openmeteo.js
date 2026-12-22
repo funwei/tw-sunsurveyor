@@ -119,12 +119,35 @@ async function fetchMetNorwayHourly(lat, lon) {
   return {...fields,_source:"MET Norway",_model:"MET Norway",_received:received,_forecastSchema:1,_requestLat:lat,_requestLon:lon,_daily:null};
 }
 
-async function fetchHourlyWithFallback(lat, lon, {force=false}={}) {
+// A fresh receipt does not guarantee the selected hour exists (particularly
+// in sparse MET Norway forecasts). Only exact validated samples count.
+function hasForecastHour(w, targetHour) {
+  const i=w?.time?.indexOf(targetHour)??-1;
+  return i>=0&&Object.keys(FORECAST_FIELDS).some(k=>forecastValue(k,w[k]?.[i])!==null);
+}
+const missingHourAttempts=new Map();
+function canRetryMissingHour(key,w,targetHour,now=Date.now()) {
+  if(!w||!targetHour||hasForecastHour(w,targetHour)||!isBrowserOnline||now<openMeteoCooldownUntil)return false;
+  const target=weatherLocalStamp(targetHour);
+  const today=Date.parse(new Date(now+28800000).toISOString().slice(0,10)+"T00:00Z");
+  // Do not query for dates outside the seven-day forecast, or repeatedly
+  // query when a model genuinely does not publish that hour.
+  return target!==null&&target>=today&&target<today+7*86400000&&
+    (!missingHourAttempts.has(key)||now-missingHourAttempts.get(key)>=SPOT_WEEK_CACHE_TTL);
+}
+async function fetchHourlyWithFallback(lat, lon, {force=false,targetHour=null}={}) {
   const cacheKey = weatherPointKey(lat, lon);
-  if ((!force||!isBrowserOnline) && wxCache.has(cacheKey)) return wxCache.get(cacheKey);
+  const cached=wxCache.get(cacheKey);
+  if (!isBrowserOnline&&cached) return cached;
   if (!isBrowserOnline) throw Error("離線，沒有有效快取");
   if (wxInFlight.has(cacheKey)) return wxInFlight.get(cacheKey);
-
+  const retryMissing=!force&&canRetryMissingHour(cacheKey,cached,targetHour);
+  if (!force&&cached&&!retryMissing) return cached;
+  if (retryMissing) {
+    missingHourAttempts.delete(cacheKey);
+    missingHourAttempts.set(cacheKey,Date.now());
+    while(missingHourAttempts.size>100)missingHourAttempts.delete(missingHourAttempts.keys().next().value);
+  }
   const reqPromise = (async () => {
     try {
       try {
@@ -139,6 +162,7 @@ async function fetchHourlyWithFallback(lat, lon, {force=false}={}) {
         // MET compact data that lacks the cloud layers and visibility needed
         // for photography. Keep the original receipt time and report failure.
         const previous = wxCache.get(cacheKey);
+        if (retryMissing) throw Error("指定整點補查失敗，保留原有效預報");
         if (previous?._source === "Open-Meteo")
           throw Error("Open-Meteo 更新失敗，保留原有效預報");
       }
