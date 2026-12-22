@@ -493,13 +493,12 @@ async function computeTerrainHorizon(lat, lon, observerElev, azDeg) {
   const active=()=>revision===demProfileRevision&&lat===planner.spot.lat&&lon===planner.spot.lon&&observerElev===planner.spot.elev;
   currentDemProfile=null;
   const statusTag = document.getElementById("demStatusTag");
+  for(const id of ["ridgeAngleText","effectiveSunText","clearanceDeltaText","heroRidgeClear"])
+    document.getElementById(id).textContent="—";
+  document.getElementById("demProfileSvg").replaceChildren();
+  updateDataModeBanner();
   if (!Number.isFinite(observerElev)) {
-    currentDemProfile = null;
     statusTag.textContent = "機位海拔未取得";
-    for (const id of ["ridgeAngleText", "effectiveSunText", "clearanceDeltaText", "heroRidgeClear"]) {
-      document.getElementById(id).textContent = "—";
-    }
-    document.getElementById("demProfileSvg").replaceChildren();
     return;
   }
   const bucketAz = ((Math.round(azDeg) % 360) + 360) % 360;
@@ -605,7 +604,12 @@ async function getTerrainHorizonForAz(lat, lon, observerElev, azDeg) {
   return { azDeg: az, maxAngleDeg: Math.max(0, maxAngleDeg), rawMaxAngleDeg: maxAngleDeg, ridgePoint };
 }
 
+let directionalRevision=0;
 async function updateDirectionalDemAnalytics(lat, lon, elev, utcDate, dateStr, currentSun, currentGc) {
+  const request=++directionalRevision,profile=demProfileRevision;
+  const current=()=>request===directionalRevision&&profile===demProfileRevision&&
+    lat===planner.spot.lat&&lon===planner.spot.lon&&elev===planner.spot.elev&&
+    dateStr===planner.date&&Date.parse(dateStr+"T00:00:00+08:00")+planner.minutes*60000===utcDate.getTime();
   const baseRiseSet = findDailyCrossing(lat, lon, dateStr, getSunPosition, -0.833);
   const riseAz = baseRiseSet.rise?.az ?? currentSun.az;
   const setAz = baseRiseSet.set?.az ?? currentSun.az;
@@ -618,17 +622,14 @@ async function updateDirectionalDemAnalytics(lat, lon, elev, utcDate, dateStr, c
       getTerrainHorizonForAz(lat, lon, elev, setAz)
     ]);
   } catch (e) {
+    if(!current())return;
     document.getElementById("effectiveSunText").textContent = "DEM 方向資料暫不可用";
     document.getElementById("clearanceDeltaText").textContent = "地形服務暫時無法回應；未以相機朝向代替太陽／銀心方位。";
     document.getElementById("heroRidgeClear").textContent = "—";
     return;
   }
   const [sunNowHorizon, gcHorizon, riseHorizon, setHorizon] = profiles;
-  const minsNow = planner.minutes;
-  const hhNow = String(Math.floor(minsNow / 60)).padStart(2, "0");
-  const mmNow = String(minsNow % 60).padStart(2, "0");
-  const selectedMsNow = Date.parse(`${dateStr}T${hhNow}:${mmNow}:00+08:00`);
-  if (lat !== planner.spot.lat || lon !== planner.spot.lon || dateStr !== planner.date || selectedMsNow !== utcDate.getTime()) return;
+  if(!current())return;
   if (!sunNowHorizon || !gcHorizon || !riseHorizon || !setHorizon) {
     document.getElementById("effectiveSunText").textContent = "DEM 方向資料暫不可用";
     document.getElementById("clearanceDeltaText").textContent = "太陽／銀心方向地形資料不完整，未以相機朝向代替。";
