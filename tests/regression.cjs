@@ -1273,7 +1273,9 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
     assert.ok(kenting.includes("墾丁觀海樓"));
     const safeLink=await p.locator("#liveCameraList a").first();
     assert.match(await safeLink.getAttribute("href"),/^https:\/\//);
-    assert.equal(await safeLink.getAttribute("target"),"_blank");
+    assert.equal(await safeLink.getAttribute("target"),null);
+    assert.ok((await p.locator("#liveCameraStatus").innerText()).includes("在此分頁開啟官方頁"));
+    assert.ok((await p.locator("#liveCameraPanel").innerText()).includes("返回即可回到預報"));
     assert.ok((await safeLink.getAttribute("rel")).includes("noopener"));
     assert.equal(await p.locator("#liveCameraList img, #liveCameraList video, #liveCameraList iframe").count(),0);
     assert.equal(cameraRequests.length,cameraCountBeforePanel,"opening or filtering the official catalogue must not fetch camera media");
