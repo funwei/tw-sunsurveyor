@@ -27,6 +27,7 @@ function readTab(v){
  if(v==='map'||!readerMapFolded)requestAnimationFrame(invalidateVisibleMapSize);
  if(v==='weather'){renderRoadPanel();renderParkingPanel()}
  if(v==='astro')renderMoonlessCalendar();
+ if(v==='camera'&&typeof renderLiveCameraPanel==='function')renderLiveCameraPanel();
  if(v==='photo'){renderSpotComparePanel();renderFireCloudPanel();renderRailPanel();renderRailLightPanel()}
 }
 
