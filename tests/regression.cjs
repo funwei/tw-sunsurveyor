@@ -1258,10 +1258,10 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
     console.log("PASS: camera on-demand preview, fallback, retry and mixed content guard");
     // Scenic/live camera catalogue is source-only and must not fetch media until the official link is opened.
     await p.click('[data-tab="weather"]');
-    assert.equal(await p.locator("#liveCameraPanel").getAttribute("open"),null,"camera list stays collapsed by default");
-    assert.equal(await p.locator("#liveCameraList article").count(),0,"camera cards render only after opening the panel");
+    assert.equal(await p.locator("#liveCameraPanel").isVisible(),false,"camera page stays out of forecast until selected");
+    assert.equal(await p.locator("#liveCameraList article").count(),0,"camera cards render only after selecting the camera tab");
     const cameraCountBeforePanel=cameraRequests.length;
-    await p.locator("#liveCameraPanel > summary").click();
+    await p.locator('#readingNav button[data-tab="camera"]').click();
     await p.waitForFunction(()=>document.querySelectorAll("#liveCameraList article").length===11);
     assert.equal(await p.locator("#liveCameraRegions button").count(),5);
     assert.equal(await p.locator("#liveCameraKinds button").count(),4);
@@ -1279,8 +1279,9 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
     assert.ok((await safeLink.getAttribute("rel")).includes("noopener"));
     assert.equal(await p.locator("#liveCameraList img, #liveCameraList video, #liveCameraList iframe").count(),0);
     assert.equal(cameraRequests.length,cameraCountBeforePanel,"opening or filtering the official catalogue must not fetch camera media");
-    await p.locator("#liveCameraPanel > summary").click();
-    console.log("PASS: official live-camera links, region/use filters, collapsed lazy catalogue and no embedded media");
+    await p.locator('#readingNav button[data-tab="weather"]').click();
+    assert.equal(await p.locator("#liveCameraPanel").isVisible(),false);
+    console.log("PASS: prominent live-camera tab, region/use filters, lazy catalogue, same-tab links and no embedded media");
     // Satellite changes must never revive a cancelled image or wrong region.
     // Simulate an offline navigator without disabling mocked application traffic.
     const satRoutes=[];
