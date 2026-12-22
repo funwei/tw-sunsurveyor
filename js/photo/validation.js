@@ -4,6 +4,7 @@ const VALIDATION_SCHEMA = "tw-sunsurveyor-validation-v1";
 const VALIDATION_METHOD = "scoring-20261220lightpath/outlook-v1/moonless-v1";
 const VALIDATION_MAX = 300, VALIDATION_BYTES = 512*1024;
 const VALIDATION_OUTCOMES = ["seen","not-seen","uncertain"];
+const VALIDATION_EVIDENCE = ["unknown","in-person","photo","public-camera"];
 const VALIDATION_PERIODS = ["dawn","dusk","night"];
 const VALIDATION_SOURCES = ["om-summary","om-point"];
 function validationSpot(key){
@@ -42,7 +43,11 @@ function validationRecord(input,now=Date.now()){
     const value=requested[key];
     if(value===null){obs[key]=null;continue}
     if(!value||!VALIDATION_OUTCOMES.includes(value.state)||!Number.isSafeInteger(value.logged)||value.logged<window.end||value.logged>now)return null;
-    obs[key]={state:value.state,logged:value.logged};
+    const observed=value.observed===undefined?null:value.observed;
+    const evidence=value.evidence===undefined?"unknown":value.evidence;
+    if(!VALIDATION_EVIDENCE.includes(evidence)||observed!==null&&
+      (!Number.isSafeInteger(observed)||observed<window.start||observed>window.end||observed>value.logged))return null;
+    obs[key]={state:value.state,logged:value.logged,observed,evidence};
   }
   if(Object.keys(requested).some(k=>!Object.hasOwn(obs,k)))return null;
   record.observations=obs;
@@ -52,9 +57,9 @@ function validationCapture(input,now=Date.now()){
   const observations=Object.fromEntries(validationKinds(input).map(k=>[k,null]));
   return validationRecord({...input,saved:now,method:VALIDATION_METHOD,observations},now);
 }
-function validationObserve(record,kind,state,now=Date.now()){
+function validationObserve(record,kind,state,now=Date.now(),{observed=null,evidence="unknown"}={}){
   if(!validationKinds(record).includes(kind)||!VALIDATION_OUTCOMES.includes(state))return null;
-  return validationRecord({...record,observations:{...record.observations,[kind]:{state,logged:now}}},now);
+  return validationRecord({...record,observations:{...record.observations,[kind]:{state,logged:now,observed,evidence}}},now);
 }
 function validationMerge(existing,incoming){
   const rows=new Map(existing.map(r=>[validationKey(r),r]));
@@ -68,7 +73,13 @@ function validationMerge(existing,incoming){
     for(const kind of Object.keys(bo)){
       if(!bo[kind])continue;
       if(obs[kind]&&obs[kind].state!==bo[kind].state)throw Error("觀測結果衝突，未匯入");
-      if(!obs[kind]||bo[kind].logged<obs[kind].logged)obs[kind]=bo[kind];
+      if(!obs[kind]){obs[kind]=bo[kind];continue}
+      const before=obs[kind],incoming=bo[kind];
+      if(before.observed!==null&&incoming.observed!==null&&before.observed!==incoming.observed||
+        before.evidence!=="unknown"&&incoming.evidence!=="unknown"&&before.evidence!==incoming.evidence)
+        throw Error("觀測時間或證據來源衝突，未匯入");
+      obs[kind]={state:before.state,logged:Math.min(before.logged,incoming.logged),
+        observed:before.observed??incoming.observed,evidence:before.evidence==="unknown"?incoming.evidence:before.evidence};
     }
     rows.set(key,{...old,saved:Math.min(a,b),observations:obs});
   }
