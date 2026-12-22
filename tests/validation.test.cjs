@@ -136,3 +136,24 @@ test("24-hour lead is based on forecast receipt, not journal save time",()=>{
   assert.equal(run("validationSummary([leadUnder],ended)[0].lead"),"within-day");
   assert.equal(run("validationSummary(validationParse(validationStringify([leadOver]),ended),ended)[0].lead"),"over-day");
 });
+
+test("actual observation time is independent of entry time; legacy observations stay unknown",()=>{
+  const actual='validationWindow(record.date,record.minute,record.period).start+60000';
+  const detailed=`validationObserve(record,"fire","seen",ended,{observed:${actual},evidence:"in-person"})`;
+  assert.equal(run(detailed+".observations.fire.observed"),run(actual));
+  assert.equal(run(detailed+".observations.fire.logged"),run("ended"));
+  assert.equal(run(detailed+".observations.fire.evidence"),"in-person");
+  assert.equal(run('validationObserve(record,"fire","seen",ended).observations.fire.observed'),null);
+  assert.equal(run('validationObserve(record,"fire","seen",ended).observations.fire.evidence'),"unknown");
+  assert.equal(run(`validationObserve(record,"fire","seen",ended,{observed:${actual}-120000,evidence:"in-person"})`),null);
+  assert.equal(run('validationObserve(record,"fire","seen",ended,{observed:ended+1,evidence:"photo"})'),null);
+  assert.equal(run(`validationObserve(record,"fire","seen",ended,{observed:${actual},evidence:"fake-source"})`),null);
+  assert.equal(run(`validationParse(validationStringify([${detailed}]),ended)[0].observations.fire.evidence`),"in-person");
+});
+test("legacy observation enriches without replacing registration time; evidence conflicts rejected",()=>{
+  const old='validationObserve(record,"fire","seen",ended)';
+  const detailed='validationObserve(record,"fire","seen",ended+60000,{observed:validationWindow(record.date,record.minute,record.period).start+60000,evidence:"photo"})';
+  assert.equal(run(`validationMerge([${old}],[${detailed}])[0].observations.fire.logged`),run("ended"));
+  assert.equal(run(`validationMerge([${old}],[${detailed}])[0].observations.fire.evidence`),"photo");
+  assert.throws(()=>run(`validationMerge([${detailed}],[validationObserve(record,"fire","seen",ended,{evidence:"in-person"})])`));
+});
