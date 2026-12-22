@@ -16,6 +16,7 @@ const uniquePoints = new Set(spots.map(({lat,lon})=>lat+"_"+lon));
 assert.equal(uniquePoints.size,spots.length,"duplicate fixture coordinates");
 const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"+ "long-warning-".repeat(24);
 (async () => {
+  await require("./target-hour.cjs")();
   const b = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, headless: true });
   try {
     const p = await b.newPage({ timezoneId: "Asia/Taipei" }),
@@ -1112,6 +1113,46 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
     });
     assert.deepEqual(errors,[]);
     console.log("PASS: refresh retains same-point cache and joins duplicate requests");
+    // Future-hour gap: reproduce a sparse same-point cache on the reader,
+    // then select the date and wait for the targeted IFS recovery.
+    await p.evaluate(async()=>{
+      if(activeWeatherRequest)await activeWeatherRequest.promise;
+      const original=currentWxData,oldDate=planner.date,oldMinutes=planner.minutes;
+      const spot=planner.spot,key=weatherPointKey(spot.lat,spot.lon),oldCache=wxCache.get(key);
+      const origFetch=window.fetch,previousCooldown=openMeteoCooldownUntil;
+      const today=new Date(Date.now()+28800000).toISOString().slice(0,10);
+      const future=new Date(Date.parse(today+"T00:00Z")+3*86400000).toISOString().slice(0,10);
+      const target=future+"T17:00",first=today+"T12:00";
+      const prior={_source:"MET Norway",_received:Date.now(),time:[first],temperature_2m:[21]};
+      let calls=0;
+      try{
+        openMeteoCooldownUntil=0;missingHourAttempts.delete(key);
+        wxCache.set(key,prior);currentWxData=prior;planner.selectTime(future,17*60+40);
+        renderHourlyWeather();
+        if(!rd("readingNow").textContent.includes("MET Norway · 該時段缺資料")||!rd("readingNow").textContent.includes("手動更新機位預報")||rd("readingNow").textContent.includes("21°C"))throw Error("sparse hour status");
+        window.fetch=async(url,options)=>{
+          const u=new URL(String(url));
+          if(u.hostname==="api.open-meteo.com"&&u.pathname==="/v1/forecast"&&u.searchParams.get("latitude")===spot.lat.toFixed(3)&&u.searchParams.get("longitude")===spot.lon.toFixed(3)){
+            calls++;
+            return new Response(JSON.stringify({latitude:spot.lat,longitude:spot.lon,utc_offset_seconds:28800,hourly:{time:[first,target],temperature_2m:[21,17.5]},hourly_units:{temperature_2m:"°C"}}));
+          }
+          return origFetch(url,options);
+        };
+        chooseDay(future);
+        if(activeWeatherRequest)await activeWeatherRequest.promise;
+        if(calls!==1||!rd("readingNow").textContent.includes("17.5°C")||!rd("readingNow").textContent.includes("Open-Meteo · ECMWF IFS"))throw Error("future hour did not recover");
+        chooseDay(future);
+        if(activeWeatherRequest)await activeWeatherRequest.promise;
+        if(calls!==1)throw Error("repeated date fetched complete cache");
+      }finally{
+        window.fetch=origFetch;openMeteoCooldownUntil=previousCooldown;missingHourAttempts.delete(key);
+        wxCache.delete(key);if(oldCache)wxCache.set(key,oldCache);
+        planner.selectTime(oldDate,oldMinutes);currentWxData=original;renderHourlyWeather();
+      }
+    });
+    assert.deepEqual(errors,[]);
+    console.log("PASS: future date recovers exact missing hour and shows forecast source");
+
     await p.evaluate(async()=>{
       const old=customSpots,oldRaw=localStorage.getItem(STORAGE_KEY_CUSTOM_SPOTS),oldSelection=rd("spotSelect").value;
       const a={name:"測試原收藏",lat:25,lon:121,elev:0,az:0,focal:"24"},b={name:"<img src=x>測試新收藏",lat:25.1,lon:121.1,elev:null,az:90,focal:"70"};
