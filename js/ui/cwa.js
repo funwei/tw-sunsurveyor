@@ -143,11 +143,19 @@ function saveCwaKey() {
     return;
   }
   document.getElementById("cwaKeyInput").value = val;
+  let persisted = false;
+  try {
+    localStorage.setItem(STORAGE_KEY_CWA_API, val);
+    persisted = localStorage.getItem(STORAGE_KEY_CWA_API) === val;
+  } catch (e) {}
   cwaApiKey = val;
   resetCwaState();
-  try {
-    localStorage.setItem(STORAGE_KEY_CWA_API, cwaApiKey);
-  } catch (e) {}
+  if (!persisted) {
+    showToast("⚠️ 瀏覽器未能儲存 CWA 授權碼；本次開啟可用，重新載入後需再輸入");
+    refreshCwaObservations(true);
+    updateTownNow(planner.date, planner.clock);
+    return;
+  }
   closeModal("settingsModal");
   showToast("🔑 已儲存 CWA 授權碼，正在同步全台測站...");
   refreshCwaObservations(true);
