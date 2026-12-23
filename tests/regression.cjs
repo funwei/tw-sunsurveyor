@@ -913,6 +913,22 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
       await p.evaluate(({center,zoom})=>map.setView(center,zoom,{animate:false}),oldMapView);
       assert.equal(await p.locator(".control-panel").isVisible(),false);
       assert.equal(await p.locator("#foldBtn").isVisible(),true);
+      const skyCards=await p.locator(".sky-planner-card").count();
+      assert.equal(skyCards,3,"mobile map should expose Sun, Moon and Milky Way cards");
+      await p.waitForFunction(()=>rd("skySunPosition").textContent.includes("方位")&&!rd("skySunPosition").textContent.includes("—°"));
+      await p.waitForFunction(()=>rd("skyMoonEvents").textContent.includes("照明")&&!rd("skyMoonEvents").textContent.includes("—%"));
+      await p.waitForFunction(()=>rd("skyGcPosition").textContent.includes("方位")&&!rd("skyGcPosition").textContent.includes("—°"));
+      // Selecting another planned time must update the sky cards with the existing ephemeris.
+      const skyTimeBefore=await p.locator("#timeDisplay").textContent();
+      await p.evaluate(()=>chooseHour("18:00"));
+      const skyAfter=await p.evaluate(()=>{
+        const hh=String(Math.floor(planner.minutes/60)).padStart(2,"0"),mm=String(planner.minutes%60).padStart(2,"0");
+        const date=new Date(Date.parse(`${planner.date}T${hh}:${mm}:00+08:00`));
+        const sun=getSunPosition(planner.spot.lat,planner.spot.lon,date);
+        return {time:rd("timeDisplay").textContent,card:rd("skySunPosition").textContent,expected:`方位 ${sun.az.toFixed(0)}° · 仰角 ${sun.alt.toFixed(1)}°`};
+      });
+      assert.notEqual(skyAfter.time,skyTimeBefore,"time control should change");
+      assert.equal(skyAfter.card,skyAfter.expected,"sky card should recalculate for the selected time");
       // All timeline states reserve exactly the rendered height (incl. nav).
       const timelineCheck=async(folded,expected)=>{
         await p.waitForFunction(({folded,expected})=>{
@@ -926,15 +942,15 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
         });
         assert.ok(layering.every((z,i)=>i===0||z>layering[i-1]),"timeline/nav/modal/satellite/toast ordering "+layering);
       };
-      await timelineCheck(false,height<=490?78:100);
+      await timelineCheck(false,height<=490?124:178);
       await p.click("#spotNudgeToggle");
-      await timelineCheck(false,150);
+      await timelineCheck(false,height<=490?174:228);
       await p.click("#spotNudgeToggle");
-      await timelineCheck(false,height<=490?78:100);
+      await timelineCheck(false,height<=490?124:178);
       await p.click("#foldBtn");
       await timelineCheck(true,0);
       await p.click("#foldBtn");
-      await timelineCheck(false,height<=490?78:100);
+      await timelineCheck(false,height<=490?124:178);
       await p.click('[data-tab="photo"]');
       await p.evaluate(
         async ({ ids, towns, dates }) => {

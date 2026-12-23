@@ -978,6 +978,20 @@ function formatSpotElevation(elev) {
   return Number.isFinite(elev) ? `海拔 ${elev}m` : "海拔未取得";
 }
 
+function updateSkyPlannerStrip(sun, moon, gc, astroData) {
+  const setText = (id, value) => {
+    const node = document.getElementById(id);
+    if (node) node.textContent = value;
+  };
+  const eventTime = value => value && value.time ? value.time : "--:--";
+  setText("skySunPosition", `方位 ${sun.az.toFixed(0)}° · 仰角 ${sun.alt.toFixed(1)}°`);
+  setText("skySunEvents", `日出 ${eventTime(astroData.sunRS.rise)} · 日落 ${eventTime(astroData.sunRS.set)}`);
+  setText("skyMoonPosition", `方位 ${moon.az.toFixed(0)}° · 仰角 ${moon.alt.toFixed(1)}°`);
+  setText("skyMoonEvents", `照明 ${moon.illum.toFixed(0)}% · 升 ${eventTime(astroData.moonRS.rise)} / 落 ${eventTime(astroData.moonRS.set)}`);
+  setText("skyGcPosition", `方位 ${gc.az.toFixed(0)}° · 仰角 ${gc.alt.toFixed(1)}°`);
+  setText("skyGcStatus", gc.alt > 0 ? `已升出地平線 · ${gc.alt.toFixed(1)}°` : `地平線下 · ${gc.alt.toFixed(1)}°`);
+}
+
 function updateAll(forceAllPanels = false) {
   invalidateWeatherPopup();
   const dateStr = planner.date;
@@ -998,6 +1012,7 @@ function updateAll(forceAllPanels = false) {
   updateAstroLegend(sun, moon, gc);
 
   const astroData = ensureDailyAstroCache(dateStr);
+  updateSkyPlannerStrip(sun, moon, gc, astroData);
   lastSunRS = astroData.sunRS;
   renderMapWind();
   syncRegionalWind();

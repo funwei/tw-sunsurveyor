@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   <link rel="stylesheet" href="./css/base.css?v=20261220layer">
-<link rel="stylesheet" href="./css/mobile-reader.css?v=20261222rollbackcamera">
+<link rel="stylesheet" href="./css/mobile-reader.css?v=20261223skyplanner">
 <link rel="stylesheet" href="./css/overlays.css?v=20261220cctv"><link rel="stylesheet" href="./css/outlook.css?v=20261220railnotice"><link rel="stylesheet" href="./css/map-controls.css?v=20261220layer"></head>
 <body class="mobile-tab-map spot-map-wide">
 
@@ -27,7 +27,7 @@
     </section>
     <div class="readTools split-date"><input type="date" aria-label="選擇日期" id="readDate" onchange="chooseDay(this.value)"><input type="time" aria-label="選擇時間" id="readTime" onchange="chooseHour(this.value)"></div>
     <div class="panel-header">
-      <div><h1>TW-SunSurveyor</h1><div id="appVersion" class="stat-label" style="font-size:14px;line-height:1.4;">v0.9.0-beta.25 · 測試版</div></div>
+      <div><h1>TW-SunSurveyor</h1><div id="appVersion" class="stat-label" style="font-size:14px;line-height:1.4;">v0.9.0-beta.26 · 測試版</div></div>
       <div style="display:flex;gap:5px;">
         <button class="btn-tool" id="btnLocateTop" onclick="smartLocateUser()">📍 定位</button>
         <button class="btn-tool" onclick="toggleRedNight()">🔴 紅光</button>
@@ -485,7 +485,7 @@
   <div class="visual-stage" id="visualStage">
     <div class="stage-hud-top">
       <div class="map-command">
-        <button type="button" id="searchToggle" aria-label="搜尋與導航" aria-controls="mapSearchDock" aria-expanded="false" onclick="toggleMapPanel('search')"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg></button>
+        <button type="button" id="searchToggle" aria-label="搜尋地點" aria-controls="mapSearchDock" aria-expanded="false" onclick="toggleMapPanel('search')"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><span>搜尋</span></button>
         <div class="mode-switch-group" id="mapClickModeGroup">
           <button id="btnClickCam" class="mode-btn active" onclick="setMapClickMode('camera')">設機位</button>
           <button id="btnClickTarget" class="mode-btn" onclick="setMapClickMode('target')">設目標</button>
@@ -617,6 +617,23 @@
 <nav id="readingNav" aria-label="主要功能"><button data-tab="weather" onclick="readTab('weather')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18a4 4 0 0 1 0-8 7 7 0 0 1 13 2 3 3 0 1 1 1 6Z"/></svg>天氣</button><button data-tab="cloud" onclick="readTab('cloud')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12L20 4M4 5l15 15A11 11 0 0 1 4 5ZM9 17l-3 5h12"/></svg>雲圖</button><button data-tab="map" onclick="readTab('map')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6l7-3 6 3 7-3v15l-7 3-6-3-7 3ZM9 3v15m6-12v15"/></svg>地圖</button><button data-tab="astro" onclick="readTab('astro')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12Z"/></svg>天文</button><button data-tab="photo" onclick="readTab('photo')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 7h5l2-3h6l2 3h5v13H2ZM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0"/></svg><span>拍攝條件</span></button></nav>
 <div class="timeline-bar">
   <div class="timeline-inner">
+    <section class="sky-planner-strip" aria-label="天體位置與拍攝時間">
+      <article class="sky-planner-card sun" aria-label="太陽位置與日出日落">
+        <strong>☀️ 太陽</strong>
+        <span id="skySunPosition">方位 —° · 仰角 —°</span>
+        <small id="skySunEvents">日出 --:-- · 日落 --:--</small>
+      </article>
+      <article class="sky-planner-card moon" aria-label="月亮位置與月出月落">
+        <strong>🌙 月亮</strong>
+        <span id="skyMoonPosition">方位 —° · 仰角 —°</span>
+        <small id="skyMoonEvents">照明 —% · 月出 --:--</small>
+      </article>
+      <article class="sky-planner-card milky-way" aria-label="銀河中心位置">
+        <strong>✦ 銀河中心</strong>
+        <span id="skyGcPosition">方位 —° · 仰角 —°</span>
+        <small id="skyGcStatus">位置計算中</small>
+      </article>
+    </section>
     <div class="mobile-tab-bar">
       <button id="tabBtnMap" class="mobile-tab-btn active" onclick="switchMobileTab('map')">🗺️ 地圖 / 羅盤</button>
       <button id="tabBtnData" class="mobile-tab-btn" onclick="switchMobileTab('data')">📊 儀表 / 雷達</button>
@@ -757,7 +774,7 @@
 <div id="settingsModal" class="modal-backdrop">
   <div class="modal-card">
     <div class="modal-title">⚙️ 進階設定與機位管理</div>
-    <div id="settingsAppVersion" class="stat-label" style="font-size:14px;line-height:1.4;margin-bottom:12px;">v0.9.0-beta.25 · 測試版</div>
+    <div id="settingsAppVersion" class="stat-label" style="font-size:14px;line-height:1.4;margin-bottom:12px;">v0.9.0-beta.26 · 測試版</div>
     <div id="privateApiInfo" hidden class="stat-label" style="margin-bottom:12px;">
       私人帳號模式：CWA、AI 與選用 TDX 由後端管理，不需輸入金鑰。
       <button id="privateStatusCheck" type="button" class="readerBtn" onclick="checkPrivateStatus()">檢查後端設定</button>
@@ -941,7 +958,7 @@
 <script src="./js/photo/rail-light.js?v=20261220raillight"></script>
 <script src="./js/ui/rail-light.js?v=20261220raillight"></script>
 <script src="./js/ui/outlook.js?v=20261220calendarintegrity"></script>
-<script src="./js/app/main.js?v=20261222demguard"></script>
+<script src="./js/app/main.js?v=20261223skyplanner"></script>
 <script src="./js/ui/framing.js?v=20261219ui"></script>
 </body>
 </html>
