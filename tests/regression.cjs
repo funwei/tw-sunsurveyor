@@ -913,6 +913,15 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
       await p.evaluate(({center,zoom})=>map.setView(center,zoom,{animate:false}),oldMapView);
       assert.equal(await p.locator(".control-panel").isVisible(),false);
       assert.equal(await p.locator("#foldBtn").isVisible(),true);
+      const skyCards=await p.locator(".sky-planner-card").count();
+      assert.equal(skyCards,3,"mobile map should expose Sun, Moon and Milky Way cards");
+      await p.waitForFunction(()=>rd("skySunPosition").textContent.includes("方位")&&!rd("skySunPosition").textContent.includes("—°"));
+      await p.waitForFunction(()=>rd("skyMoonEvents").textContent.includes("照明")&&!rd("skyMoonEvents").textContent.includes("—%"));
+      await p.waitForFunction(()=>rd("skyGcPosition").textContent.includes("方位")&&!rd("skyGcPosition").textContent.includes("—°"));
+      // Selecting another planned time must update the sky cards with the existing ephemeris.
+      const skyBefore=await p.locator("#skySunPosition").textContent();
+      await p.evaluate(()=>{planner.minutes=(planner.minutes+60)%1440;updateAll(true);});
+      await p.waitForFunction(before=>rd("skySunPosition").textContent!==before,skyBefore);
       // All timeline states reserve exactly the rendered height (incl. nav).
       const timelineCheck=async(folded,expected)=>{
         await p.waitForFunction(({folded,expected})=>{
@@ -926,15 +935,15 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
         });
         assert.ok(layering.every((z,i)=>i===0||z>layering[i-1]),"timeline/nav/modal/satellite/toast ordering "+layering);
       };
-      await timelineCheck(false,height<=490?78:100);
+      await timelineCheck(false,height<=490?124:178);
       await p.click("#spotNudgeToggle");
-      await timelineCheck(false,150);
+      await timelineCheck(false,height<=490?174:228);
       await p.click("#spotNudgeToggle");
-      await timelineCheck(false,height<=490?78:100);
+      await timelineCheck(false,height<=490?124:178);
       await p.click("#foldBtn");
       await timelineCheck(true,0);
       await p.click("#foldBtn");
-      await timelineCheck(false,height<=490?78:100);
+      await timelineCheck(false,height<=490?124:178);
       await p.click('[data-tab="photo"]');
       await p.evaluate(
         async ({ ids, towns, dates }) => {
