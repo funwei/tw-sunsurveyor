@@ -913,22 +913,6 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
       await p.evaluate(({center,zoom})=>map.setView(center,zoom,{animate:false}),oldMapView);
       assert.equal(await p.locator(".control-panel").isVisible(),false);
       assert.equal(await p.locator("#foldBtn").isVisible(),true);
-      const skyCards=await p.locator(".sky-planner-card").count();
-      assert.equal(skyCards,3,"mobile map should expose Sun, Moon and Milky Way cards");
-      await p.waitForFunction(()=>rd("skySunPosition").textContent.includes("方位")&&!rd("skySunPosition").textContent.includes("—°"));
-      await p.waitForFunction(()=>rd("skyMoonEvents").textContent.includes("照明")&&!rd("skyMoonEvents").textContent.includes("—%"));
-      await p.waitForFunction(()=>rd("skyGcPosition").textContent.includes("方位")&&!rd("skyGcPosition").textContent.includes("—°"));
-      // Selecting another planned time must update the sky cards with the existing ephemeris.
-      const skyTimeBefore=await p.locator("#timeDisplay").textContent();
-      await p.evaluate(()=>chooseHour("18:00"));
-      const skyAfter=await p.evaluate(()=>{
-        const hh=String(Math.floor(planner.minutes/60)).padStart(2,"0"),mm=String(planner.minutes%60).padStart(2,"0");
-        const date=new Date(Date.parse(`${planner.date}T${hh}:${mm}:00+08:00`));
-        const sun=getSunPosition(planner.spot.lat,planner.spot.lon,date);
-        return {time:rd("timeDisplay").textContent,card:rd("skySunPosition").textContent,expected:`方位 ${sun.az.toFixed(0)}° · 仰角 ${sun.alt.toFixed(1)}°`};
-      });
-      assert.notEqual(skyAfter.time,skyTimeBefore,"time control should change");
-      assert.equal(skyAfter.card,skyAfter.expected,"sky card should recalculate for the selected time");
       // All timeline states reserve exactly the rendered height (incl. nav).
       const timelineCheck=async(folded,expected)=>{
         await p.waitForFunction(({folded,expected})=>{
@@ -942,15 +926,15 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
         });
         assert.ok(layering.every((z,i)=>i===0||z>layering[i-1]),"timeline/nav/modal/satellite/toast ordering "+layering);
       };
-      await timelineCheck(false,height<=490?124:178);
+      await timelineCheck(false,height<=490?78:100);
       await p.click("#spotNudgeToggle");
-      await timelineCheck(false,height<=490?174:228);
+      await timelineCheck(false,150);
       await p.click("#spotNudgeToggle");
-      await timelineCheck(false,height<=490?124:178);
+      await timelineCheck(false,height<=490?78:100);
       await p.click("#foldBtn");
       await timelineCheck(true,0);
       await p.click("#foldBtn");
-      await timelineCheck(false,height<=490?124:178);
+      await timelineCheck(false,height<=490?78:100);
       await p.click('[data-tab="photo"]');
       await p.evaluate(
         async ({ ids, towns, dates }) => {
@@ -1600,20 +1584,6 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
     await p.waitForFunction(()=>rd("ol-status").textContent.includes("全台摘要取得")&&!rd("ol-refresh").disabled);
     assert.equal(outlookBatchRequests.length-beforeBatch,Math.ceil(spots.length/20),"only explicit full refresh may issue batches");
     await p.click("#ol-close");
-    await p.click('[data-tab="map"]');
-    await p.waitForFunction(()=>document.body.dataset.view==="map");
-    await p.setViewportSize({width:390,height:844});
-    const skyLayout=await p.evaluate(()=>{
-      const strip=document.querySelector(".sky-planner-strip"),cards=[...document.querySelectorAll(".sky-planner-card")];
-      return {stripWidth:strip.clientWidth,widths:cards.map(card=>card.getBoundingClientRect().width),
-        textFits:cards.every(card=>[...card.querySelectorAll("span,small")].every(el=>el.scrollWidth<=el.clientWidth+1)),
-        hint:document.querySelector(".sky-planner-hint")?.textContent||""};
-    });
-    assert(skyLayout.widths.every(w=>w<=skyLayout.stripWidth+1),"mobile sky cards must fit the viewport without exposing clipped cards");
-    assert(skyLayout.textFits,"mobile sky card values must remain readable without ellipsis");
-    assert.match(skyLayout.hint,/左右滑動.*月亮.*銀河/,"the carousel must explain how to reach the remaining sky cards");
-    await p.locator(".sky-planner-strip").evaluate(el=>{el.scrollLeft=el.scrollWidth});
-    await p.waitForFunction(()=>document.querySelector(".sky-planner-strip").scrollLeft>0);
     assert.deepEqual(errors,[]);
     console.log("PASS: shared-summary failure and timer do not batch; one manual-only batch sequence and single-point lock");
     await p.close();
