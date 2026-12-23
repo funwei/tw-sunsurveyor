@@ -919,9 +919,17 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
       await p.waitForFunction(()=>rd("skyMoonEvents").textContent.includes("照明")&&!rd("skyMoonEvents").textContent.includes("—%"));
       await p.waitForFunction(()=>rd("skyGcPosition").textContent.includes("方位")&&!rd("skyGcPosition").textContent.includes("—°"));
       // Selecting another planned time must update the sky cards with the existing ephemeris.
-      const skyBefore=await p.locator("#skySunPosition").textContent();
-      await p.evaluate(()=>{planner.minutes=(planner.minutes+60)%1440;updateAll(true);});
-      await p.waitForFunction(before=>rd("skySunPosition").textContent!==before,skyBefore);
+      const skyTimeBefore=await p.locator("#timeDisplay").textContent();
+      const skyAfter=await p.evaluate(()=>{
+        planner.minutes=(planner.minutes+60)%1440;
+        updateAll(true);
+        const hh=String(Math.floor(planner.minutes/60)).padStart(2,"0"),mm=String(planner.minutes%60).padStart(2,"0");
+        const date=new Date(Date.parse(`${planner.date}T${hh}:${mm}:00+08:00`));
+        const sun=getSunPosition(planner.spot.lat,planner.spot.lon,date);
+        return {time:rd("timeDisplay").textContent,card:rd("skySunPosition").textContent,expected:`方位 ${sun.az.toFixed(0)}° · 仰角 ${sun.alt.toFixed(1)}°`};
+      });
+      assert.notEqual(skyAfter.time,skyTimeBefore,"time control should change");
+      assert.equal(skyAfter.card,skyAfter.expected,"sky card should recalculate for the selected time");
       // All timeline states reserve exactly the rendered height (incl. nav).
       const timelineCheck=async(folded,expected)=>{
         await p.waitForFunction(({folded,expected})=>{
