@@ -27,7 +27,7 @@
     </section>
     <div class="readTools split-date"><input type="date" aria-label="選擇日期" id="readDate" onchange="chooseDay(this.value)"><input type="time" aria-label="選擇時間" id="readTime" onchange="chooseHour(this.value)"></div>
     <div class="panel-header">
-      <div><h1>TW-SunSurveyor</h1><div id="appVersion" class="stat-label" style="font-size:14px;line-height:1.4;">v0.9.0-beta.25 · 測試版</div></div>
+      <div><h1>TW-SunSurveyor</h1><div id="appVersion" class="stat-label" style="font-size:14px;line-height:1.4;">v0.9.0-beta.26 · 測試版</div></div>
       <div style="display:flex;gap:5px;">
         <button class="btn-tool" id="btnLocateTop" onclick="smartLocateUser()">📍 定位</button>
         <button class="btn-tool" onclick="toggleRedNight()">🔴 紅光</button>
@@ -267,54 +267,11 @@
   </details><div id="validationRows"></div>
 </details>
 <details id="railNoticePanel" class="readCard" ontoggle="renderRailNoticePanel()">
-  <summary>鐵道攝影｜官方特殊／加開班次摘錄</summary>
+  <summary>已核對日期的臺鐵加開班次</summary>
   <div class="road-controls"><label>公告行駛日期<input type="date" id="railNoticeDate" onchange="renderRailNoticePanel()"></label></div>
   <div id="railNoticeStatus" class="readMeta" role="status"></div><div id="railNoticeResults"></div>
   <p class="readMeta">2026-12-20 核對官方公告，僅收錄有明確日期及車次的部分加開班次，並非完整時刻表或即時資料。加班車、車種不代表彩繪車身或特定編組；實際行駛以臺鐵當日公告為準。</p>
   <p class="readMeta">寶可夢 30 週年彩繪常態營運原公告至 2026-12-13，已過期；不推測後續班次。<a href="https://tip.railway.gov.tw/tra-tip-web/tip/tip009/tip911/newsDtl?newsNo=8ae4cac2a0cfb55601a0d3373b9c04fd" target="_blank" rel="noopener noreferrer">原公告</a> · <a href="https://www.railway.gov.tw/tra-tip-web/tip" target="_blank" rel="noopener noreferrer">當日班次查詢</a></p>
-</details>
-    <details id="railPanel" class="readCard" ontoggle="renderRailPanel()">
-  <summary>鐵道攝影｜臺鐵車次查詢</summary>
-  <div id="railControls" hidden class="rail-controls">
-    <label>營運日期<input id="railDate" type="date" onchange="renderRailPanel()"></label>
-    <label>車次<input id="railTrainNo" type="text" maxlength="6" inputmode="numeric" placeholder="例：123" oninput="renderRailPanel()"></label>
-    <button id="railScheduleLoad" class="readerBtn" type="button" onclick="requestRail('timetable')">查表定時刻</button>
-    <button id="railLiveLoad" class="readerBtn" type="button" onclick="requestRail('live')">查今日動態</button>
-  </div>
-  <div id="railStatus" role="status" class="readMeta"></div><div id="railResults"></div>
-  <div id="railSectionControls" class="rail-controls" hidden>
-    <label>表定相鄰停靠站<select id="railSection" aria-label="表定站間區間"></select></label>
-    <button id="railSectionUse" class="readerBtn" type="button" disabled onclick="railLightUseSection()">套用光向規劃</button>
-  </div>
-  <div id="railLiveResult"></div>
-  <p class="readMeta">車站表定時刻不等於機位通過時間；動態為最新車站回報，非 GPS。加班車不代表指定彩繪編組，勿進入鐵道或禁止區域。<a href="https://www.railway.gov.tw/tra-tip-web/tip" target="_blank" rel="noopener noreferrer">臺鐵官方查詢</a></p>
-</details>
-<details id="afrPanel" class="readCard" ontoggle="renderAfrPanel()">
-  <summary>鐵道攝影｜阿里山林鐵定期班表</summary>
-  <div id="afrControls" hidden class="rail-controls">
-    <label>車次<input id="afrTrainNo" type="text" maxlength="6" inputmode="numeric" placeholder="例：1" oninput="renderAfrPanel()"></label>
-    <button id="afrLoad" class="readerBtn" type="button" onclick="requestAfr()">查定期班表</button>
-  </div>
-  <div id="afrStatus" class="readMeta" role="status"></div><div id="afrResults"></div>
-  <p class="readMeta">僅定期班表與營運日標記，不是每日出車或即時資料。節日、天候、加班及臨時異動請核對<a href="https://afrch.forest.gov.tw/0000705" target="_blank" rel="noopener noreferrer">林鐵官方時刻表</a>與最新公告。禁止進入鐵道。</p>
-</details>
-<details id="railLightPanel" class="readCard" ontoggle="renderRailLightPanel()">
-  <summary>鐵道攝影｜光向與表定區間</summary>
-  <p id="railLightAim" class="readMeta"></p>
-  <div class="rail-controls">
-    <label>拍攝日期<input id="railLightDate" type="date" onchange="railLightEdited()"></label>
-    <label>列車行進方位（選填）<input id="railTravelBearing" type="number" min="0" max="360" step="1" placeholder="真北 0°" oninput="renderRailLightPanel()"></label>
-  </div>
-  <div id="railLightOutput" role="status"></div>
-  <p class="readMeta">日期取本欄位，時刻取目前時間軸，鏡頭朝向取自地圖設定；列車行進方位需自己核對實際軌道與行車方向，留空不猜車頭受光。只計太陽幾何，不含雲層或地形遮蔽。</p>
-  <div class="rail-controls">
-    <label>前站表定離站<input id="railLightBegin" type="time" onchange="railLightEdited()"></label>
-    <label>後站表定到站<input id="railLightEnd" type="time" onchange="railLightEdited()"></label>
-  </div>
-  <div id="railLightSource" class="readMeta"></div>
-  <label class="rail-light-confirm"><input id="railLightConfirmed" type="checkbox" onchange="renderRailLightPanel()"> 已核對機位位於該站間同一路段</label>
-  <div id="railLightWindow" role="status" class="road-entry"></div>
-  <p class="readMeta">不預測確切通過時刻、不套用延誤量估算、不保證列車經過。請於合法開放機位拍攝，勿進入鐵道。</p>
 </details>
 <details class="map-fire-panel" id="mapFirePanel" ontoggle="onFirePanelToggle()">
       <summary>火燒雲｜出發前預估</summary>
@@ -757,7 +714,7 @@
 <div id="settingsModal" class="modal-backdrop">
   <div class="modal-card">
     <div class="modal-title">⚙️ 進階設定與機位管理</div>
-    <div id="settingsAppVersion" class="stat-label" style="font-size:14px;line-height:1.4;margin-bottom:12px;">v0.9.0-beta.25 · 測試版</div>
+    <div id="settingsAppVersion" class="stat-label" style="font-size:14px;line-height:1.4;margin-bottom:12px;">v0.9.0-beta.26 · 測試版</div>
     <div id="privateApiInfo" hidden class="stat-label" style="margin-bottom:12px;">
       私人帳號模式：CWA、AI 與選用 TDX 由後端管理，不需輸入金鑰。
       <button id="privateStatusCheck" type="button" class="readerBtn" onclick="checkPrivateStatus()">檢查後端設定</button>
@@ -932,14 +889,14 @@
 <script src="./js/data/outlines.js?v=20261219ui"></script>
 <script src="./js/photo/validation.js?v=20261222observation"></script>
 <script src="./js/ui/validation.js?v=20261222observation"></script>
-<script src="./js/photo/rail.js?v=20261220railnotice"></script>
+<script src="./js/photo/rail.js?v=20261223railtrim"></script>
 <script src="./js/photo/road.js?v=20261220road"></script>
 <script src="./js/ui/road.js?v=20261220road"></script>
 <script src="./js/photo/parking.js?v=20261220parking"></script>
 <script src="./js/ui/parking.js?v=20261220parking"></script>
-<script src="./js/ui/rail.js?v=20261220railnotice"></script>
-<script src="./js/photo/rail-light.js?v=20261220raillight"></script>
-<script src="./js/ui/rail-light.js?v=20261220raillight"></script>
+<script src="./js/photo/rail-light.js?v=20261223railtrim"></script>
+<script src="./js/ui/rail.js?v=20261223railtrim"></script>
+<script src="./js/ui/rail-light.js?v=20261223railtrim"></script>
 <script src="./js/ui/outlook.js?v=20261220calendarintegrity"></script>
 <script src="./js/app/main.js?v=20261222demguard"></script>
 <script src="./js/ui/framing.js?v=20261219ui"></script>

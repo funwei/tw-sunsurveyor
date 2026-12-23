@@ -222,6 +222,7 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
       if(dayBrief(forecast,day).rainTiming!=="未預報達 0.1 mm/h")throw Error("zero precipitation forecast label");
     });
     console.log("PASS: hourly forecast rain amounts, approximate rain periods and missing-data handling");
+    if(errors.length)throw Error("page errors before CWA summary: "+errors.join(" | "));
     await p.waitForSelector("#cwaObservationSummary", { timeout: 5000 });
     assert.deepEqual(errors, []);
     await p.evaluate(() => {
@@ -719,30 +720,17 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
     }));
     assert.deepEqual(privacy.storage,[]);assert.equal(privacy.counts,2);
     await p.evaluate(()=>{
-      rd("railPanel").open=true;renderRailPanel();
-      if(!rd("railControls").hidden||!rd("railStatus").textContent.includes("私人後端"))throw Error("public rail must not use API");
-      rd("railPanel").open=false;
+      if(rd("railPanel")||rd("afrPanel")||rd("railLightPanel"))throw Error("unavailable railway panels remain in public UI");
       rd("railNoticePanel").open=true;
       const noticeNow=Date.parse("2026-12-20T12:00:00+08:00");
       rd("railNoticeDate").value="2026-12-25";renderRailNoticePanel(noticeNow);
       const noticeOut=rd("railNoticeResults");
       if(!noticeOut.textContent.includes("5372")||!noticeOut.textContent.includes("5208")||noticeOut.querySelector("button")||noticeOut.querySelectorAll("a").length!==2)throw Error("public dated notice");
-      if(!rd("railNoticePanel").textContent.includes("已過期"))throw Error("old livery warning");
       rd("railNoticeDate").value="2026-12-13";renderRailNoticePanel(noticeNow);
       if(noticeOut.children.length||!rd("railNoticeStatus").textContent.includes("過期"))throw Error("expired notice");
       rd("railNoticeDate").value="2026-12-26";renderRailNoticePanel(noticeNow);
       if(noticeOut.children.length||!rd("railNoticeStatus").textContent.includes("不代表"))throw Error("no inferred special train");
       rd("railNoticePanel").open=false;
-      rd("afrPanel").open=true;renderAfrPanel();
-      if(!rd("afrControls").hidden||!rd("afrStatus").textContent.includes("官方時刻表"))throw Error("public AFR");
-      rd("afrPanel").open=false;
-      rd("railLightPanel").open=true;renderRailLightPanel();
-      if(!rd("railLightOutput").textContent.includes("太陽"))throw Error("public rail light");
-      rd("railLightBegin").value="06:00";rd("railLightEnd").value="06:30";railLightEdited();
-      if(!rd("railLightWindow").textContent.includes("尚未核對"))throw Error("rail section confirmation");
-      rd("railLightConfirmed").checked=true;renderRailLightPanel();
-      if(!rd("railLightWindow").textContent.includes("不是機位通過時間"))throw Error("public rail light window");
-      rd("railLightPanel").open=false;
     });
     await p.evaluate(()=>{
       readTab("weather");rd("roadPanel").open=true;renderRoadPanel();
@@ -1425,63 +1413,8 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
     assert.ok(marineCalls().every(r=>r.method==="GET"&&!r.search&&!r.auth));
     assert.deepEqual(privateDirectRequests,[]);assert.deepEqual(errors,[]);
     console.log("PASS: on-demand coastal forecast, missing issue time, 3-hour sample and expiry guard");
-    const railCalls=()=>privateRequests.filter(r=>r.path.startsWith("/api/tdx/rail/"));
-    assert.equal(railCalls().length,0);
-    await p.evaluate(async()=>{
-      readTab("photo");rd("railPanel").open=true;renderRailPanel();
-      rd("railDate").value=railToday(Date.now()+RAIL_DAY);rd("railTrainNo").value="0123";renderRailPanel();
-      if(!rd("railLiveLoad").disabled||rd("railScheduleLoad").disabled)throw Error("rail date controls");
-      await requestRail("timetable");
-      if(!rd("railResults").textContent.includes("08:10")||!rd("railResults").textContent.includes("加班車"))throw Error("rail schedule");
-      if(rd("railSectionControls").hidden||rd("railSectionUse").disabled)throw Error("rail timetable section");
-      railLightUseSection();
-      if(rd("railLightConfirmed").checked||!rd("railLightSource").textContent.includes("0123 次表定區間"))throw Error("rail light source");
-      rd("railLightConfirmed").checked=true;renderRailLightPanel();
-      if(!rd("railLightWindow").textContent.includes("08:10–10:00")||!rd("railLightWindow").textContent.includes("不是機位通過時間"))throw Error("rail light bracket");
-      const choice=railCache.get("timetable/"+rd("railDate").value+"/0123"),received=choice.received;
-      choice.received=Date.now()-900001;renderRailLightPanel();
-      if(!rd("railLightSource").textContent.includes("過期")||rd("railLightWindow").textContent)throw Error("rail light stale timetable");
-      choice.received=received;rd("railLightPanel").open=false;
-
-      await requestRail("timetable");
-      rd("railDate").value=railToday();renderRailPanel();
-      if(rd("railLiveLoad").disabled||rd("railResults").textContent.includes("08:10"))throw Error("rail exact date");
-      await requestRail("live");
-      if(!rd("railLiveResult").textContent.includes("0 分鐘")||!rd("railLiveResult").textContent.includes("非 GPS"))throw Error("rail live");
-      rd("railDate").value=railToday(Date.now()+RAIL_DAY);renderRailPanel();
-      if(!rd("railLiveResult").textContent.includes("非今日")||!rd("railLiveLoad").disabled)throw Error("rail future live");
-      rd("railDate").value=railToday();railCache.get("live/"+railToday()+"/0123").received=Date.now()-31000;renderRailPanel();
-      if(!rd("railLiveResult").textContent.includes("逾30秒")||rd("railLiveResult").textContent.includes("0 分鐘"))throw Error("rail expiry");
-      rd("railPanel").open=false;
-    });
-    assert.equal(railCalls().length,2);assert.ok(railCalls().every(r=>r.method==="GET"&&!r.search&&!r.auth));
-    assert.deepEqual(privateDirectRequests,[]);assert.deepEqual(errors,[]);
-    console.log("PASS: private railway manual queries, date identity, cache and expired live data");
-    await p.evaluate(async()=>{
-      rd("afrPanel").open=true;rd("afrTrainNo").value="01";renderAfrPanel();
-      await requestAfr();await requestAfr();
-      const out=rd("afrResults");
-      if(!out.textContent.includes("09:00")||!out.textContent.includes("不代表指定日期營運")||!out.textContent.includes("未知 三"))throw Error("AFR general timetable");
-      afrCache.get("01").received=Date.now()-900001;renderAfrPanel();
-      if(out.textContent.includes("09:00")||!out.textContent.includes("已過"))throw Error("AFR expired");
-      rd("afrPanel").open=false;
-    });
-    assert.equal(railCalls().length,3);
-    assert.equal(railCalls().filter(r=>r.path.includes("/afr/")).length,1);
-    assert.deepEqual(privateDirectRequests,[]);assert.deepEqual(errors,[]);
-    console.log("PASS: AFR general timetable manual only, unknown weekday and expiry");
-    await p.evaluate(()=>{
-      rd("railNoticePanel").open=true;
-      rd("railNoticeDate").value="2026-12-25";
-      renderRailNoticePanel(Date.parse("2026-12-20T12:00:00+08:00"));
-      const out=rd("railNoticeResults");
-      if(out.querySelectorAll("button").length!==2||!out.textContent.includes("不發送"))throw Error("private rail notice preparation");
-      rd("railNoticeDate").value="2027-01-01";renderRailNoticePanel(Date.parse("2026-12-20T12:00:00+08:00"));
-      if(out.querySelector("button")||!out.textContent.includes("5372"))throw Error("notice outside TDX horizon");
-      rd("railNoticePanel").open=false;
-    });
-    assert.equal(railCalls().length,3);
-    console.log("PASS: official notices manual preparation, horizon and no API calls");
+    assert.equal(privateRequests.filter(r=>r.path.startsWith("/api/tdx/rail/")).length,0);
+    console.log("PASS: removed unavailable railway panels; no TDX rail requests");
     const roadCalls=()=>privateRequests.filter(r=>r.path.startsWith("/api/tdx/road/"));
     assert.equal(roadCalls().length,0);
     await p.evaluate(async()=>{
