@@ -915,20 +915,6 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
       assert.equal(await p.locator("#foldBtn").isVisible(),true);
       const skyCards=await p.locator(".sky-planner-card").count();
       assert.equal(skyCards,3,"mobile map should expose Sun, Moon and Milky Way cards");
-      await p.setViewportSize({width:390,height:844});
-      const skyLayout=await p.evaluate(()=>{
-        const strip=document.querySelector(".sky-planner-strip"),cards=[...document.querySelectorAll(".sky-planner-card")];
-        return {stripWidth:strip.clientWidth,widths:cards.map(c=>c.getBoundingClientRect().width),
-          textFits:cards.every(c=>[...c.querySelectorAll("span,small")].every(el=>el.scrollWidth<=el.clientWidth+1)),
-          hint:document.querySelector(".sky-planner-hint")?.textContent||"",
-          lastCard:cards[2].getBoundingClientRect().width};
-      });
-      assert(skyLayout.widths.every(w=>w<=skyLayout.stripWidth+1),"mobile sky cards must fit the viewport without exposing clipped cards");
-      assert(skyLayout.textFits,"mobile sky card values must remain readable without ellipsis");
-      assert.match(skyLayout.hint,/左右滑動.*月亮.*銀河/,"the carousel must explain how to reach the remaining sky cards");
-      await p.locator(".sky-planner-strip").evaluate(el=>el.scrollTo({left:el.scrollWidth,behavior:"instant"}));
-      await p.waitForFunction(()=>document.querySelector(".sky-planner-strip").scrollLeft>0);
-      await p.setViewportSize({width:1280,height:720});
       await p.waitForFunction(()=>rd("skySunPosition").textContent.includes("方位")&&!rd("skySunPosition").textContent.includes("—°"));
       await p.waitForFunction(()=>rd("skyMoonEvents").textContent.includes("照明")&&!rd("skyMoonEvents").textContent.includes("—%"));
       await p.waitForFunction(()=>rd("skyGcPosition").textContent.includes("方位")&&!rd("skyGcPosition").textContent.includes("—°"));
@@ -1614,6 +1600,18 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
     await p.waitForFunction(()=>rd("ol-status").textContent.includes("全台摘要取得")&&!rd("ol-refresh").disabled);
     assert.equal(outlookBatchRequests.length-beforeBatch,Math.ceil(spots.length/20),"only explicit full refresh may issue batches");
     await p.click("#ol-close");
+    await p.setViewportSize({width:390,height:844});
+    const skyLayout=await p.evaluate(()=>{
+      const strip=document.querySelector(".sky-planner-strip"),cards=[...document.querySelectorAll(".sky-planner-card")];
+      return {stripWidth:strip.clientWidth,widths:cards.map(card=>card.getBoundingClientRect().width),
+        textFits:cards.every(card=>[...card.querySelectorAll("span,small")].every(el=>el.scrollWidth<=el.clientWidth+1)),
+        hint:document.querySelector(".sky-planner-hint")?.textContent||""};
+    });
+    assert(skyLayout.widths.every(w=>w<=skyLayout.stripWidth+1),"mobile sky cards must fit the viewport without exposing clipped cards");
+    assert(skyLayout.textFits,"mobile sky card values must remain readable without ellipsis");
+    assert.match(skyLayout.hint,/左右滑動.*月亮.*銀河/,"the carousel must explain how to reach the remaining sky cards");
+    await p.locator(".sky-planner-strip").evaluate(el=>{el.scrollLeft=el.scrollWidth});
+    await p.waitForFunction(()=>document.querySelector(".sky-planner-strip").scrollLeft>0);
     assert.deepEqual(errors,[]);
     console.log("PASS: shared-summary failure and timer do not batch; one manual-only batch sequence and single-point lock");
     await p.close();
