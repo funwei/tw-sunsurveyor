@@ -213,6 +213,31 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
     assert.deepEqual(errors, []);
     await p.evaluate(() => {
       if (!document.body.innerText.includes("尚未設定")) throw Error("missing key");
+      openSettingsModal();
+      const originalSetItem = Storage.prototype.setItem;
+      const originalRefresh = refreshCwaObservations;
+      const originalTownUpdate = updateTownNow;
+      try {
+        Object.defineProperty(Storage.prototype, "setItem", {
+          configurable: true,
+          writable: true,
+          value(key, value) {
+            if (key === STORAGE_KEY_CWA_API) throw new DOMException("storage denied", "QuotaExceededError");
+            return originalSetItem.call(this, key, value);
+          }
+        });
+        refreshCwaObservations = async () => {};
+        updateTownNow = () => {};
+        rd("cwaKeyInput").value = "CWA-storage-failure-fixture";
+        saveCwaKey();
+        if (!cwaApiKey || !rd("toastBox").textContent.includes("未能儲存")) throw Error("CWA storage failure reported as saved");
+        if (rd("settingsModal").style.display !== "flex") throw Error("CWA settings closed after storage failure");
+      } finally {
+        Object.defineProperty(Storage.prototype, "setItem", {configurable:true,writable:true,value:originalSetItem});
+        refreshCwaObservations = originalRefresh;
+        updateTownNow = originalTownUpdate;
+      }
+      console.log("PASS: CWA storage failure is explicit and remains session-only");
       cwaApiKey = "fixture";
       return refreshCwaObservations(true);
     });
