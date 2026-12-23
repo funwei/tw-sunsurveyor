@@ -222,6 +222,7 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
       if(dayBrief(forecast,day).rainTiming!=="未預報達 0.1 mm/h")throw Error("zero precipitation forecast label");
     });
     console.log("PASS: hourly forecast rain amounts, approximate rain periods and missing-data handling");
+    if(errors.length)throw Error("page errors before CWA summary: "+errors.join(" | "));
     await p.waitForSelector("#cwaObservationSummary", { timeout: 5000 });
     assert.deepEqual(errors, []);
     await p.evaluate(() => {
