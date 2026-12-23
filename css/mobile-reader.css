@@ -1,5 +1,5 @@
 
-:root{--read:18px;--dock:calc(69px + var(--safe-bottom));--mint:#67e8cc;--read-panel:#0a1323;--time-height:100px}
+:root{--read:18px;--dock:calc(69px + var(--safe-bottom));--mint:#67e8cc;--read-panel:#0a1323;--time-height:178px}
 #readingNav{position:fixed;z-index:var(--layer-nav);bottom:0;left:0;right:0;background:#0c1729;border-top:1px solid #34445b;display:grid;grid-template-columns:repeat(5,1fr);padding:5px max(4px,calc((100vw - 780px)/2)) var(--safe-bottom);height:var(--dock)}
 #readingNav button,.readerBtn,#weekRows button{background:transparent;color:#ccd8e8;border:0;border-radius:12px;font:inherit;cursor:pointer;min-height:48px}
 #readingNav button{font-size:clamp(16px,var(--read),19px);font-weight:650;display:grid;justify-items:center;align-content:center;gap:3px}
@@ -9,9 +9,9 @@
    --timeline-space is zero on data tabs or when the time bar is folded. */
 body[data-view]{--timeline-space:0px}
 body[data-view=map]:not(.foldTime){--timeline-space:var(--time-height)}
-body[data-view=map].spot-nudge-open{--time-height:150px}
+body[data-view=map].spot-nudge-open{--time-height:228px}
 body[data-view] .app-layout{padding:0 0 calc(var(--dock) + var(--timeline-space))}
-body[data-view=map] .timeline-bar{bottom:var(--dock);height:var(--time-height);overflow:auto;padding:5px 9px}
+body[data-view=map] .timeline-bar{bottom:var(--dock);height:var(--time-height);overflow:hidden;padding:5px 9px}
 /* Data tabs keep the same live map, not a second map instance or screenshot.
    Grid owns the viewport; the data panel alone scrolls. */
 body[data-view]:not([data-view=map]) .timeline-bar,body[data-view=map] .control-panel,.mobile-tab-bar,#spotDashboardToggle{display:none!important}
@@ -73,7 +73,7 @@ body[data-view=map] #foldBtn{display:block}
 .readScroll button[aria-pressed=true]{border-color:var(--mint);color:var(--mint)}
 .readSummary{padding:12px 0;cursor:pointer;color:var(--mint);font-weight:650;overflow-wrap:anywhere}
 #readMoon svg{float:right;width:76px;margin-left:8px}
-@media(max-height:490px){body[data-view=map]:not(.spot-nudge-open){--time-height:78px}}
+@media(max-height:490px){body[data-view=map]:not(.spot-nudge-open){--time-height:124px}}
 @media(max-width:480px){.control-panel .score-top-row{flex-wrap:wrap}.control-panel .search-place-row input{min-width:0}.control-panel .panel-header>div{width:100%;justify-content:space-between}.control-panel .panel-header button{padding:0 7px}.control-panel .filter-chips-row{grid-template-columns:1fr}}
 @media(max-height:510px){body[data-view=map]:not(.foldTime) .timeline-bar{box-shadow:0 -6px 24px #0009}.fab-stack,.layer-popover{top:58px!important;max-height:calc(100% - 66px)}}
 #readingNav button[data-tab="photo"]{padding-inline:0;min-width:0}
@@ -96,3 +96,20 @@ body:not(.red-night) .cloud-sea-card[data-level="orange"]{border-inline-start-co
 #readerMapToggle{display:block;width:100%;margin:0 0 8px}
 body.reader-map-folded[data-view]:not([data-view=map]) .app-layout{grid-template-areas:"data";grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
 body.reader-map-folded[data-view]:not([data-view=map]) .visual-stage{display:none!important}
+
+
+.sky-planner-strip{display:flex;gap:7px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scrollbar-width:none;margin:0 0 5px;padding:0 1px 2px}
+.sky-planner-strip::-webkit-scrollbar{display:none}
+.sky-planner-card{flex:0 0 min(252px,78vw);min-width:0;min-height:57px;box-sizing:border-box;display:grid;grid-template-columns:minmax(0,1fr);gap:1px;padding:5px 9px;border:1px solid #354b65;border-left:3px solid #fbbf24;border-radius:10px;background:#101e32;color:#e7eef8;scroll-snap-align:start}
+.sky-planner-card strong{font-size:12px;line-height:1.2;color:#fbbf24}
+.sky-planner-card span{font-size:13px;font-weight:700;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sky-planner-card small{font-size:11px;line-height:1.2;color:#b8c9dc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sky-planner-card.moon{border-left-color:#a5b4fc}.sky-planner-card.moon strong{color:#c7d2fe}
+.sky-planner-card.milky-way{border-left-color:#c084fc}.sky-planner-card.milky-way strong{color:#d8b4fe}
+@media(max-height:490px){
+  :root{--time-height:124px}
+  body[data-view=map].spot-nudge-open{--time-height:174px}
+  .sky-planner-strip{margin-bottom:2px}
+  .sky-planner-card{flex-basis:min(220px,76vw);min-height:48px;padding:3px 7px}
+  .sky-planner-card strong{font-size:11px}.sky-planner-card span{font-size:12px}.sky-planner-card small{font-size:10px}
+}
