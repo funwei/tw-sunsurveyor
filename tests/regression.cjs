@@ -1600,6 +1600,8 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
     await p.waitForFunction(()=>rd("ol-status").textContent.includes("全台摘要取得")&&!rd("ol-refresh").disabled);
     assert.equal(outlookBatchRequests.length-beforeBatch,Math.ceil(spots.length/20),"only explicit full refresh may issue batches");
     await p.click("#ol-close");
+    await p.click('[data-tab="map"]');
+    await p.waitForFunction(()=>document.body.dataset.view==="map");
     await p.setViewportSize({width:390,height:844});
     const skyLayout=await p.evaluate(()=>{
       const strip=document.querySelector(".sky-planner-strip"),cards=[...document.querySelectorAll(".sky-planner-card")];
