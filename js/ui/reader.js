@@ -50,11 +50,39 @@ function dayBrief(w,day){
  const series=(k,valid)=>complete?expected.map(t=>w[k]?.[w.time.indexOf(t)]).filter(valid):[];
  const prob=series('precipitation_probability',v=>Number.isFinite(v)&&v>=0&&v<=100);
  const rain=series('precipitation',v=>Number.isFinite(v)&&v>=0);
+ const rainValues=complete?expected.map(t=>w.precipitation?.[w.time.indexOf(t)]):[];
  const max=prob.length===24?Math.max(...prob):null;
  const peak=max>0?expected.filter((_,h)=>prob[h]===max):[];
  const ix=w?._daily?.time?.indexOf(day)??-1;
  const temperatures=series('temperature_2m',v=>Number.isFinite(v)&&v>=-100&&v<=70);
- return {temperatures,temperaturePartial:ids.some(j=>Number.isFinite(w?.temperature_2m?.[j])),sky:skyLabel(w?._daily?.weather_code?.[ix]),pop:max===null?'—':max+'%',peak:peak.length?(peak.length>1?'首次最高值 ':'最高值 ')+peak[0].slice(11)+(peak.length>1?'（共 '+peak.length+' 筆整點）':''):'',sum:rain.length===24?rain.reduce((a,b)=>a+b,0).toFixed(1)+' mm':'—'}
+ const rainTiming=forecastRainTiming(day,rainValues);
+ return {temperatures,temperaturePartial:ids.some(j=>Number.isFinite(w?.temperature_2m?.[j])),sky:skyLabel(w?._daily?.weather_code?.[ix]),pop:max===null?'—':max+'%',peak:peak.length?(peak.length>1?'首次最高值 ':'最高值 ')+peak[0].slice(11)+(peak.length>1?'（共 '+peak.length+' 筆整點）':''):'',sum:rain.length===24?rain.reduce((a,b)=>a+b,0).toFixed(1)+' mm':'—',rainTiming}
+}
+function forecastRainTiming(day,values){
+ if(values.length!==24)return '資料不完整，無法估時段';
+ const valid=values.map(v=>Number.isFinite(v)&&v>=0),ranges=[];
+ let start=-1,last=-1;
+ const push=()=>{if(start<0)return;ranges.push([start,last]);start=-1;last=-1};
+ for(let h=0;h<24;h++){
+  if(valid[h]&&values[h]>=0.1){
+   if(start<0||h!==last+1){push();start=h}
+   last=h;
+  }else push();
+ }
+ push();
+ const format=offset=>{
+  const d=new Date(Date.parse(day+'T00:00:00+08:00')+offset*3600000+28800000).toISOString();
+  return {date:d.slice(0,10),label:d.slice(11,16),monthDay:d.slice(5,10)};
+ };
+ const periods=ranges.map(([first,lastHour])=>{
+  const startTime=format(first-1),endTime=format(lastHour);
+  const startLabel=startTime.date===day?startTime.label:startTime.monthDay+' '+startTime.label;
+  const endLabel=endTime.date===day?endTime.label:endTime.monthDay+' '+endTime.label;
+  return startLabel+'–'+endLabel;
+ });
+ const missing=valid.some(v=>!v);
+ if(periods.length)return (missing?'部分時段已知：':'約 ')+periods.join('、')+(missing?'；其餘缺資料':'');
+ return missing?'逐時雨量有缺值，無法判定':'未預報達 0.1 mm/h';
 }
 // Bracket each remaining twilight window using all intersecting hourly forecast
 // samples, including the next boundary (precipitation probability is over an interval).
@@ -162,13 +190,13 @@ function showReading(cacheOnly=false){
  renderParkingPanel();
  const slots=times.map((t,j)=>({t,j})).filter(x=>/^\d{4}-\d\d-\d\dT\d\d:00$/.test(x.t));
  const row=rd('hourRows');
- row.innerHTML=slots.filter(x=>x.t.startsWith(date)).map(({t,j})=>'<button class="readerBtn" aria-pressed="'+(j===i)+'" onclick="chooseHour(this.dataset.hour)" data-hour="'+t.slice(11)+'">'+t.slice(11)+'<br><b>'+value('temperature_2m',j,'°')+'</b><br>雨 '+value('precipitation_probability',j,'%')+'</button>').join('')||'暫無逐時預報';
+ row.innerHTML=slots.filter(x=>x.t.startsWith(date)).map(({t,j})=>'<button class="readerBtn" aria-pressed="'+(j===i)+'" onclick="chooseHour(this.dataset.hour)" data-hour="'+t.slice(11)+'">'+t.slice(11)+'<br><b>'+value('temperature_2m',j,'°')+'</b><br>前1小時 '+value('precipitation',j,' mm')+'<br>機率 '+value('precipitation_probability',j,'%')+'</button>').join('')||'暫無逐時預報';
  row.scrollLeft=Math.max(0,(row.querySelector('[aria-pressed=true]')?.offsetLeft||0)-row.offsetLeft-60);
  rd('weekRows').innerHTML=Array.from({length:7},(_,n)=>{
  const d=new Date(Date.parse(now+'T00:00Z')+n*86400000),day=d.toISOString().slice(0,10);
  const weekDay=dayBrief(w,day);
  const a=weekDay.temperatures;
- return '<button aria-pressed="'+(day===date)+'" data-date="'+day+'" onclick="chooseDay(this.dataset.date)"><span>'+day.slice(5).replace('-','/')+' '+(n?'週'+'日一二三四五六'[d.getUTCDay()]:'今天')+'</span><b>'+(a.length===24?Math.round(Math.min(...a))+' ～ '+Math.round(Math.max(...a))+'°C':weekDay.temperaturePartial?'部分時段':'無資料')+'</b><span class="readMeta" style="flex-basis:100%;display:flex;justify-content:space-between;flex-wrap:wrap"><span>'+weekDay.sky+'</span><span>逐時最高降雨機率 '+weekDay.pop+'</span></span>'+(weekDay.peak?'<span class="readMeta" style="flex-basis:100%;text-align:right">'+weekDay.peak+'</span>':'')+'</button>'
+ return '<button aria-pressed="'+(day===date)+'" data-date="'+day+'" onclick="chooseDay(this.dataset.date)"><span>'+day.slice(5).replace('-','/')+' '+(n?'週'+'日一二三四五六'[d.getUTCDay()]:'今天')+'</span><b>'+(a.length===24?Math.round(Math.min(...a))+' ～ '+Math.round(Math.max(...a))+'°C':weekDay.temperaturePartial?'部分時段':'無資料')+'</b><span class="readMeta" style="flex-basis:100%;display:flex;justify-content:space-between;flex-wrap:wrap"><span>'+weekDay.sky+'</span><span>逐時最高降雨機率 '+weekDay.pop+'</span></span>'+(weekDay.peak?'<span class="readMeta" style="flex-basis:100%;text-align:right">'+weekDay.peak+'</span>':'')+'<span class="readMeta" style="flex-basis:100%;text-align:left">前一小時預估雨量 ≥0.1 mm/h：'+weekDay.rainTiming+'</span></button>'
  }).join('');
  const m=getMoonPosition(planner.spot.lat,planner.spot.lon,new Date(date+'T'+clock+':00+08:00'));
  const f=m.illum/100,side=m.isWaxing?1:0,r=Math.abs(1-2*f)*38;

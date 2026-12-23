@@ -209,6 +209,19 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
     assert.match(displayedVersion,/^v\d+\.\d+\.\d+(?:-beta\.\d+)? · (測試版|正式版)$/);
     assert.equal(await p.locator("#settingsAppVersion").textContent(),displayedVersion);
     assert.equal(await p.locator("#appVersion").isVisible(),true);
+    await p.evaluate(()=>{
+      const day="2026-12-25",time=Array.from({length:24},(_,h)=>day+"T"+String(h).padStart(2,"0")+":00");
+      const precipitation=Array(24).fill(0);precipitation[7]=0.3;precipitation[8]=0.2;precipitation[12]=0.1;
+      const forecast={time,precipitation,precipitation_probability:Array(24).fill(15),temperature_2m:Array(24).fill(15)};
+      const brief=dayBrief(forecast,day);
+      if(brief.rainTiming!=="約 06:00–08:00、11:00–12:00")throw Error("hourly rain periods or stop time are incorrect: "+brief.rainTiming);
+      forecast.precipitation[14]=null;
+      const partial=dayBrief(forecast,day);
+      if(!partial.rainTiming.includes("部分時段已知")||!partial.rainTiming.includes("其餘缺資料"))throw Error("missing hourly rain must remain unknown");
+      forecast.precipitation=Array(24).fill(0);
+      if(dayBrief(forecast,day).rainTiming!=="未預報達 0.1 mm/h")throw Error("zero precipitation forecast label");
+    });
+    console.log("PASS: hourly forecast rain amounts, approximate rain periods and missing-data handling");
     await p.waitForSelector("#cwaObservationSummary", { timeout: 5000 });
     assert.deepEqual(errors, []);
     await p.evaluate(() => {
