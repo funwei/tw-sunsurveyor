@@ -439,6 +439,7 @@ function renderHourlyWeather(cacheOnly=false) {
     const remHigh=validPhotoWeatherValue("cloud_cover_high",high)?high:null;
     if(rIdx!==-1){
       probeValue.textContent = CloudVerdict.layers(CloudVerdict.atTime(remoteWxData,dateStr+"T"+hh+":00"));
+      if(probeValue.textContent.includes("–%"))probeValue.textContent+="（缺資料）";
       if(remLow!==null)probeValue.style.color = remLow < 20 ? "#34d399" : (remLow >= 65 ? "#f87171" : "#fbbf24");
     }else probeValue.textContent="所選時段缺資料";
   }else if(probe)probeValue.textContent="此方向無有效快取，可手動重抓";
