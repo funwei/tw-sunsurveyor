@@ -47,6 +47,7 @@ run(src('js/ui/reader.js'));
  vm.runInContext(src('js/api/forecast-schema.js'),readerCtx);
  vm.runInContext(src('js/api/openmeteo.js'),readerCtx);
  vm.runInContext('let openMeteoCooldownUntil=0;',readerCtx);
+ vm.runInContext(src('js/photo/cloud-verdict.js'),readerCtx);
  vm.runInContext(src('js/ui/reader.js'),readerCtx);
  vm.runInContext('showReading(true);currentWxData={_received:1};showReading(true)',readerCtx);
  assert.match(vm.runInContext('nodes.get("readingNow").innerHTML',readerCtx),/預報資料過期/);

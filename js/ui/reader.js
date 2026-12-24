@@ -155,6 +155,14 @@ function renderCompactWeather(w,date,clock){
    const value=valid?w[key]?.[i]:null;
    rd(id).textContent=Number.isFinite(value)&&value>=min&&value<=max?Number(value.toFixed(1))+unit:"—";
  }
+ const local=valid?CloudVerdict.atTime(w,date+"T"+hour):null;
+ const probe=getRemoteProbePoint(planner.spot.lat,planner.spot.lon,date,planner.minutes);
+ const far=getRemoteProbeForecast(probe);
+ const verdict=CloudVerdict.judge(local,freshForecast(far)?CloudVerdict.atTime(far,date+"T"+hour):null);
+ rd("compactTotal").textContent=CloudVerdict.pct(local?.cloud_cover);
+ const tag=rd("compactVerdict");
+ tag.textContent=verdict.label+(probe?"（"+(probe.phase==="rise"?"日出":"日落")+" 50 km 初篩）":"");
+ if(tag.dataset)tag.dataset.color=verdict.color;
  rd("compactVisibility").textContent=visibilityKmText(valid?w.visibility?.[i]:null);
 }
 function showReading(cacheOnly=false){
