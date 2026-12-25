@@ -82,9 +82,9 @@ function harness(){
   };
   const env={ALLOWED_EMAILS:JSON.stringify([allowed,"friend@example.invalid"]),ACCOUNT_HASH_KEY:"fixture-".repeat(8),CWA_API_KEY:secret,
     QUOTA:{idFromName:name=>{assert.equal(name,"site-quota-v1");return name},get:()=>({fetch:async(_,options)=>{
-      calls.quota++;const data=JSON.parse(options.body);assert.match(data.account,/^[a-f0-9]{64}$/);assert.ok(["cwa","brief"].includes(data.bucket));return new Response(null,{status:state.quota})
+      calls.quota++;const data=JSON.parse(options.body);assert.match(data.account,/^[a-f0-9]{64}$/);assert.ok(["cwa","brief","tdx"].includes(data.bucket));return new Response(null,{status:state.quota})
     }})},
-    LIMIT:{limit:async({key})=>{calls.limit++;assert.match(key,/^(cwa|brief):[a-f0-9]{64}$/);return {success:state.limit}}},
+    LIMIT:{limit:async({key})=>{calls.limit++;assert.match(key,/^(cwa|brief|tdx):[a-f0-9]{64}$/);return {success:state.limit}}},
     AI:{run:async()=>{calls.ai++;return {response:{theme:"galaxy",factor:"cloud"}}}}
   };
   const ctx={access:{getIdentity:async()=>({email:allowed.toUpperCase()})}};
@@ -176,6 +176,89 @@ test("tide dataset allow-listed with shared quota, official nested fields and no
   assert.equal((await h.send("/api/cwa/F-C0036-001")).status,404);
 });
 
+test("TDX has separate day caps within the unchanged aggregate limit",()=>{
+  const {db,store}=database();
+  for(let i=0;i<12;i++)assert.equal(store.reserve(a,"tdx",utc),true);
+  assert.equal(store.reserve(a,"tdx",utc),false);
+  for(let i=0;i<12;i++)assert.equal(store.reserve(b,"tdx",utc),true);
+  for(let i=0;i<6;i++)assert.equal(store.reserve("c".repeat(64),"tdx",utc),true);
+  assert.equal(store.reserve("d".repeat(64),"tdx",utc),false);
+  assert.equal(db.prepare("SELECT n FROM daily_quota WHERE bucket='all' AND scope='site'").get().n,30);
+  for(let i=0;i<38;i++)assert.equal(store.reserve(a,"cwa",utc),true);
+  assert.equal(store.reserve(a,"cwa",utc),false);
+  assert.equal(store.reserve(a,"tdx",utc+86400000),true);
+});
+const tdxId="fixture-tdx-id-123",tdxSecret="fixture-tdx-secret-123",tdxToken="fixture-token-long-enough-for-tests";
+const tdxPath="/api/tdx/cctv/";
+function tdxHarness(){
+  const h=harness(), td={token:0,data:0,tokenStatus:200,dataStatus:200,rows:[{CCTVID:"camera-fixture",Position:{PositionLat:25.12,PositionLon:121.4},VideoImageURL:"https://camera-fixture.thb.gov.tw/a.jpg",Ignored:"do not send other fields"}]};
+  Object.assign(h.env,{TDX_ENABLE:"1",TDX_CLIENT_ID:tdxId,TDX_CLIENT_SECRET:tdxSecret});
+  globalThis.fetch=async(target,options)=>{
+    const u=new URL(target),hdr=new Headers(options.headers);
+    assert.equal(u.origin,"https://tdx.transportdata.tw");
+    assert.equal(options.redirect,"error");
+    assert.equal(options.cache,"no-store");
+    assert.ok(!String(target).includes(tdxSecret));
+    assert.ok(!String(target).includes(tdxToken));
+    if(u.pathname==="/auth/realms/TDXConnect/protocol/openid-connect/token"){
+      td.token++;assert.equal(options.method,"POST");assert.equal(hdr.get("Authorization"),null);
+      assert.equal(String(options.body),new URLSearchParams({grant_type:"client_credentials",client_id:tdxId,client_secret:tdxSecret}).toString());
+      return Response.json({access_token:tdxToken,expires_in:3600},{status:td.tokenStatus});
+    }
+    td.data++;
+    assert.equal(options.method,"GET");assert.equal(hdr.get("Authorization"),"Bearer "+tdxToken);
+    assert.match(u.pathname,/^\/api\/basic\/v2\/Road\/Traffic\/CCTV\/(Freeway|Highway|City\/Taipei)$/);
+    assert.equal(u.searchParams.get("$format"),"JSON");assert.equal([...u.searchParams].length,1);
+    return Response.json(td.rows,{status:td.dataStatus});
+  };
+  return {h,td};
+}
+test("TDX request is authenticated, bounded and projected; simultaneous roads share exchange; gated cache",async()=>{
+  const {h,td}=tdxHarness();
+  const rs=await Promise.all(["Freeway","Highway","City/Taipei"].map(path=>h.send(tdxPath+path)));
+  for(const r of rs){
+    assert.equal(r.status,200);assert.equal(r.headers.get("Cache-Control"),"private, no-store");
+    const body=await r.text();assert.ok(![tdxToken,tdxId,tdxSecret,"Ignored"].some(v=>body.includes(v)));
+    assert.deepEqual(JSON.parse(body),[{PositionLat:25.12,PositionLon:121.4,CCTVID:"camera-fixture",VideoImageURL:"https://camera-fixture.thb.gov.tw/a.jpg"}]);
+  }
+  assert.equal(td.token,1);assert.equal(td.data,3);
+  assert.equal((await h.send(tdxPath+"Freeway")).status,200);assert.equal(td.data,3);assert.equal(h.calls.quota,4);
+  h.state.quota=429;
+  assert.equal((await h.send(tdxPath+"Freeway")).status,429);assert.equal(h.calls.cache,4);
+  h.env.ALLOWED_EMAILS='["friend@example.invalid"]';
+  assert.equal((await h.send(tdxPath+"Freeway")).status,403);assert.equal(h.calls.cache,4);
+});
+test("TDX is disabled by default, rejects arbitrary paths and fails closed before accounting or upstream",async()=>{
+  const {h,td}=tdxHarness();
+  h.env.TDX_ENABLE="0";assert.equal((await h.send(tdxPath+"Freeway")).status,503);
+  h.env.TDX_ENABLE="1";h.env.TDX_CLIENT_SECRET="";assert.equal((await h.send(tdxPath+"Freeway")).status,503);
+  h.env.TDX_CLIENT_SECRET=tdxSecret;
+  for(const [path,options,status] of [
+    ["City/Fake",{},404],["Freeway?url=https://evil.invalid",{},400],["Freeway",{method:"POST"},404],
+    ["Freeway",{headers:{Origin:"https://evil.invalid"}},403],
+    ["Freeway",{headers:{"Sec-Fetch-Site":"cross-site"}},403]
+  ])assert.equal((await h.send(tdxPath+path,options)).status,status,path);
+  assert.equal((await h.send(tdxPath+"Freeway",{headers:{"Cf-Access-Authenticated-User-Email":allowed}},{})).status,403);
+  assert.equal(h.calls.quota,0);assert.equal(h.calls.cache,0);assert.equal(td.token,0);
+  h.state.limit=false;assert.equal((await h.send(tdxPath+"Freeway")).status,429);
+  h.state.limit=true;delete h.env.QUOTA;assert.equal((await h.send(tdxPath+"Freeway")).status,503);
+  assert.equal(td.token,0);assert.equal(td.data,0);assert.equal(h.calls.cache,0);
+});
+test("TDX never caches malformed data, credential echoes or failed upstream; upstream limits do not retry",async()=>{
+  for(const [change,status] of [
+    [{tokenStatus:403},503],[{tokenStatus:429},429],[{dataStatus:429},429],[{dataStatus:401},503],
+    [{rows:{Unexpected:[]}},502],[{rows:[{PositionLat:null,PositionLon:121.4,VideoImageURL:"https://camera.test/a.jpg"}]},502],
+    [{rows:[{CCTVID:tdxToken,PositionLat:25,PositionLon:121,VideoImageURL:"https://camera.test/a.jpg"}]},502],
+    [{rows:[{CCTVID:tdxSecret,PositionLat:25,PositionLon:121,VideoImageURL:"https://camera.test/a.jpg"}]},502]
+  ]){
+    const {h,td}=tdxHarness();Object.assign(td,change);
+    const res=await h.send(tdxPath+"Freeway");
+    assert.equal(res.status,status);assert.ok(![tdxId,tdxSecret,tdxToken].some(x=>res.headers.get("Location")?.includes(x)));
+    const body=await res.text();assert.ok(![tdxId,tdxSecret,tdxToken].some(x=>body.includes(x)));
+    assert.equal(h.saved.size,0);assert.equal(td.token,1);assert.ok(td.data<=1);
+  }
+});
+
 test("coastal forecast relay is an exact identifier, authenticated, quota-gated, and rejects empty or wrong data format",async()=>{
   const h=harness();h.state.dataset="F-D0047-095";
   const path="/api/cwa/"+h.state.dataset;
@@ -206,9 +289,11 @@ test("private configuration diagnostic is read-only, access-gated, no credential
   assert.equal(r.status,200);assert.equal(r.headers.get("Cache-Control"),"private, no-store");
   assert.equal(r.headers.get("Access-Control-Allow-Origin"),null);
   assert.ok(!raw.includes(secret)&&!raw.includes(allowed)&&!raw.includes(h.env.ACCOUNT_HASH_KEY));
-  assert.deepEqual(JSON.parse(raw),{version:1,cwa:"configured",ai:"configured"});
+  assert.deepEqual(JSON.parse(raw),{version:1,cwa:"configured",ai:"configured",tdx:"disabled"});
+  Object.assign(h.env,{TDX_ENABLE:"1",TDX_CLIENT_ID:"fixture-client-id",TDX_CLIENT_SECRET:"fixture-client-secret"});
+  r=await h.send("/api/status");raw=await r.text();assert.ok(!raw.includes(h.env.TDX_CLIENT_ID)&&!raw.includes(h.env.TDX_CLIENT_SECRET));
   delete h.env.QUOTA;
   const data=await (await h.send("/api/status")).json();
-  assert.equal(data.cwa,"incomplete");assert.equal(data.ai,"incomplete");
+  assert.equal(data.cwa,"incomplete");assert.equal(data.ai,"incomplete");assert.equal(data.tdx,"incomplete");
   assert.deepEqual(h.calls,{upstream:0,quota:0,ai:0,cache:0,limit:0});
 });

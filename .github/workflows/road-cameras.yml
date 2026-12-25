@@ -1,0 +1,57 @@
+name: Public road cameras
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 20 * * *'
+  push:
+    branches: [main]
+    paths: ['.github/workflows/road-cameras.yml']
+permissions:
+  contents: write
+jobs:
+  catalog:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - name: Refresh only public highway camera metadata
+        run: |
+          python3 - <<'PY'
+          import json, pathlib, urllib.request, urllib.parse, xml.etree.ElementTree as ET
+          folder=pathlib.Path('data')
+          folder.mkdir(exist_ok=True)
+          success=0
+          for key,url in [('thb','https://cctv-maintain.thb.gov.tw/opendataCCTVs.xml'),('freeway','https://tisvcloud.freeway.gov.tw/history/motc20/CCTV.xml')]:
+              try:
+                  with urllib.request.urlopen(url,timeout=35) as res:
+                      raw=res.read(16000000)
+                  if b'<!DOCTYPE' in raw.upper(): raise ValueError('unexpected document')
+                  root=ET.fromstring(raw)
+                  rows=[]
+                  for node in root.iter():
+                      if len(node)<3: continue
+                      data={k.lower():v for k,v in node.attrib.items()}
+                      data.update({c.tag.split('}')[-1].lower():(c.text or '').strip() for c in node})
+                      def val(*keys):
+                          return next((data[k] for k in keys if data.get(k)), '')
+                      try:
+                          lat=float(val('positionlat','lat','latitude','y'))
+                          lon=float(val('positionlon','lon','longitude','lng','x'))
+                      except ValueError: continue
+                      src=val('videoimageurl','videostreamurl','imageurl','url','videourl')
+                      host=urllib.parse.urlsplit(src).hostname or ''
+                      if not (host.endswith('.gov.tw') and src.startswith(('https://','http://')) and 20<lat<27 and 117<lon<123): continue
+                      rows.append([lat,lon,src.replace('http://','https://',1),val('surveillancedescription','locationdescription','roadname','cctvid','name')[:100]])
+                  if not rows: raise ValueError('no valid rows')
+                  file=folder/(key+'-cameras.json')
+                  file.write_text(json.dumps(sorted(rows),ensure_ascii=False,separators=(',',':'))+'\n')
+                  print(key,len(rows))
+                  success+=1
+              except Exception as e:
+                  print(key,type(e).__name__)
+          if not success: raise SystemExit('No valid catalogs. Keeping previous files.')
+          PY
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- data/*-cameras.json
+          git diff --cached --quiet || (git commit -m "Refresh public highway camera locations" && git push)

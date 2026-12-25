@@ -102,6 +102,7 @@ const TAIWAN_SPOTS = [
   { name: "南投・塔塔加遊客中心（高山/雲海/銀河）", lat: 23.487451, lon: 120.891665, elev: 2610, az: null }
 ];
 
+const TAIWAN_CCTVS = []; // 攝影機全部由 TDX API 提供，避免失效硬編碼網址
 
 const METEOR_SHOWERS = [
   { name: "象限儀座流星雨", m: 1, d: 4, ra: 230.1, dec: 49.0, zhr: 110 },

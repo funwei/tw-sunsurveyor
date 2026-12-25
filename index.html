@@ -487,6 +487,7 @@
       <button class="fab-btn" id="btnLayerDrawer" onclick="toggleLayerPopover(event)" title="圖層與天體開關">圖層</button>
       <button class="fab-btn" id="btnFabLocate" onclick="smartLocateUser()" title="使用目前位置">定位</button>
       <button class="fab-btn active" id="btnFabFov" onclick="quickToggleLayer('fov')" title="顯示/隱藏鏡頭 FOV">視角</button>
+      <button class="fab-btn" id="btnFabCctv" onclick="quickToggleLayer('cctv')" title="即時監視器圖層">監視</button>
       </div>
     </div>
 
@@ -516,12 +517,14 @@
       <label class="layer-chk-row"><input type="checkbox" data-layer-key="moon" checked onchange="onLayerToggleChange(this)"><span class="layer-dot" style="background:#38bdf8"></span>即時月亮方位與月相</label>
       <label class="layer-chk-row"><input type="checkbox" data-layer-key="milkyway" onchange="onLayerToggleChange(this)"><span class="layer-dot" style="background:#c084fc"></span>銀河核心方位</label>
       <label class="layer-chk-row"><input type="checkbox" data-layer-key="spots" checked onchange="onLayerToggleChange(this)"><span class="layer-dot" style="background:#f59e0b"></span>機位條件分數標記</label>
+      <label class="layer-chk-row"><input type="checkbox" data-layer-key="cctv" onchange="onLayerToggleChange(this)"><span class="layer-dot" style="background:#60a5fa"></span>📹 即時監視器 (CCTV)</label>
       <label class="layer-chk-row"><input type="checkbox" id="chkCwaRadar" onchange="toggleCwaRadarLayer()"><span class="layer-dot" style="background:#22c55e"></span>🌧️ CWA 雷達回波</label>
       <div id="radarStatusNote" style="font-size:11.5px;color:#94a3b8;margin-top:4px;"></div>
     </div>
 
     <button id="mapDetailsToggle" type="button" aria-expanded="false" aria-controls="mapReadings" onclick="toggleMapPanel('info')">風向・監視</button>
     <div class="map-reading-dock" id="mapReadings" hidden>
+    <button type="button" class="map-wind-status" id="cctvMapStatus" hidden onclick="handleCctvMapStatusClick()" aria-live="polite"></button>
     <div id="regionalWindLegend" class="regional-wind-legend" hidden>
       <div id="regionalWindStatus" role="status"></div>
       <div id="regionalWindScale" class="regional-wind-scale" hidden aria-label="風速色階，單位每小時公里">
@@ -669,15 +672,33 @@
   </div>
 </div>
 
+<!-- 即時監視器預覽視窗 -->
+<div id="cctvPreviewModal" class="modal-backdrop">
+  <div class="modal-card" style="max-width:480px;">
+    <div class="modal-title" id="cctvModalTitle">📹 即時監視器畫面</div>
+    <div id="cctvModalSub" class="stat-label" style="margin-bottom:8px;"></div>
+    <div id="cctvMedia" style="width:100%;aspect-ratio:16/9;background:#000;border-radius:10px;overflow:hidden;border:1px solid #334155;"></div>
+    <div id="cctvPreviewStatus" class="stat-label" role="status" style="margin-top:8px;overflow-wrap:anywhere;"></div>
+    <div class="modal-actions cctv-actions">
+      <button id="cctvRetry" type="button" onclick="retryCctvPreview()">重試預覽</button>
+      <a id="cctvExtLink" target="_blank" rel="noopener noreferrer" class="btn-tool primary" style="text-decoration:none;">另開來源連結</a>
+      <button onclick="closeCctvModal()">關閉</button>
+    </div>
+  </div>
+</div>
+
 <!-- 設定視窗 -->
 <div id="settingsModal" class="modal-backdrop">
   <div class="modal-card">
     <div class="modal-title">⚙️ 進階設定與機位管理</div>
     <div id="settingsAppVersion" class="stat-label" style="font-size:14px;line-height:1.4;margin-bottom:12px;">v1.0.0 · 正式版</div>
     <div id="privateApiInfo" hidden class="stat-label" style="margin-bottom:12px;">
-      私人帳號模式：CWA 與 AI 由後端管理，不需輸入金鑰。
+      私人帳號模式：CWA、AI 與選用 TDX 由後端管理，不需輸入金鑰。
       <button id="privateStatusCheck" type="button" class="readerBtn" onclick="checkPrivateStatus()">檢查後端設定</button>
-      <div id="privateStatusResult" class="readMeta" style="white-space:pre-line" role="status">手動檢查設定，不會查氣象或 AI，也不顯示金鑰。設定具備不代表資料源已通過實際連線。</div>
+      <div id="privateStatusResult" class="readMeta" style="white-space:pre-line" role="status">手動檢查設定，不會查氣象、TDX 或 AI，也不顯示金鑰。設定具備不代表資料源已通過實際連線。</div>
+      <div class="readTools"><button type="button" class="readerBtn" onclick="requestPrivateTdxCctv()">載入附近 TDX 鏡頭</button><button type="button" class="readerBtn" onclick="disablePrivateTdxCctv()">停用 TDX</button></div>
+      <div id="privateTdxStatus" role="status" class="stat-label">TDX 預設關閉，公路局鏡頭仍可使用。</div>
+      TDX 僅手動載入國道、省道與最近一個縣市；移動地圖後需手動更新。上限與實際服務方案由管理者確認。
     </div>
     <div id="localApiSettings">
     <div style="font-size:13.5px;font-weight:700;color:#60a5fa;margin-bottom:5px;">🔑 中央氣象署 (CWA) 開放資料授權碼</div>
@@ -687,6 +708,20 @@
       <button class="btn-tool primary" style="flex:1;" onclick="saveCwaKey()">儲存並連線</button>
       <button class="btn-tool" style="color:#f87171;" onclick="clearCwaKey()">清除金鑰</button>
     </div>
+
+    <div style="font-size:13.5px;font-weight:700;color:#60a5fa;margin-bottom:5px;">📹 TDX 有金鑰自動啟用，並搭配公路局</div>
+    <div class="stat-label" style="margin-bottom:6px;">在 CCTV 圖層顯示國道、省道及地圖中心附近縣市道路鏡頭；縣市資料按鄰近區域載入，最多顯示 40 處候選。</div>
+    <label for="tdxIdInput" class="stat-label">TDX Client ID</label>
+    <input type="text" id="tdxIdInput" autocomplete="off" spellcheck="false">
+    <label for="tdxSecretInput" class="stat-label">TDX Client Secret</label>
+    <div class="stat-label" style="margin-bottom:6px;">Client ID 儲存於本機；Client Secret 僅保留於本次瀏覽器工作階段，關閉瀏覽器後需重新輸入。</div>
+    <input type="password" id="tdxSecretInput" autocomplete="off" placeholder="本次工作階段已輸入時可留空">
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+      <button type="button" class="btn-tool primary" onclick="saveTdxSettings()">儲存並載入</button>
+      <button type="button" class="btn-tool" onclick="enableAndLoadTdx()">重新載入</button>
+      <button type="button" class="btn-tool" onclick="clearTdxSettings()">清除 TDX 金鑰</button>
+    </div>
+    <div id="tdxStatus" class="stat-label" role="status" style="margin-bottom:12px;">Client ID 儲存於本機；Client Secret 僅存於本次工作階段。</div>
 
     </div>
     <div style="font-size:13.5px;font-weight:700;color:#34d399;margin-bottom:5px;">🧭 新增 / 定位自訂機位</div>
@@ -758,9 +793,9 @@
   </div>
 </div>
 
-<script src="./js/data/spots.js?v=20261225v1"></script>
+<script src="./js/data/spots.js?v=20261220mountains"></script>
 <script src="./js/app/custom-spots.js?v=20261220spotguard"></script>
-<script src="./js/app/config.js?v=20261225v1"></script>
+<script src="./js/app/config.js?v=20261220spotguard"></script>
 <script src="./js/ui/common.js?v=20261225v1"></script>
 <script src="./js/state.js?v=20261222targethour"></script>
 <script src="./js/api/forecast-schema.js?v=20261221ifsday"></script>
@@ -775,9 +810,9 @@
 <script src="./js/ui/cwa.js?v=20261223cwastorage"></script>
 <script src="./js/ui/tide.js?v=20261220tidemoon"></script>
 <script src="./js/ui/marine.js?v=20261220marine"></script>
-<script src="./js/map/core.js?v=20261225v1"></script>
+<script src="./js/map/core.js?v=20261222mapcenter"></script>
 <script src="./js/photo/framing.js?v=20261219ui"></script>
-<script src="./js/map/light.js?v=20261225v1"></script>
+<script src="./js/map/light.js?v=20261219ui"></script>
 <script src="./js/map/clouds.js?v=20261221viskm"></script>
 <script src="./js/map/wind.js?v=20261220weaknet"></script>
 <script src="./js/map/astronomy.js?v=20261219ui"></script>
@@ -785,6 +820,7 @@
 <script src="./js/ui/satellite.js?v=20261220weaknet"></script>
 <script src="./js/ui/moonless-calendar.js?v=20261219ui"></script>
 <script src="./js/photo/scoring.js?v=20261220lightpath"></script>
+<script src="./js/map/cctv.js?v=20261220tdx"></script>
 <script src="./js/photo/advanced-weather.js?v=20261220advanced"></script>
 <script src="./js/ui/advanced-weather.js?v=20261220windheight"></script>
 <script src="./js/ui/reader.js?v=20261225v1"></script>
@@ -831,7 +867,7 @@
 <script src="./js/photo/validation.js?v=20261222observation"></script>
 <script src="./js/ui/validation.js?v=20261222observation"></script>
 <script src="./js/ui/outlook.js?v=20261220calendarintegrity"></script>
-<script src="./js/app/main.js?v=20261225v1"></script>
+<script src="./js/app/main.js?v=20261222demguard"></script>
 <script src="./js/ui/framing.js?v=20261219ui"></script>
 </body>
 </html>
