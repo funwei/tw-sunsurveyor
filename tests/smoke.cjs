@@ -14,7 +14,7 @@ const mem={getItem:()=>null,removeItem:()=>{}};
 const c = vm.createContext({console,URL,localStorage:mem,sessionStorage:mem});
 const run = s=>vm.runInContext(s,c);
 run('const RAD=Math.PI/180, DEG=180/Math.PI; let astroThemeMode="night";');
-for(const p of ['js/data/spots.js','js/photo/scoring.js','js/map/cctv.js','js/map/astronomy.js','js/ui/moonless-calendar.js'])run(src(p));
+for(const p of ['js/data/spots.js','js/photo/scoring.js','js/map/astronomy.js','js/ui/moonless-calendar.js'])run(src(p));
 assert.ok(run('TAIWAN_SPOTS.length')>50);
 assert.equal(run('computePhotographyScore(null,"2026-06-01","03",750).score'),null);
 assert.equal(run('computePhotographyScore({time:["2026-06-01T03:00"]},"2026-06-01","03",750).dataValid'),false);
@@ -24,12 +24,7 @@ assert.equal(run('computePhotographyScore(w,"2026-06-01","03",750,null,-17,100,-
 assert.equal(run('computePhotographyScore(w,"2026-06-01","03",750,null,-25,100,-5,45).astroScore'),run('computePhotographyScore(w,"2026-06-01","03",750,null,-25,0,-5,45).astroScore'));
 assert.equal(run('moonlessMonthWindows(25,121,"2026-12").length'),0);
 assert.equal(run('moonlessMonthWindows(25,121,"2026-06").length'),25);
-assert.equal(run('hasTdxCredentials()'),false);
-assert.equal(run('usableCameraUrl("javascript:alert(1)")'),'');
-assert.equal(run('parseTdxCameras([{PositionLat:25,PositionLon:121,VideoImageURL:"https://example.invalid/a.jpg",CCTVID:"one"}]).length'),1);
-run('const map={distance:(_c,p)=>p[0]}; roadCameras=Array.from({length:50},(_,i)=>({lat:i/100+25,lon:121,imgUrl:"https://example.invalid/"+i}));');
-assert.equal(run('visibleRoadCameras({contains:()=>true},[25,121]).length'),40);
-console.log('PASS: script syntax/order, CSS assets, missing/invalid forecast, lunar gates, moonless month, CCTV URL and 40-camera limit');
+console.log('PASS: script syntax/order, CSS assets, missing/invalid forecast, lunar gates and moonless month');
 run(src('js/api/cache.js'));
 run('const document={addEventListener(){}},setInterval=()=>{}');
 run(src('js/ui/reader.js'));
@@ -41,7 +36,7 @@ run(src('js/ui/reader.js'));
  const document={body:{dataset:{view:"weather"}},addEventListener(){},getElementById(id){if(!nodes.has(id))nodes.set(id,{style:{},firstElementChild:{insertAdjacentHTML(){}},querySelector(){return null}});return nodes.get(id)}};
  const window={},setInterval=()=>{},planner={date:"2026-06-01",clock:"03:00",spot:{label:"test",lat:25,lon:121}},isBrowserOnline=true,lastWxErrorMsg="";
  let currentWxData=null;
- const freshForecast=w=>!!w?.fresh,renderSpotComparePanel=()=>{},renderMoonlessCalendar=()=>{},renderRailLightPanel=()=>{},renderAdvancedWeatherPanel=()=>{},ensureDailyAstroCache=()=>({sunRS:{}}),getSunPosition=()=>({alt:-20}),getMoonPosition=()=>({illum:0,isWaxing:true}),escapeHtmlStr=s=>s,updateCwaObservationSummary=()=>{},renderCwaTownCache=()=>{},renderTidePanel=()=>{},renderMarinePanel=()=>{},renderParkingPanel=()=>{};
+ const freshForecast=w=>!!w?.fresh,renderSpotComparePanel=()=>{},renderMoonlessCalendar=()=>{},renderAdvancedWeatherPanel=()=>{},ensureDailyAstroCache=()=>({sunRS:{}}),getSunPosition=()=>({alt:-20}),getMoonPosition=()=>({illum:0,isWaxing:true}),escapeHtmlStr=s=>s,updateCwaObservationSummary=()=>{},renderCwaTownCache=()=>{},renderTidePanel=()=>{},renderMarinePanel=()=>{},renderParkingPanel=()=>{};
  `,readerCtx);
  vm.runInContext(src('js/ui/common.js'),readerCtx);
  vm.runInContext(src('js/api/forecast-schema.js'),readerCtx);
@@ -193,9 +188,6 @@ require("node:child_process").execFileSync(process.execPath,["--test","tests/pri
 // Official tide event reference-datum and coastal-relevance fixtures.
 require("node:child_process").execFileSync(process.execPath,["--test","tests/tide.test.cjs"],{stdio:"inherit"});
 
-// CCTV catalog and URL guards; readiness is not a guarantee of live conditions.
-require("node:child_process").execFileSync(process.execPath,["--test","tests/cctv.test.cjs"],{stdio:"inherit"});
-
 require("node:child_process").execFileSync(process.execPath,["--test","tests/weather-network.test.cjs"],{stdio:"inherit"});
 
 // Light-path direction, complete distance samples and valid cloud ranges.
@@ -207,20 +199,8 @@ require("node:child_process").execFileSync(process.execPath,["--test","tests/mar
 // Private validation file: pre-event forecasts, bounded import and no storage/network.
 require("node:child_process").execFileSync(process.execPath,["--test","tests/validation.test.cjs"],{stdio:"inherit"});
 
-// TDX railway schemas and time/identity/expiry checks (offline fixtures).
-require("node:child_process").execFileSync(process.execPath,["--test","tests/rail.test.mjs"],{stdio:"inherit"});
-
-// TDX road event source, coverage, time and official codes (offline fixtures).
-require("node:child_process").execFileSync(process.execPath,["--test","tests/road.test.mjs"],{stdio:"inherit"});
-
-// TDX tourism off-street parking, exact identity and passenger-car availability fixtures.
-require("node:child_process").execFileSync(process.execPath,["--test","tests/parking.test.mjs"],{stdio:"inherit"});
-
 // Local custom spot files, non-destructive merge, storage write failure and recovery.
 require("node:child_process").execFileSync(process.execPath,["--test","tests/custom-spots.test.cjs"],{stdio:"inherit"});
-
-// Railway camera/sun geometry and verified timetable section constraints.
-require("node:child_process").execFileSync(process.execPath,["--test","tests/rail-light.test.cjs"],{stdio:"inherit"});
 
 // Satellite modal: cancellation, offline retry and bounded historical playback (mock Image).
 require("node:child_process").execFileSync(process.execPath,["--test","tests/satellite.test.cjs"],{stdio:"inherit"});

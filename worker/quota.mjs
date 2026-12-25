@@ -2,8 +2,7 @@
 // the provider's daily free-tier reset. All four counters are changed atomically.
 const buckets = Object.freeze({
   cwa: { site: 200, account: 45 },
-  brief: { site: 40, account: 10 },
-  tdx: { site: 30, account: 12 }
+  brief: { site: 40, account: 10 }
 });
 const overall = { site: 220, account: 50 };
 

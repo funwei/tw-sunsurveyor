@@ -75,7 +75,7 @@ async function checkPrivateStatus(){
     if(response.status===401||response.status===403)throw Error("登入或邀請權限失效；請重新開啟私人網站");
     if(response.status===404)throw Error("私人後端尚未部署此版本");
     if(!response.ok)throw Error("私人服務暫不可用（HTTP "+response.status+"）");
-    const data=await response.json(),keys=["cwa","ai","tdx","rail","afr","road","parking"],labels=["CWA","AI","TDX 道路鏡頭","台鐵","阿里山林鐵","道路事件","停車"];
+    const data=await response.json(),keys=["cwa","ai"],labels=["CWA","AI"];
     if(data?.version!==1||!keys.every(k=>["configured","disabled","incomplete"].includes(data[k])))throw Error("後端設定狀態格式不符");
     const text={configured:"設定具備，連線待實測",disabled:"未啟用",incomplete:"設定不完整，請管理者確認"};
     const lines=keys.map((key,i)=>labels[i]+"："+text[data[key]]);
@@ -97,9 +97,6 @@ function openSettingsModal() {
   document.getElementById("inputLat").value = planner.spot.lat.toFixed(4);
   document.getElementById("inputLon").value = planner.spot.lon.toFixed(4);
   document.getElementById("inputElev").value = planner.spot.elev ?? "";
-  document.getElementById("tdxIdInput").value = tdxCredentials.id;
-  document.getElementById("tdxSecretInput").value = "";
-  updateTdxStatus();
   renderSpotImportPanel();
   openModal("settingsModal");
 }
@@ -161,9 +158,7 @@ function syncLayerCheckboxesUI() {
     chk.checked = !!layerPrefs[key];
   });
   const btnFov = document.getElementById("btnFabFov");
-  const btnCctv = document.getElementById("btnFabCctv");
   if (btnFov) btnFov.classList.toggle("active", !!layerPrefs.fov);
-  if (btnCctv) btnCctv.classList.toggle("active", !!layerPrefs.cctv);
 }
 
 function toggleLayerPopover(ev) {
@@ -185,7 +180,7 @@ function quickToggleLayer(key) {
   saveLayerPrefs();
   syncLayerCheckboxesUI();
   updateAll(true);
-  const names = { fov: "鏡頭 FOV 扇形", cctv: "即時監視器圖層", sun: "太陽線", moon: "月亮線", milkyway: "銀心線", wind: "風向圖層" };
+  const names = { fov: "鏡頭 FOV 扇形", sun: "太陽線", moon: "月亮線", milkyway: "銀心線", wind: "風向圖層" };
   showToast(`${layerPrefs[key] ? "✅ 已開啟" : "⬜ 已隱藏"}${names[key] || key}`);
 }
 

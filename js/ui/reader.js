@@ -25,9 +25,8 @@ function readTab(v){
  document.querySelector('.control-panel').scrollTop=0;
  switchMobileTab(v==='map'?'map':'data');
  if(v==='map'||!readerMapFolded)requestAnimationFrame(invalidateVisibleMapSize);
- if(v==='weather'){renderRoadPanel();renderParkingPanel()}
- if(v==='astro')renderMoonlessCalendar();
- if(v==='photo'){renderSpotComparePanel();renderFireCloudPanel();renderRailPanel();renderRailLightPanel()}
+  if(v==='astro')renderMoonlessCalendar();
+ if(v==='photo'){renderSpotComparePanel();renderFireCloudPanel()}
 }
 
 let oldReadKey='',oldReadData,radarStamp='',radarTimer,radarSerial=0;
@@ -166,7 +165,6 @@ function showReading(cacheOnly=false){
  const hourState=forecastHourState(raw,date+"T"+hour+":00");
  const key=[date,clock,fresh,hourState,planner.spot.label,now,planner.spot.lat,planner.spot.lon,Number.isFinite(planner.spot.elev)?planner.spot.elev:'unknown'].join('/');
  renderCompactWeather(raw,date,clock);
- renderRailLightPanel();
  renderAdvancedWeatherPanel();
  if(oldReadKey===key&&raw===oldReadData)return;
  window.resetPhotoBrief?.();
@@ -187,7 +185,6 @@ function showReading(cacheOnly=false){
  if(cacheOnly)renderCwaTownCache(date,clock);else updateTownNow(date,clock);
  renderTidePanel();
  renderMarinePanel();
- renderParkingPanel();
  const slots=times.map((t,j)=>({t,j})).filter(x=>/^\d{4}-\d\d-\d\dT\d\d:00$/.test(x.t));
  const row=rd('hourRows');
  row.innerHTML=slots.filter(x=>x.t.startsWith(date)).map(({t,j})=>'<button class="readerBtn" aria-pressed="'+(j===i)+'" onclick="chooseHour(this.dataset.hour)" data-hour="'+t.slice(11)+'">'+t.slice(11)+'<br><b>'+value('temperature_2m',j,'°')+'</b><br>前1小時 '+value('precipitation',j,' mm')+'<br>機率 '+value('precipitation_probability',j,'%')+'</button>').join('')||'暫無逐時預報';
@@ -211,8 +208,6 @@ function showReading(cacheOnly=false){
 // Recheck time gates without fetching data in the background.
 function refreshReadingTime(){
  if(document.hidden)return;
- if(typeof renderRailPanel==="function")renderRailPanel();
- if(typeof renderRailLightPanel==="function")renderRailLightPanel();
  renderCompactWeather(currentWxData,planner.date,planner.clock);
  const refreshCompare=spotWeekCache.size&&(document.body.dataset.view==="photo"||spotCompareMarkersVisible);
  if(!currentWxData){if(refreshCompare)renderSpotComparePanel();renderCwaNearestStations();renderCwaTownCache();if(typeof renderTidePanel==="function")renderTidePanel();if(typeof renderMarinePanel==="function")renderMarinePanel();return}

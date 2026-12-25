@@ -1003,7 +1003,6 @@ function updateAll(forceAllPanels = false) {
   syncRegionalWind();
   renderFireCloudPanel();
   renderSmokeForecast(`${dateStr}T${hh}:00`);
-  updateTdxStatus();
 
   if (cachedTimelineDate !== dateStr) {
     renderColorTimelineBar(dateStr);

@@ -196,7 +196,6 @@ function updateMapOverlays(sun, moon, gc, sunRS) {
     });
   }
 
-  renderCctvMarkers();
 }
 
 function ensureDailyAstroCache(dateStr) {

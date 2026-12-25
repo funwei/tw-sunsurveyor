@@ -12,7 +12,6 @@ let map = null,
   targetMarker = null,
   overlayGroup = null,
   spotsHeatGroup = null,
-  cctvLayerGroup = null,
   cwaRadarOverlay = null;
 let spotCompareMarkerGroup = null,
   spotCompareMarkersVisible = false;
@@ -89,7 +88,6 @@ function initLeafletMap() {
 
   spotsHeatGroup = L.layerGroup().addTo(map);
   spotCompareMarkerGroup = L.layerGroup().addTo(map);
-  cctvLayerGroup = L.layerGroup().addTo(map);
   overlayGroup = L.layerGroup().addTo(map);
   smokeLayerGroup = L.layerGroup().addTo(map);
   mapWindLayer = L.layerGroup().addTo(map);
@@ -372,7 +370,6 @@ function switchVisualMode(mode) {
     "mapContentModeGroup",
     "mapWeatherToggles",
     "mapWindStatus",
-    "cctvMapStatus",
   ]) {
     document.getElementById(id).hidden = mode !== "map";
   }

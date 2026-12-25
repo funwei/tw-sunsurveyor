@@ -27,7 +27,7 @@
     </section>
     <div class="readTools split-date"><input type="date" aria-label="選擇日期" id="readDate" onchange="chooseDay(this.value)"><input type="time" aria-label="選擇時間" id="readTime" onchange="chooseHour(this.value)"></div>
     <div class="panel-header">
-      <div><h1>TW-SunSurveyor</h1><div id="appVersion" class="stat-label" style="font-size:14px;line-height:1.4;">v0.9.0-beta.26 · 測試版</div></div>
+      <div><h1>TW-SunSurveyor</h1><div id="appVersion" class="stat-label" style="font-size:14px;line-height:1.4;">v1.0.0 · 正式版</div></div>
       <div style="display:flex;gap:5px;">
         <button class="btn-tool" id="btnLocateTop" onclick="smartLocateUser()">📍 定位</button>
         <button class="btn-tool" onclick="toggleRedNight()">🔴 紅光</button>
@@ -88,22 +88,6 @@
   </div>
   <div id="tideResults" role="status"></div>
   <p class="readMeta">只列官方滿、乾潮事件，代表點與機位可能不同。不推算逐時潮高；海象請查下方風浪預報；湧浪、封閉警示須另查，非岸際通行或下水安全依據。</p>
-</details>
-<details id="roadPanel" class="readCard" ontoggle="renderRoadPanel()">
-  <summary>出發前｜道路事件與管制</summary>
-  <div id="roadControls" class="road-controls" hidden>
-    <label>資料範圍<select id="roadKind" onchange="renderRoadPanel()"><option value="road/live/Highway">省道即時事件</option><option value="road/planned/Highway">省道預告事件</option><option value="road/live/Freeway">國道即時事件</option></select></label>
-    <label>篩選道路／地名<input id="roadFilter" type="search" maxlength="60" placeholder="例：台8線" oninput="renderRoadPanel()"></label>
-    <button id="roadLoad" class="readerBtn" type="button" onclick="loadRoadEvents()">手動查詢</button>
-  </div>
-  <div id="roadStatus" role="status" class="readMeta"></div><div id="roadResults"></div>
-  <p class="readMeta">最多回傳 100 筆；未涵蓋所有路況，無事件不代表安全或通行。地名篩選僅本機，不規劃行車路線。出發前核對主管機關公告：<a href="https://168.thb.gov.tw/" target="_blank" rel="noopener noreferrer">省道168</a>、<a href="https://1968.freeway.gov.tw/" target="_blank" rel="noopener noreferrer">國道1968</a>。</p>
-</details>
-<details id="parkingPanel" class="readCard" ontoggle="renderParkingPanel()">
-  <summary>出發前｜景區停車候選</summary>
-  <div id="parkingControls" hidden><button id="parkingLoad" class="readerBtn" type="button" onclick="loadParkingCatalog()">查詢／載入停車場名錄</button></div>
-  <div id="parkingStatus" role="status" class="readMeta"></div><div id="parkingResults"></div>
-  <p class="readMeta">僅交通部 TDX 觀光景區路外停車名錄；不含所有縣市停車場，最多回傳 300 筆。依選定機位排序直線距離，不是行車或步行距離。非合法停車、開放時間或可停保證；請核對現場公告。<a href="https://tdx.transportdata.tw/api-service/swagger/basic/945f57da-f29d-4dfd-94ec-c35d9f62be7d" target="_blank" rel="noopener noreferrer">官方資料規格</a></p>
 </details>
 <details id="marinePanel" class="readCard" ontoggle="renderMarinePanel()">
   <summary>海岸攝影｜沿海風浪預報</summary>
@@ -265,13 +249,6 @@
     <p class="readMeta">每機位、時段、題材及來源只統計最早保存的一份預報，未登記不以未出景計。按預報取得時間距時段開始的提前量分為 24 小時內及超過 24 小時（非保存時間、非模式發報時間）；有風險者另列。80 分為對照門檻，不是出景機率。兩來源可能來自同一場景，勿合計；自願抽樣不能當成整體準確率。</p>
     <div id="validationSummary" aria-live="polite"></div>
   </details><div id="validationRows"></div>
-</details>
-<details id="railNoticePanel" class="readCard" ontoggle="renderRailNoticePanel()">
-  <summary>已核對日期的臺鐵加開班次</summary>
-  <div class="road-controls"><label>公告行駛日期<input type="date" id="railNoticeDate" onchange="renderRailNoticePanel()"></label></div>
-  <div id="railNoticeStatus" class="readMeta" role="status"></div><div id="railNoticeResults"></div>
-  <p class="readMeta">2026-12-20 核對官方公告，僅收錄有明確日期及車次的部分加開班次，並非完整時刻表或即時資料。加班車、車種不代表彩繪車身或特定編組；實際行駛以臺鐵當日公告為準。</p>
-  <p class="readMeta">寶可夢 30 週年彩繪常態營運原公告至 2026-12-13，已過期；不推測後續班次。<a href="https://tip.railway.gov.tw/tra-tip-web/tip/tip009/tip911/newsDtl?newsNo=8ae4cac2a0cfb55601a0d3373b9c04fd" target="_blank" rel="noopener noreferrer">原公告</a> · <a href="https://www.railway.gov.tw/tra-tip-web/tip" target="_blank" rel="noopener noreferrer">當日班次查詢</a></p>
 </details>
 <details class="map-fire-panel" id="mapFirePanel" ontoggle="onFirePanelToggle()">
       <summary>火燒雲｜出發前預估</summary>
@@ -510,7 +487,6 @@
       <button class="fab-btn" id="btnLayerDrawer" onclick="toggleLayerPopover(event)" title="圖層與天體開關">圖層</button>
       <button class="fab-btn" id="btnFabLocate" onclick="smartLocateUser()" title="使用目前位置">定位</button>
       <button class="fab-btn active" id="btnFabFov" onclick="quickToggleLayer('fov')" title="顯示/隱藏鏡頭 FOV">視角</button>
-      <button class="fab-btn" id="btnFabCctv" onclick="quickToggleLayer('cctv')" title="即時監視器圖層">監視</button>
       </div>
     </div>
 
@@ -540,14 +516,12 @@
       <label class="layer-chk-row"><input type="checkbox" data-layer-key="moon" checked onchange="onLayerToggleChange(this)"><span class="layer-dot" style="background:#38bdf8"></span>即時月亮方位與月相</label>
       <label class="layer-chk-row"><input type="checkbox" data-layer-key="milkyway" onchange="onLayerToggleChange(this)"><span class="layer-dot" style="background:#c084fc"></span>銀河核心方位</label>
       <label class="layer-chk-row"><input type="checkbox" data-layer-key="spots" checked onchange="onLayerToggleChange(this)"><span class="layer-dot" style="background:#f59e0b"></span>機位條件分數標記</label>
-      <label class="layer-chk-row"><input type="checkbox" data-layer-key="cctv" onchange="onLayerToggleChange(this)"><span class="layer-dot" style="background:#60a5fa"></span>📹 即時監視器 (CCTV)</label>
       <label class="layer-chk-row"><input type="checkbox" id="chkCwaRadar" onchange="toggleCwaRadarLayer()"><span class="layer-dot" style="background:#22c55e"></span>🌧️ CWA 雷達回波</label>
       <div id="radarStatusNote" style="font-size:11.5px;color:#94a3b8;margin-top:4px;"></div>
     </div>
 
     <button id="mapDetailsToggle" type="button" aria-expanded="false" aria-controls="mapReadings" onclick="toggleMapPanel('info')">風向・監視</button>
     <div class="map-reading-dock" id="mapReadings" hidden>
-    <button type="button" class="map-wind-status" id="cctvMapStatus" hidden onclick="handleCctvMapStatusClick()" aria-live="polite"></button>
     <div id="regionalWindLegend" class="regional-wind-legend" hidden>
       <div id="regionalWindStatus" role="status"></div>
       <div id="regionalWindScale" class="regional-wind-scale" hidden aria-label="風速色階，單位每小時公里">
@@ -695,33 +669,15 @@
   </div>
 </div>
 
-<!-- 即時監視器預覽視窗 -->
-<div id="cctvPreviewModal" class="modal-backdrop">
-  <div class="modal-card" style="max-width:480px;">
-    <div class="modal-title" id="cctvModalTitle">📹 即時監視器畫面</div>
-    <div id="cctvModalSub" class="stat-label" style="margin-bottom:8px;"></div>
-    <div id="cctvMedia" style="width:100%;aspect-ratio:16/9;background:#000;border-radius:10px;overflow:hidden;border:1px solid #334155;"></div>
-    <div id="cctvPreviewStatus" class="stat-label" role="status" style="margin-top:8px;overflow-wrap:anywhere;"></div>
-    <div class="modal-actions cctv-actions">
-      <button id="cctvRetry" type="button" onclick="retryCctvPreview()">重試預覽</button>
-      <a id="cctvExtLink" target="_blank" rel="noopener noreferrer" class="btn-tool primary" style="text-decoration:none;">另開來源連結</a>
-      <button onclick="closeCctvModal()">關閉</button>
-    </div>
-  </div>
-</div>
-
 <!-- 設定視窗 -->
 <div id="settingsModal" class="modal-backdrop">
   <div class="modal-card">
     <div class="modal-title">⚙️ 進階設定與機位管理</div>
-    <div id="settingsAppVersion" class="stat-label" style="font-size:14px;line-height:1.4;margin-bottom:12px;">v0.9.0-beta.26 · 測試版</div>
+    <div id="settingsAppVersion" class="stat-label" style="font-size:14px;line-height:1.4;margin-bottom:12px;">v1.0.0 · 正式版</div>
     <div id="privateApiInfo" hidden class="stat-label" style="margin-bottom:12px;">
-      私人帳號模式：CWA、AI 與選用 TDX 由後端管理，不需輸入金鑰。
+      私人帳號模式：CWA 與 AI 由後端管理，不需輸入金鑰。
       <button id="privateStatusCheck" type="button" class="readerBtn" onclick="checkPrivateStatus()">檢查後端設定</button>
-      <div id="privateStatusResult" class="readMeta" style="white-space:pre-line" role="status">手動檢查設定，不會查氣象、TDX 或 AI，也不顯示金鑰。設定具備不代表資料源已通過實際連線。</div>
-      <div class="readTools"><button type="button" class="readerBtn" onclick="requestPrivateTdxCctv()">載入附近 TDX 鏡頭</button><button type="button" class="readerBtn" onclick="disablePrivateTdxCctv()">停用 TDX</button></div>
-      <div id="privateTdxStatus" role="status" class="stat-label">TDX 預設關閉，公路局鏡頭仍可使用。</div>
-      TDX 僅手動載入國道、省道與最近一個縣市；移動地圖後需手動更新。上限與實際服務方案由管理者確認。
+      <div id="privateStatusResult" class="readMeta" style="white-space:pre-line" role="status">手動檢查設定，不會查氣象或 AI，也不顯示金鑰。設定具備不代表資料源已通過實際連線。</div>
     </div>
     <div id="localApiSettings">
     <div style="font-size:13.5px;font-weight:700;color:#60a5fa;margin-bottom:5px;">🔑 中央氣象署 (CWA) 開放資料授權碼</div>
@@ -731,20 +687,6 @@
       <button class="btn-tool primary" style="flex:1;" onclick="saveCwaKey()">儲存並連線</button>
       <button class="btn-tool" style="color:#f87171;" onclick="clearCwaKey()">清除金鑰</button>
     </div>
-
-    <div style="font-size:13.5px;font-weight:700;color:#60a5fa;margin-bottom:5px;">📹 TDX 有金鑰自動啟用，並搭配公路局</div>
-    <div class="stat-label" style="margin-bottom:6px;">在 CCTV 圖層顯示國道、省道及地圖中心附近縣市道路鏡頭；縣市資料按鄰近區域載入，最多顯示 40 處候選。</div>
-    <label for="tdxIdInput" class="stat-label">TDX Client ID</label>
-    <input type="text" id="tdxIdInput" autocomplete="off" spellcheck="false">
-    <label for="tdxSecretInput" class="stat-label">TDX Client Secret</label>
-    <div class="stat-label" style="margin-bottom:6px;">Client ID 儲存於本機；Client Secret 僅保留於本次瀏覽器工作階段，關閉瀏覽器後需重新輸入。</div>
-    <input type="password" id="tdxSecretInput" autocomplete="off" placeholder="本次工作階段已輸入時可留空">
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
-      <button type="button" class="btn-tool primary" onclick="saveTdxSettings()">儲存並載入</button>
-      <button type="button" class="btn-tool" onclick="enableAndLoadTdx()">重新載入</button>
-      <button type="button" class="btn-tool" onclick="clearTdxSettings()">清除 TDX 金鑰</button>
-    </div>
-    <div id="tdxStatus" class="stat-label" role="status" style="margin-bottom:12px;">Client ID 儲存於本機；Client Secret 僅存於本次工作階段。</div>
 
     </div>
     <div style="font-size:13.5px;font-weight:700;color:#34d399;margin-bottom:5px;">🧭 新增 / 定位自訂機位</div>
@@ -816,10 +758,10 @@
   </div>
 </div>
 
-<script src="./js/data/spots.js?v=20261220mountains"></script>
+<script src="./js/data/spots.js?v=20261225v1"></script>
 <script src="./js/app/custom-spots.js?v=20261220spotguard"></script>
-<script src="./js/app/config.js?v=20261220spotguard"></script>
-<script src="./js/ui/common.js?v=20261222mapcenter"></script>
+<script src="./js/app/config.js?v=20261225v1"></script>
+<script src="./js/ui/common.js?v=20261225v1"></script>
 <script src="./js/state.js?v=20261222targethour"></script>
 <script src="./js/api/forecast-schema.js?v=20261221ifsday"></script>
 <script src="./js/api/cache.js?v=20261221ifsday"></script>
@@ -833,9 +775,9 @@
 <script src="./js/ui/cwa.js?v=20261223cwastorage"></script>
 <script src="./js/ui/tide.js?v=20261220tidemoon"></script>
 <script src="./js/ui/marine.js?v=20261220marine"></script>
-<script src="./js/map/core.js?v=20261222mapcenter"></script>
+<script src="./js/map/core.js?v=20261225v1"></script>
 <script src="./js/photo/framing.js?v=20261219ui"></script>
-<script src="./js/map/light.js?v=20261219ui"></script>
+<script src="./js/map/light.js?v=20261225v1"></script>
 <script src="./js/map/clouds.js?v=20261221viskm"></script>
 <script src="./js/map/wind.js?v=20261220weaknet"></script>
 <script src="./js/map/astronomy.js?v=20261219ui"></script>
@@ -843,10 +785,9 @@
 <script src="./js/ui/satellite.js?v=20261220weaknet"></script>
 <script src="./js/ui/moonless-calendar.js?v=20261219ui"></script>
 <script src="./js/photo/scoring.js?v=20261220lightpath"></script>
-<script src="./js/map/cctv.js?v=20261220tdx"></script>
 <script src="./js/photo/advanced-weather.js?v=20261220advanced"></script>
 <script src="./js/ui/advanced-weather.js?v=20261220windheight"></script>
-<script src="./js/ui/reader.js?v=20261223rainhours"></script>
+<script src="./js/ui/reader.js?v=20261225v1"></script>
 <dialog id="frame" aria-label="取景構圖">
  <header><strong>取景構圖</strong><button id="frame-close">關閉</button></header>
  <div id="frame-title"></div>
@@ -889,16 +830,8 @@
 <script src="./js/data/outlines.js?v=20261219ui"></script>
 <script src="./js/photo/validation.js?v=20261222observation"></script>
 <script src="./js/ui/validation.js?v=20261222observation"></script>
-<script src="./js/photo/rail.js?v=20261223railtrim"></script>
-<script src="./js/photo/road.js?v=20261220road"></script>
-<script src="./js/ui/road.js?v=20261220road"></script>
-<script src="./js/photo/parking.js?v=20261220parking"></script>
-<script src="./js/ui/parking.js?v=20261220parking"></script>
-<script src="./js/photo/rail-light.js?v=20261223railtrim"></script>
-<script src="./js/ui/rail.js?v=20261223railtrim"></script>
-<script src="./js/ui/rail-light.js?v=20261223railtrim"></script>
 <script src="./js/ui/outlook.js?v=20261220calendarintegrity"></script>
-<script src="./js/app/main.js?v=20261222demguard"></script>
+<script src="./js/app/main.js?v=20261225v1"></script>
 <script src="./js/ui/framing.js?v=20261219ui"></script>
 </body>
 </html>

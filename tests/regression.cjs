@@ -66,23 +66,15 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
     // Only the JMA feature PR or an explicitly opted-in run uses the live endpoint;
     // normal push/main regression remains deterministic and uses no real weather calls.
     const liveJmaCheck=process.env.JMA_LIVE_CHECK==="1"||process.env.GITHUB_HEAD_REF==="feat/jma-msm-on-demand";
-    const cameraRequests=[],advancedWeatherRequests=[],jmaRequests=[];
-    const cameraFixture=[[25.0805,121.7812,"https://camera-fixture.thb.gov.tw/good.png","測試可用影像"],[25.0806,121.7812,"https://camera-fixture.thb.gov.tw/fail.png","測試無法預覽"],
-      ...Array.from({length:43},(_,i)=>[25.081+i*0.0001,121.7812,"https://camera-fixture.thb.gov.tw/later"+i+".png","候選"+i]),null];
+    const advancedWeatherRequests=[],jmaRequests=[];
     const privateRequests=[], privateDirectRequests=[];
-    let tdxFixtureStatus=200,outlookFixtureStatus=200;
+    let outlookFixtureStatus=200;
     const outlookBatchRequests=[],outlookSummaryRequests=[];
     await p.route("**/*", async (r) => {
       const u = new URL(r.request().url()),
         path = u.pathname;
       if (u.hostname === "test.invalid" && /^\/(js|css)\/[a-z0-9/-]+\.(js|css)$/.test(path))
         return r.fulfill({ path: path.slice(1) });
-      if(path==="/data/thb-cameras.json")return r.fulfill({json:cameraFixture});
-      if(u.hostname==="camera-fixture.thb.gov.tw"){
-        cameraRequests.push(path);
-        if(path==="/good.png")return r.fulfill({contentType:"image/png",body:Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l1sAAAAASUVORK5CYII=","base64")});
-        return r.fulfill({status:503,body:"Unavailable"});
-      }
       if (path === "/data/photo-outlook.json") {
         outlookSummaryRequests.push(path);
         if(outlookFixtureStatus!==200)return r.fulfill({status:outlookFixtureStatus,body:"Unavailable"});
@@ -99,32 +91,7 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
       }
       if(privateFixture && u.hostname === "test.invalid" && path.startsWith("/api/")) {
         privateRequests.push({path,search:u.search,method:r.request().method(),auth:r.request().headers().authorization});
-        if(path==="/api/status")return r.fulfill({json:{version:1,cwa:"configured",ai:"configured",tdx:"incomplete",rail:"incomplete",afr:"disabled",road:"disabled",parking:"disabled"}});
-        if(path.startsWith("/api/tdx/cctv/"))return r.fulfill({status:tdxFixtureStatus,json:[{CCTVID:path,PositionLat:25.12,PositionLon:121.4,VideoImageURL:"https://camera-fixture.thb.gov.tw/tdx.png"}]});
-        if(path.startsWith("/api/tdx/parking/")){
-          const t=Date.now(),kind=path.slice("/api/tdx/".length),meta={kind,authority:"Tourism",received:t,updated:t-1000,sourceUpdated:t-1000,count:1};
-          if(path.endsWith("/catalog/Tourism"))return r.fulfill({json:{...meta,limited:false,omitted:0,rows:[{id:"park-fixture",name:"測試景區停車場",lat:25.12,lon:121.4,address:"測試地址",fare:null,restriction:null,registration:null,overnight:0,live:1}]}});
-          return r.fulfill({json:{...meta,rows:[{id:"park-fixture",collected:t-1000,service:1,total:10,available:0}]}});
-        }
-        if(path.startsWith("/api/tdx/road/")){
-          const t=Date.now(),kind=path.slice("/api/tdx/".length),planned=kind.includes("planned");
-          const row={id:"road-fixture",title:"台8線 測試落石",description:"測試交通管制",type:6,subtype:603,begin:t-60000,end:null,published:t-60000,updated:t-1000,
-            road:"台8線",direction:"雙向",startKM:"100",endKM:"101",start:null,endSection:null,other:null,interchange:null,
-            severity:2,regulations:[1],block:2,impact:"測試封閉",lanes:null,durationStart:null,durationEnd:null,plannedStart:planned?"08:00":null,plannedEnd:planned?"17:00":null,
-            plannedDates:[],plannedDays:[],detour:null,source:"測試公路"};
-          return r.fulfill({json:{kind,authority:"THB",received:t,updated:t-1000,sourceUpdated:t-1000,count:2,limited:true,rows:[row]}});
-        }
-        if(path.startsWith("/api/tdx/rail/afr/")){
-          const t=Date.now(),trainNo=path.split("/").at(-1);
-          return r.fulfill({json:{kind:"afr",trainNo,received:t,updated:t-1000,sourceUpdated:t-1000,effective:day(0),expire:day(6),
-            rows:[{trainNo,type:"林鐵",start:"測試起站",end:"測試迄站",days:[0,1,null,1,1,1,1,1,0,0,null],stops:[{sequence:1,id:"AFR-A",arrival:null,departure:"09:00"},{sequence:2,id:"AFR-B",arrival:"12:00",departure:null}]}]}});
-        }
-        if(path.startsWith("/api/tdx/rail/")){
-          const t=Date.now(),live=path.includes("/live/"),date=live?null:path.split("/")[5],trainNo=path.split("/").at(-1);
-          const row=live?{trainNo,type:"自強",stationId:"1000",station:"臺北",delay:0,updated:t-1000,status:1}:
-            {trainNo,type:"自強",start:"臺北",end:"花蓮",extra:1,suspended:0,note:"測試",overnight:null,stops:[{sequence:1,id:"1000",name:"臺北",arrival:null,departure:"08:10",suspended:0},{sequence:2,id:"7000",name:"花蓮",arrival:"10:00",departure:null,suspended:0}]};
-          return r.fulfill({json:{kind:live?"live":"timetable",date,trainNo,received:t,updated:t-1000,sourceUpdated:t-1000,rows:[row]}});
-        }
+        if(path==="/api/status")return r.fulfill({json:{version:1,cwa:"configured",ai:"configured"}});
         if(path==="/api/brief") return r.fulfill({status:429,json:{code:"daily_quota"}});
         if(path==="/api/cwa/F-D0047-095") return r.fulfill({json:{success:"true",records:{Locations:[{Location:[{
           LocationName:"測試海岸沿海",Geocode:"65000010",Latitude:25.12,Longitude:121.4,
@@ -138,7 +105,7 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
           ]}]}
         }]}}}});
       }
-      if(privateFixture && (u.hostname==="opendata.cwa.gov.tw"||u.hostname.endsWith(".workers.dev")||u.hostname==="tdx.transportdata.tw")) {
+      if(privateFixture && (u.hostname==="opendata.cwa.gov.tw"||u.hostname.endsWith(".workers.dev"))) {
         privateDirectRequests.push(u.hostname);return r.abort();
       }
       if (u.hostname === "test.invalid" && !path.startsWith("/api/"))
@@ -720,25 +687,7 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
     }));
     assert.deepEqual(privacy.storage,[]);assert.equal(privacy.counts,2);
     await p.evaluate(()=>{
-      if(rd("railPanel")||rd("afrPanel")||rd("railLightPanel"))throw Error("unavailable railway panels remain in public UI");
-      rd("railNoticePanel").open=true;
-      const noticeNow=Date.parse("2026-12-20T12:00:00+08:00");
-      rd("railNoticeDate").value="2026-12-25";renderRailNoticePanel(noticeNow);
-      const noticeOut=rd("railNoticeResults");
-      if(!noticeOut.textContent.includes("5372")||!noticeOut.textContent.includes("5208")||noticeOut.querySelector("button")||noticeOut.querySelectorAll("a").length!==2)throw Error("public dated notice");
-      rd("railNoticeDate").value="2026-12-13";renderRailNoticePanel(noticeNow);
-      if(noticeOut.children.length||!rd("railNoticeStatus").textContent.includes("過期"))throw Error("expired notice");
-      rd("railNoticeDate").value="2026-12-26";renderRailNoticePanel(noticeNow);
-      if(noticeOut.children.length||!rd("railNoticeStatus").textContent.includes("不代表"))throw Error("no inferred special train");
-      rd("railNoticePanel").open=false;
-    });
-    await p.evaluate(()=>{
-      readTab("weather");rd("roadPanel").open=true;renderRoadPanel();
-      if(!rd("roadControls").hidden||!rd("roadStatus").textContent.includes("未查詢 TDX"))throw Error("public road must not use API");
-      rd("roadPanel").open=false;
-      rd("parkingPanel").open=true;renderParkingPanel();
-      if(!rd("parkingControls").hidden||!rd("parkingStatus").textContent.includes("公開版未查詢 TDX"))throw Error("public parking");
-      rd("parkingPanel").open=false;
+      for(const id of ["roadPanel","parkingPanel","railNoticePanel","railPanel","afrPanel","railLightPanel","cctvPreviewModal","btnFabCctv"]) if(document.getElementById(id))throw Error("removed UI remains: "+id);
     });
     await p.evaluate(()=>{rd("validationPanel").open=false;readTab("map")});
     console.log("PASS: private forecast journal, dedupe, local download/import, temporal observation and no persistent record");
@@ -910,7 +859,7 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
         },{folded,expected});
         const layering=await p.evaluate(()=>{
           const z=s=>Number(getComputedStyle(document.querySelector(s)).zIndex);
-          return [z(".timeline-bar"),z("#readingNav"),z("#cctvPreviewModal"),z("#camModal"),z("#toastBox")];
+          return [z(".timeline-bar"),z("#readingNav"),z("#camModal"),z("#toastBox")];
         });
         assert.ok(layering.every((z,i)=>i===0||z>layering[i-1]),"timeline/nav/modal/satellite/toast ordering "+layering);
       };
@@ -1250,38 +1199,6 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
     assert.deepEqual(errors,[]);
     console.log("PASS: custom spot file validation, preview, safe merge and local storage failure");
     console.log("PASS: browser workflow, diverse and degraded data, three viewport sizes and weak network");
-    // CCTV discovery only loads catalog metadata; media is selected explicitly.
-    await p.setViewportSize({width:390,height:844});
-    await p.evaluate(()=>{
-      readTab("map");restoreSpotView();map.setView([25.0805,121.7812],13,{animate:false});
-      roadState="idle";roadCameras=[];layerPrefs.cctv=true;renderCctvMarkers();
-    });
-    await p.waitForFunction(()=>roadState==="ready"&&cctvLayerGroup.getLayers().length===40);
-    assert.deepEqual(cameraRequests,[],"camera discovery must not fetch media");
-    await p.evaluate(()=>cctvLayerGroup.getLayers().find(m=>m.getTooltip().getContent().textContent.includes("測試可用影像")).fire("click"));
-    await p.waitForFunction(()=>rd("cctvPreviewStatus").textContent.includes("剛取得畫面"));
-    assert.equal(await p.locator("#cctvMedia img").isVisible(),true);
-    assert.equal(cameraRequests.length,1);
-    assert.ok((await p.getAttribute("#cctvExtLink","href")).endsWith("/good.png"));
-    await p.evaluate(()=>closeCctvModal());
-    await p.evaluate(()=>cctvLayerGroup.getLayers().find(m=>m.getTooltip().getContent().textContent.includes("測試無法預覽")).fire("click"));
-    await p.waitForFunction(()=>rd("cctvPreviewStatus").textContent.includes("影像無法預覽"));
-    assert.equal(await p.locator("#cctvPreviewModal").isVisible(),true);
-    assert.equal(await p.locator("#cctvExtLink").isVisible(),true);
-    assert.ok((await p.getAttribute("#cctvExtLink","href")).endsWith("/fail.png"));
-    assert.equal(await p.evaluate(()=>cctvLayerGroup.getLayers().length),40,"failed camera should retain fallback marker");
-    const count=cameraRequests.length;
-    await p.click("#cctvRetry");
-    await p.waitForFunction(()=>rd("cctvPreviewStatus").textContent.includes("影像無法預覽"));
-    assert.equal(cameraRequests.length,count+1);
-    await p.evaluate(async()=>{
-      await openCctvPreview({name:"HTTP 測試",pageUrl:"http://camera-fixture.thb.gov.tw/legacy",imgUrl:"http://camera-fixture.thb.gov.tw/legacy",source:"TDX",lat:25,lon:121});
-      if(!rd("cctvPreviewStatus").textContent.includes("不支援安全")||!rd("cctvExtLink").textContent.includes("HTTP 未加密")||!rd("cctvRetry").hidden)throw Error("HTTP camera guard");
-      closeCctvModal();layerPrefs.cctv=false;renderCctvMarkers();readTab("photo");
-    });
-    assert.equal(cameraRequests.length,count+1,"HTTP media must not be requested");
-    assert.deepEqual(errors,[]);
-    console.log("PASS: camera on-demand preview, fallback, retry and mixed content guard");
     // Satellite changes must never revive a cancelled image or wrong region.
     // Simulate an offline navigator without disabling mocked application traffic.
     const satRoutes=[];
@@ -1317,14 +1234,12 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
     await p.setViewportSize({width:1100,height:800});
     await p.evaluate(()=>{
       localStorage.setItem("tw_sunsurveyor_cwa_apikey_v1","CWA-test-do-not-use");
-      localStorage.setItem("tw_ss_tdx_id","test-id");
-      sessionStorage.setItem("tw_ss_tdx_secret","test-secret");
     });
     privateFixture=true;
     await p.goto("https://test.invalid/");
     await p.waitForFunction(()=>typeof privateMode!=="undefined"&&privateMode&&currentWxData&&freshForecast(currentWxData));
     await p.evaluate(async()=>{
-      if(cwaApiKey||tdxCredentials.id||tdxCredentials.secret||!cwaAvailable())throw Error("Private mode leaked local credentials");
+      if(cwaApiKey||!cwaAvailable())throw Error("Private mode leaked local credentials");
       await refreshCwaObservations(true);
       if(cwaStationsCache?.length<1)throw Error("Private CWA station relay not used");
       openSettingsModal();
@@ -1332,13 +1247,12 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
     });
     await p.setViewportSize({width:390,height:844});
     assert.equal(await p.locator("#cwaKeyInput").isVisible(),false);
-    assert.equal(await p.locator("#tdxSecretInput").isVisible(),false);
     assert.equal(await p.locator("#privateApiInfo").isVisible(),true);
     assert.ok(!privateRequests.some(r=>r.path==="/api/status"),"Private configuration status must not auto-query");
     await p.evaluate(async()=>{
       await Promise.all([checkPrivateStatus(),checkPrivateStatus()]);
       const out=rd("privateStatusResult").textContent;
-      if(!out.includes("邀請身分已驗證")||!out.includes("CWA：設定具備，連線待實測")||!out.includes("TDX 道路鏡頭：設定不完整")||!out.includes("阿里山林鐵：未啟用"))throw Error("Private config diagnostic");
+      if(!out.includes("邀請身分已驗證")||!out.includes("CWA：設定具備，連線待實測"))throw Error("Private config diagnostic");
       if(out.includes("test-secret")||out.includes("CWA-test-do-not-use"))throw Error("Private status leaked stored credentials");
       isBrowserOnline=false;await checkPrivateStatus();isBrowserOnline=true;
     });
@@ -1413,72 +1327,6 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
     assert.ok(marineCalls().every(r=>r.method==="GET"&&!r.search&&!r.auth));
     assert.deepEqual(privateDirectRequests,[]);assert.deepEqual(errors,[]);
     console.log("PASS: on-demand coastal forecast, missing issue time, 3-hour sample and expiry guard");
-    assert.equal(privateRequests.filter(r=>r.path.startsWith("/api/tdx/rail/")).length,0);
-    console.log("PASS: removed unavailable railway panels; no TDX rail requests");
-    const roadCalls=()=>privateRequests.filter(r=>r.path.startsWith("/api/tdx/road/"));
-    assert.equal(roadCalls().length,0);
-    await p.evaluate(async()=>{
-      readTab("weather");rd("roadPanel").open=true;renderRoadPanel();
-      if(rd("roadControls").hidden||rd("roadLoad").disabled)throw Error("road controls");
-      await loadRoadEvents();const out=rd("roadResults");
-      if(!out.textContent.includes("全封閉")||!out.textContent.includes("落石")||!out.textContent.includes("回傳可能不完整"))throw Error("road closure / coverage");
-      if(out.scrollWidth>out.clientWidth+1)throw Error("road overflow");
-      rd("roadFilter").value="台9線";renderRoadPanel();
-      if(!out.textContent.includes("不代表路線無事故")||out.textContent.includes("全封閉"))throw Error("road local filter");
-      rd("roadFilter").value="";renderRoadPanel();await loadRoadEvents();
-      rd("roadKind").value="road/planned/Highway";renderRoadPanel();
-      if(out.textContent.includes("全封閉"))throw Error("road exact dataset");
-      await loadRoadEvents();if(!out.textContent.includes("不推算本刻")||!out.textContent.includes("08:00"))throw Error("road planned");
-      roadCache.get("road/planned/Highway").received=Date.now()-900001;renderRoadPanel();
-      if(!out.textContent.includes("過期")||out.textContent.includes("全封閉"))throw Error("road expiry");
-      rd("roadPanel").open=false;
-    });
-    assert.equal(roadCalls().length,2);assert.ok(roadCalls().every(r=>r.method==="GET"&&!r.search&&!r.auth));
-    assert.deepEqual(privateDirectRequests,[]);assert.deepEqual(errors,[]);
-    console.log("PASS: private road events, closure, local filter, coverage and expiry");
-    const parkingCalls=()=>privateRequests.filter(r=>r.path.startsWith("/api/tdx/parking/"));
-    assert.equal(parkingCalls().length,0);
-    await p.evaluate(async()=>{
-      readTab("weather");planner.selectSpot(25.12,121.4,5,"測試停車機位");
-      rd("parkingPanel").open=true;renderParkingPanel();
-      if(rd("parkingControls").hidden||rd("parkingLoad").disabled)throw Error("parking controls");
-      await loadParkingCatalog();const out=rd("parkingResults");
-      if(!out.textContent.includes("測試景區停車場")||!out.textContent.includes("直線 0.00 km"))throw Error("parking candidate");
-      await requestParking("park-fixture");
-      if(!out.textContent.includes("小客車空位 0 / 10"))throw Error("parking zero");
-      parkingCache.get("parking/live/Tourism/park-fixture").received=Date.now()-31000;renderParkingPanel();
-      if(out.textContent.includes("小客車空位 0 / 10")||!out.textContent.includes("空位未知"))throw Error("parking expiry");
-      if(out.scrollWidth>out.clientWidth+1)throw Error("parking overflow");
-      planner.selectSpot(23,120,5,"其他機位");renderParkingPanel();
-      if(out.textContent.includes("測試景區停車場"))throw Error("parking stale spot");
-      rd("parkingPanel").open=false;
-    });
-    assert.equal(parkingCalls().length,2);assert.ok(parkingCalls().every(r=>r.method==="GET"&&!r.search&&!r.auth));
-    assert.deepEqual(privateDirectRequests,[]);assert.deepEqual(errors,[]);
-    console.log("PASS: private tourism parking, local distance, zero, expiry and manual queries");
-    const privateTdxCalls=()=>privateRequests.filter(r=>r.path.startsWith("/api/tdx/cctv/"));
-    assert.equal(privateTdxCalls().length,0,"private TDX must not load in background");
-    await p.evaluate(()=>{openSettingsModal();requestPrivateTdxCctv()});
-    await p.waitForFunction(()=>tdxState==="ready" && !tdxRequest);
-    assert.equal(privateTdxCalls().length,3);
-    assert.ok(privateTdxCalls().some(r=>r.path==="/api/tdx/cctv/Freeway"));
-    assert.ok(privateTdxCalls().some(r=>r.path==="/api/tdx/cctv/Highway"));
-    assert.ok(privateTdxCalls().every(r=>!r.search&&!r.auth&&r.method==="GET"));
-    await p.evaluate(()=>{
-      if(tdxCameras.length!==3||tdxCredentials.id||tdxCredentials.secret)throw Error("TDX relay");
-      closeModal("settingsModal");map.setView([23.5,120.8],10);updateAll(true);
-    });
-    await p.waitForTimeout(300);assert.equal(privateTdxCalls().length,3,"map pans must not spend TDX quota");
-    await p.evaluate(()=>{disablePrivateTdxCctv();if(tdxCameras.length||hasTdxCredentials())throw Error("TDX disable");});
-    tdxFixtureStatus=503;
-    await p.evaluate(()=>requestPrivateTdxCctv());
-    await p.waitForFunction(()=>tdxState==="failed"&&!tdxRequest);
-    assert.equal(privateTdxCalls().length,6);
-    assert.match(await p.locator("#privateTdxStatus").textContent(),/尚未啟用/);
-    await p.evaluate(()=>{updateAll(true);disablePrivateTdxCctv()});
-    assert.equal(privateTdxCalls().length,6);
-    assert.deepEqual(privateDirectRequests,[]);assert.deepEqual(errors,[]);
-    console.log("PASS: private TDX on-demand, no client keys, disable and no repeated request");
     // A failed shared summary is not authorization for a per-visitor nationwide scan.
     privateFixture=false;outlookFixtureStatus=503;
     await p.setViewportSize({width:1200,height:800});

@@ -33,7 +33,6 @@ let layerPrefs = {
   milkyway: false,
   wind: true,
   spots: true,
-  cctv: false,
   defaultsVersion: 0
 };
 try {
@@ -43,7 +42,7 @@ try {
   }
 } catch (e) {}
 if (layerPrefs.defaultsVersion !== 2) {
-  Object.assign(layerPrefs, { fov: false, target: false, sunrise: true, sunset: true, sun: true, moon: false, milkyway: false, wind: false, spots: false, cctv: false, defaultsVersion: 2 });
+  Object.assign(layerPrefs, { fov: false, target: false, sunrise: true, sunset: true, sun: true, moon: false, milkyway: false, wind: false, spots: false, defaultsVersion: 2 });
   try { localStorage.setItem(STORAGE_KEY_LAYERS, JSON.stringify(layerPrefs)); } catch (e) {}
 }
 

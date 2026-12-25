@@ -1,12 +1,11 @@
 // Direct Worker invocation only. Cloudflare's Static Assets router does not
 // propagate ctx.access. The private build embeds only browser assets instead.
 import { handleBrief } from "./brief.mjs";
-import {createTdxRelay,validSecret} from "./tdx.mjs";
 import { reservePrivateQuota,utcQuotaRetryAfter } from "./quota.mjs";
 
 const cwaIds = new Set(["O-A0001-001","O-A0003-001","F-A0021-001","F-D0047-095",
   ...Array.from({length:22},(_,i)=>"F-D0047-"+String(i*4+3).padStart(3,"0"))]);
-const publicData = new Set(["/data/photo-outlook.json","/data/thb-cameras.json"]);
+const publicData = new Set(["/data/photo-outlook.json"]);
 const publicRoot = "https://funwei.github.io/tw-sunsurveyor";
 const cwaRoot = "https://opendata.cwa.gov.tw/api/v1/rest/datastore/";
 const encoder = new TextEncoder();
@@ -97,11 +96,8 @@ const cwaKeyConfigured=key=>typeof key==="string"&&/^CW[AB]-[A-Za-z0-9-]{20,100}
 // No secret values, identity, quota balance, network requests or token exchange.
 function privateConfigStatus(env){
   const limited=typeof env.LIMIT?.limit==="function"&&typeof env.QUOTA?.idFromName==="function"&&typeof env.QUOTA?.get==="function";
-  const tdx=env.TDX_ENABLE!=="1"?"disabled":validSecret(env.TDX_CLIENT_ID)&&validSecret(env.TDX_CLIENT_SECRET)&&limited?"configured":"incomplete";
-  const mode=flag=>tdx==="disabled"||flag!=="1"?"disabled":tdx;
   return {version:1,cwa:limited&&cwaKeyConfigured(env.CWA_API_KEY)?"configured":"incomplete",
-    ai:limited&&typeof env.AI?.run==="function"?"configured":"incomplete",tdx,
-    rail:mode(env.TDX_RAIL_ENABLE),afr:mode(env.TDX_AFR_ENABLE),road:mode(env.TDX_ROAD_ENABLE),parking:mode(env.TDX_PARKING_ENABLE)};
+    ai:limited&&typeof env.AI?.run==="function"?"configured":"incomplete"};
 }
 async function serveCwa(req,env,id,account) {
   const key=env.CWA_API_KEY;
@@ -146,7 +142,6 @@ async function serveCwa(req,env,id,account) {
 }
 
 export function privateWorker(assets) {
-  const serveTdx=createTdxRelay({boundedText,headers:responseHeaders,deny});
   return {
     async fetch(req,env,ctx) {
       const url=new URL(req.url);
@@ -170,10 +165,6 @@ export function privateWorker(assets) {
             authorize:()=>reservePrivateQuota(env,account,"brief"),cors:false,rateKey:"brief:"+account
           });
         }
-        if(path.startsWith("/api/tdx/cctv/"))return serveTdx(req,env,path.slice("/api/tdx/cctv/".length),account);
-        if(path.startsWith("/api/tdx/rail/"))return serveTdx(req,env,path.slice("/api/tdx/".length),account,"rail");
-        if(path.startsWith("/api/tdx/parking/"))return serveTdx(req,env,path.slice("/api/tdx/".length),account,"parking");
-        if(path.startsWith("/api/tdx/road/"))return serveTdx(req,env,path.slice("/api/tdx/".length),account,"road");
         const id=path.slice("/api/cwa/".length);
         if(path.startsWith("/api/cwa/") && cwaIds.has(id) && req.method==="GET")
           return serveCwa(req,env,id,account);
