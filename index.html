@@ -714,14 +714,14 @@
     <label for="tdxIdInput" class="stat-label">TDX Client ID</label>
     <input type="text" id="tdxIdInput" autocomplete="off" spellcheck="false">
     <label for="tdxSecretInput" class="stat-label">TDX Client Secret</label>
-    <div class="stat-label" style="margin-bottom:6px;">Client ID 儲存於本機；Client Secret 僅保留於本次瀏覽器工作階段，關閉瀏覽器後需重新輸入。</div>
-    <input type="password" id="tdxSecretInput" autocomplete="off" placeholder="本次工作階段已輸入時可留空">
+    <div class="stat-label" style="margin-bottom:6px;">Client ID 與 Client Secret 皆儲存於本機瀏覽器，與 CWA 金鑰相同；可按「清除 TDX 金鑰」刪除。</div>
+    <input type="password" id="tdxSecretInput" autocomplete="off" placeholder="已儲存時可留空">
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
       <button type="button" class="btn-tool primary" onclick="saveTdxSettings()">儲存並載入</button>
       <button type="button" class="btn-tool" onclick="enableAndLoadTdx()">重新載入</button>
       <button type="button" class="btn-tool" onclick="clearTdxSettings()">清除 TDX 金鑰</button>
     </div>
-    <div id="tdxStatus" class="stat-label" role="status" style="margin-bottom:12px;">Client ID 儲存於本機；Client Secret 僅存於本次工作階段。</div>
+    <div id="tdxStatus" class="stat-label" role="status" style="margin-bottom:12px;">Client ID 與 Client Secret 已儲存於本機瀏覽器。</div>
 
     </div>
     <div style="font-size:13.5px;font-weight:700;color:#34d399;margin-bottom:5px;">🧭 新增 / 定位自訂機位</div>

@@ -226,9 +226,7 @@ const TDX_SECRET_KEY = "tw_ss_tdx_secret";
 const tdxCredentials = { id: "", secret: "" };
 if(tdxLocalKeyAllowed())try {
   tdxCredentials.id = localStorage.getItem(TDX_ID_KEY) || "";
-  tdxCredentials.secret = sessionStorage.getItem(TDX_SECRET_KEY) || "";
-  // Remove any legacy persistent secret from local storage.
-  localStorage.removeItem(TDX_SECRET_KEY);
+  tdxCredentials.secret = localStorage.getItem(TDX_SECRET_KEY) || "";
 } catch {}
 
 let tdxCameras = [];
@@ -272,7 +270,7 @@ function saveTdxSettings() {
   secretInput.value = "";
   try {
     localStorage.setItem(TDX_ID_KEY, id);
-    sessionStorage.setItem(TDX_SECRET_KEY, secret);
+    localStorage.setItem(TDX_SECRET_KEY, secret);
   } catch {
     showToast("瀏覽器無法儲存 TDX 金鑰，本次開啟仍可使用");
   }
