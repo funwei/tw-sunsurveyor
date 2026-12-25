@@ -1,7 +1,8 @@
 let roadState = "idle", roadCameras = [], privateTdxEnabled=false;
-function tdxLocalKeyAllowed(){return typeof privateMode === "undefined" || !privateMode}
+// The public site never holds a TDX secret; TDX is served only by the private Worker.
+function tdxLocalKeyAllowed(){return false}
 function hasTdxCredentials() {
-  return tdxLocalKeyAllowed()?Boolean(tdxCredentials.id && tdxCredentials.secret):privateTdxEnabled;
+  return privateTdxEnabled;
 }
 function visibleRoadCameras(bounds, center) {
   const unique = new Map();
@@ -221,12 +222,12 @@ function closeCctvModal() {
   document.getElementById("cctvExtLink").removeAttribute("href");
 }
 
-const TDX_ID_KEY = "tw_ss_tdx_id";
-const TDX_SECRET_KEY = "tw_ss_tdx_secret";
-const tdxCredentials = { id: "", secret: "" };
-if(tdxLocalKeyAllowed())try {
-  tdxCredentials.id = localStorage.getItem(TDX_ID_KEY) || "";
-  tdxCredentials.secret = localStorage.getItem(TDX_SECRET_KEY) || "";
+// Remove any TDX credentials stored by earlier versions in this browser.
+try {
+  for (const key of ["tw_ss_tdx_id", "tw_ss_tdx_secret"]) {
+    localStorage.removeItem(key);
+    sessionStorage.removeItem(key);
+  }
 } catch {}
 
 let tdxCameras = [];
@@ -256,51 +257,8 @@ function disablePrivateTdxCctv(){
   if(tdxLocalKeyAllowed())return;
   privateTdxEnabled=false;resetTdxCctv();updateAll(true);
 }
-function saveTdxSettings() {
-  if(!tdxLocalKeyAllowed())return;
-  const id = document.getElementById("tdxIdInput").value.trim();
-  const secretInput = document.getElementById("tdxSecretInput");
-  const secret = secretInput.value.trim() || (id === tdxCredentials.id ? tdxCredentials.secret : "");
-  if (!id || !secret) {
-    showToast("請輸入完整的 TDX Client ID 與 Client Secret");
-    return;
-  }
-  tdxCredentials.id = id;
-  tdxCredentials.secret = secret;
-  secretInput.value = "";
-  try {
-    localStorage.setItem(TDX_ID_KEY, id);
-    localStorage.setItem(TDX_SECRET_KEY, secret);
-  } catch {
-    showToast("瀏覽器無法儲存 TDX 金鑰，本次開啟仍可使用");
-  }
-  resetTdxCctv();
-  enableAndLoadTdx();
-}
-
-function clearTdxSettings() {
-  if(!tdxLocalKeyAllowed())return;
-  tdxCredentials.id = "";
-  tdxCredentials.secret = "";
-  document.getElementById("tdxIdInput").value = "";
-  document.getElementById("tdxSecretInput").value = "";
-  try {
-    localStorage.removeItem(TDX_ID_KEY);
-    localStorage.removeItem(TDX_SECRET_KEY);
-    sessionStorage.removeItem(TDX_SECRET_KEY);
-  } catch {
-    showToast("瀏覽器無法存取已儲存的 TDX 金鑰");
-  }
-  resetTdxCctv();
-  updateAll(true);
-}
-
 function enableAndLoadTdx() {
-  if(!tdxLocalKeyAllowed())return;
-  if (!tdxCredentials.id || !tdxCredentials.secret) {
-    showToast("請先儲存 TDX 金鑰");
-    return;
-  }
+  if(!hasTdxCredentials())return;
   layerPrefs.cctv = true;
   saveLayerPrefs();
   syncLayerCheckboxesUI();
@@ -394,8 +352,7 @@ function updateTdxStatus() {
 
 async function loadTdxCctv() {
   if (tdxRequest || !hasTdxCredentials()) return;
-  const relay=!tdxLocalKeyAllowed();
-  const cities = getNearbyTdxCities().slice(0,relay?1:4).filter(city => !tdxLoadedCityCodes.has(city.code));
+  const cities = getNearbyTdxCities().slice(0,1).filter(city => !tdxLoadedCityCodes.has(city.code));
   const includeGlobal = !tdxGlobalAttempted;
   if (!includeGlobal && cities.length === 0) return;
   if (includeGlobal) tdxGlobalAttempted = true;
@@ -407,20 +364,6 @@ async function loadTdxCctv() {
   updateTdxStatus();
   const timeout = setTimeout(() => request.abort(), 20000);
   try {
-    let token="";
-    if(!relay){
-    const tokenResponse = await fetch("https://tdx.transportdata.tw/auth/realms/TDXConnect/protocol/openid-connect/token", {
-      method: "POST",
-      body: new URLSearchParams({
-        grant_type: "client_credentials", client_id: tdxCredentials.id, client_secret: tdxCredentials.secret
-      }),
-      signal: request.signal
-    });
-    if (!tokenResponse.ok) throw new Error(`TDX 驗證失敗（HTTP ${tokenResponse.status}）`);
-    token = (await tokenResponse.json()).access_token;
-    if (typeof token !== "string" || !token) throw new Error("TDX 未回傳存取權杖");
-    }
-
     const sources = [];
     if (includeGlobal) sources.push(
       { label: "國道", path: "Freeway" },
@@ -428,13 +371,12 @@ async function loadTdxCctv() {
     );
     for (const city of cities) sources.push({ label: city.name, path: `City/${encodeURIComponent(city.code)}`, cityCode: city.code });
     const results = await Promise.allSettled(sources.map(async source => {
-      const url = relay?"/api/tdx/cctv/"+source.path:`https://tdx.transportdata.tw/api/basic/v2/Road/Traffic/CCTV/${source.path}?$format=JSON`;
-      const response = await fetch(url, {
-        headers: relay?{Accept:"application/json"}:{Authorization:`Bearer ${token}`,Accept:"application/json"},
-        signal: request.signal,...(relay?{credentials:"same-origin",cache:"no-store"}:{})
+      const response = await fetch("/api/tdx/cctv/"+source.path, {
+        headers: {Accept:"application/json"},
+        signal: request.signal, credentials:"same-origin", cache:"no-store"
       });
-      if(relay&&response.status===429)throw Error("TDX 額度或速率已達上限");
-      if(relay&&response.status===503)throw Error("TDX 私人後端尚未啟用或暫時不可用");
+      if(response.status===429)throw Error("TDX 額度或速率已達上限");
+      if(response.status===503)throw Error("TDX 私人後端尚未啟用或暫時不可用");
       if (!response.ok) throw new Error(`${source.label} HTTP ${response.status}`);
       return { source, cameras: parseTdxCameras(await response.json(), source.label) };
     }));

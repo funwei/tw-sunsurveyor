@@ -1275,14 +1275,12 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
     await p.setViewportSize({width:1100,height:800});
     await p.evaluate(()=>{
       localStorage.setItem("tw_sunsurveyor_cwa_apikey_v1","CWA-test-do-not-use");
-      localStorage.setItem("tw_ss_tdx_id","test-id");
-      sessionStorage.setItem("tw_ss_tdx_secret","test-secret");
     });
     privateFixture=true;
     await p.goto("https://test.invalid/");
     await p.waitForFunction(()=>typeof privateMode!=="undefined"&&privateMode&&currentWxData&&freshForecast(currentWxData));
     await p.evaluate(async()=>{
-      if(cwaApiKey||tdxCredentials.id||tdxCredentials.secret||!cwaAvailable())throw Error("Private mode leaked local credentials");
+      if(cwaApiKey||!cwaAvailable())throw Error("Private mode leaked local credentials");
       await refreshCwaObservations(true);
       if(cwaStationsCache?.length<1)throw Error("Private CWA station relay not used");
       openSettingsModal();
@@ -1290,7 +1288,6 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
     });
     await p.setViewportSize({width:390,height:844});
     assert.equal(await p.locator("#cwaKeyInput").isVisible(),false);
-    assert.equal(await p.locator("#tdxSecretInput").isVisible(),false);
     assert.equal(await p.locator("#privateApiInfo").isVisible(),true);
     assert.ok(!privateRequests.some(r=>r.path==="/api/status"),"Private configuration status must not auto-query");
     await p.evaluate(async()=>{
@@ -1380,7 +1377,7 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
     assert.ok(privateTdxCalls().some(r=>r.path==="/api/tdx/cctv/Highway"));
     assert.ok(privateTdxCalls().every(r=>!r.search&&!r.auth&&r.method==="GET"));
     await p.evaluate(()=>{
-      if(tdxCameras.length!==3||tdxCredentials.id||tdxCredentials.secret)throw Error("TDX relay");
+      if(tdxCameras.length!==3)throw Error("TDX relay");
       closeModal("settingsModal");map.setView([23.5,120.8],10);updateAll(true);
     });
     await p.waitForTimeout(300);assert.equal(privateTdxCalls().length,3,"map pans must not spend TDX quota");

@@ -97,9 +97,6 @@ function openSettingsModal() {
   document.getElementById("inputLat").value = planner.spot.lat.toFixed(4);
   document.getElementById("inputLon").value = planner.spot.lon.toFixed(4);
   document.getElementById("inputElev").value = planner.spot.elev ?? "";
-  document.getElementById("tdxIdInput").value = tdxCredentials.id;
-  document.getElementById("tdxSecretInput").value = "";
-  updateTdxStatus();
   renderSpotImportPanel();
   openModal("settingsModal");
 }
