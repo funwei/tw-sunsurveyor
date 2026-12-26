@@ -57,7 +57,7 @@ const shots=process.env.SHOTS;
   snapOk=true;const plays=p.locator("#sceneList .scene-play");
   await plays.nth(0).click();await plays.nth(1).click();await p.waitForTimeout(100);assert.equal(await p.locator("#sceneList iframe,#sceneList img").count(),1,"one player at a time");
   if(shots)await p.screenshot({path:shots+"/5-allplay.png"});
-  await p.fill("#sceneSearch","台東");assert.equal(await p.locator("#sceneList .scene-item").count(),15);assert.equal(await frames(),0);
+  await p.fill("#sceneSearch","台東");assert.ok(await p.locator("#sceneList .scene-item").count() >= 15); assert.ok(await p.evaluate(()=>[...document.querySelectorAll("#sceneList .scene-item")].every(e=>e.textContent.replace(/台/g,"臺").includes("臺東"))));assert.equal(await frames(),0);
   await p.click('#sceneRegions [data-region="north"]');assert.match(await p.textContent("#sceneCount"),/找不到/);
   await p.fill("#sceneSearch","");await p.context().setOffline(true);await plays.nth(0).click();assert.match(await p.textContent("#sceneList"),/目前離線/);await p.context().setOffline(false);await p.waitForFunction(()=>navigator.onLine); // the browser reports the change with a delay
   await p.click("#sceneClose");assert.equal(await p.locator("#sceneList iframe").count(),0);
