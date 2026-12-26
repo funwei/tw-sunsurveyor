@@ -96,3 +96,19 @@ body:not(.red-night) .cloud-sea-card[data-level="orange"]{border-inline-start-co
 #readerMapToggle{display:block;width:100%;margin:0 0 8px}
 body.reader-map-folded[data-view]:not([data-view=map]) .app-layout{grid-template-areas:"data";grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
 body.reader-map-folded[data-view]:not([data-view=map]) .visual-stage{display:none!important}
+
+.compact-total{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px;font-size:16px}
+.compact-total b{font-size:30px}
+#compactVerdict{font-size:15px;font-weight:700;color:#b5cbe0}
+#compactVerdict[data-color="red"]{color:#f87171}
+#compactVerdict[data-color="orange"]{color:#fb923c}
+#compactVerdict[data-color="yellow"]{color:#fde047}
+@media(max-height:510px){
+.split-summary{padding:6px 10px}
+.split-summary .compact-state{line-height:1.3}
+.compact-total{column-gap:6px;row-gap:0;line-height:1.2}
+.compact-total b{font-size:22px}
+.split-metrics{gap:2px 8px;margin-top:4px}
+.split-metrics div{padding-top:2px}
+.split-metrics b{line-height:1.2}
+}

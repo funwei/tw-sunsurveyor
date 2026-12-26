@@ -411,7 +411,7 @@ function renderHourlyWeather(cacheOnly=false) {
   const idx = findHourlyIndex(currentWxData, dateStr, hh);
   if (idx === -1) return;
 
-  const safeNum = (arr, i, fb = 0) => (arr && typeof arr[i] === "number" && !isNaN(arr[i]) ? arr[i] : fb);
+  const safeNum = (arr, i, fb = null) => (arr && typeof arr[i] === "number" && !isNaN(arr[i]) ? arr[i] : fb);
   const temp = safeNum(currentWxData.temperature_2m, idx);
   const rh = safeNum(currentWxData.relative_humidity_2m, idx);
   const dew = safeNum(currentWxData.dew_point_2m, idx);
@@ -423,11 +423,12 @@ function renderHourlyWeather(cacheOnly=false) {
   const windSpd = currentWxData.wind_speed_10m?.[idx];
   const windDir = currentWxData.wind_direction_10m?.[idx];
 
-  const spread = Math.max(0, temp - dew);
-  const lclAbove = Math.round(spread * 125);
+  // Missing values stay unknown (null), never 0.
+  const spread = temp === null || dew === null ? null : Math.max(0, temp - dew);
+  const lclAbove = spread === null ? null : Math.round(spread * 125);
   const cloudBaseEl = document.getElementById("cloudBaseEstText");
-  cloudBaseEl.textContent = `相對起始高度約 ${lclAbove} m（非實測雲底／雲頂）`;
-  cloudBaseEl.style.color = lclAbove <= 150 ? "#fb923c" : "#f1f5f9";
+  cloudBaseEl.textContent = lclAbove === null ? "雲底估計：資料不足" : `相對起始高度約 ${lclAbove} m（非實測雲底／雲頂）`;
+  cloudBaseEl.style.color = lclAbove !== null && lclAbove <= 150 ? "#fb923c" : "#f1f5f9";
 
   let remLow = null;
   const probeValue=rd("remoteProbeValue");
@@ -437,8 +438,9 @@ function renderHourlyWeather(cacheOnly=false) {
     const low=remoteWxData.cloud_cover_low?.[rIdx],high=remoteWxData.cloud_cover_high?.[rIdx];
     if(validPhotoWeatherValue("cloud_cover_low",low))remLow=low;
     const remHigh=validPhotoWeatherValue("cloud_cover_high",high)?high:null;
-    if(rIdx!==-1&&(remLow!==null||remHigh!==null)){
-      probeValue.textContent = `低雲 ${remLow===null?"—":remLow+"%"} / 高雲 ${remHigh===null?"—":remHigh+"%"}`;
+    if(rIdx!==-1){
+      probeValue.textContent = CloudVerdict.layers(CloudVerdict.atTime(remoteWxData,dateStr+"T"+hh+":00"));
+      if(probeValue.textContent.includes("–%"))probeValue.textContent+="（缺資料）";
       if(remLow!==null)probeValue.style.color = remLow < 20 ? "#34d399" : (remLow >= 65 ? "#f87171" : "#fbbf24");
     }else probeValue.textContent="所選時段缺資料";
   }else if(probe)probeValue.textContent="此方向無有效快取，可手動重抓";
@@ -468,23 +470,21 @@ function renderHourlyWeather(cacheOnly=false) {
     fallbackEl.replaceChildren(alternatives);
   }
 
-  const dewSpread = (temp - dew).toFixed(1);
+  const dewSpread = temp === null || dew === null ? "–" : (temp - dew).toFixed(1);
   const dewEl = document.getElementById("dewSpreadText");
   dewEl.textContent = `${dewSpread}°C ${evalObj.isFog ? "(⚠️易結露)" : "(露點差較大)"}`;
   dewEl.style.color = evalObj.isFog ? "#fb923c" : "#34d399";
 
-  document.getElementById("wxTempHum").textContent = `${temp}°C / ${rh}%`;
+  document.getElementById("wxTempHum").textContent = `${temp===null?"–":temp}°C / ${rh===null?"–":rh}%`;
   const windEl = document.getElementById("wxWindText");
   windEl.textContent = `${validWindSpeed(windSpd) ? windSpd+" km/h" : "風速無資料"} · ${windDirectionText(windDir,windSpd)}${windSpd >= 25 ? " ⚠️強風" : ""}`;
   windEl.style.color = windSpd >= 25 ? "#fb923c" : "#f1f5f9";
-  document.getElementById("wxVisRain").textContent = `${visText} / ${pop}%`;
+  document.getElementById("wxVisRain").textContent = `${visText} / ${pop===null?"–":pop}%`;
 
-  document.getElementById("barHighCloud").style.width = `${cHigh}%`;
-  document.getElementById("valHighCloud").textContent = `${cHigh}%`;
-  document.getElementById("barMidCloud").style.width = `${cMid}%`;
-  document.getElementById("valMidCloud").textContent = `${cMid}%`;
-  document.getElementById("barLowCloud").style.width = `${cLow}%`;
-  document.getElementById("valLowCloud").textContent = `${cLow}%`;
+  const cloudBar=(v,bar,label)=>{document.getElementById(bar).style.width=v===null?"0%":`${v}%`;document.getElementById(label).textContent=v===null?"–%":`${v}%`};
+  cloudBar(cHigh,"barHighCloud","valHighCloud");
+  cloudBar(cMid,"barMidCloud","valMidCloud");
+  cloudBar(cLow,"barLowCloud","valLowCloud");
 }
 
 let demProfileRevision=0;
