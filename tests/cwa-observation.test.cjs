@@ -93,7 +93,8 @@ test("weather source cards keep CWA and Open-Meteo separate and hide expired or 
   let html=run("draw()");
   assert.match(html,/中央氣象署 CWA/);assert.match(html,/12 小時降雨機率 30%/);
   assert.match(html,/Open-Meteo · ECMWF IFS/);assert.match(html,/整點 2026-12-25 08:00/);
-  assert.match(html,/降雨機率 90%/);assert.match(html,/濕度 0%/);assert.match(html,/風速 0 km\/h · 風向 近靜風/);assert.match(html,/不直接相減或平均/);
+  assert.match(html,/逐時降雨機率 90%/);assert.match(html,/2026-12-25 07:00 至 2026-12-25 08:00/);assert.match(html,/濕度 0%/);assert.match(html,/風速 0 km\/h · 風向 近靜風/);assert.match(html,/不直接相減或平均/);
+  assert.match(run("currentWxData.time=['2026-12-25T00:00'];renderTownForecastSources('2026-12-25','00:15','12 小時降雨機率 15%')"),/2026-12-24 23:00 至 2026-12-25 00:00/);
   for(const patch of ['{_requestLat:24}','{fresh:false}','{_source:"MET Norway"}','{time:[]}']){
     html=run("currentWxData={...currentWxData,_requestLat:25,fresh:true,_source:'Open-Meteo',time:['2026-12-25T08:00'],..."+patch+"};draw()");
     assert.doesNotMatch(html,/降雨機率 90%/);assert.match(html,/12 小時降雨機率 30%/);
@@ -165,4 +166,55 @@ test("CWA offline can still reuse an already verified district and unexpired loc
   const entry=await run("loadCwaWeekForecast(spot,new AbortController().signal)");
   assert.equal(entry.list[0].locationName,"信義區");
   assert.equal(calls,0);
+});
+
+test("CWA town forecast expires at the four official Taiwan release times",()=>{
+  for(const [before,after] of [
+    ["2026-12-26T05:29:59+08:00","2026-12-26T05:30:00+08:00"],
+    ["2026-12-26T05:30:00+08:00","2026-12-26T11:30:00+08:00"],
+    ["2026-12-26T11:30:00+08:00","2026-12-26T17:30:00+08:00"],
+    ["2026-12-26T17:30:00+08:00","2026-12-26T23:30:00+08:00"],
+    ["2026-12-26T23:30:00+08:00","2026-12-27T05:30:00+08:00"]
+  ]) assert.equal(ctx.nextCwaIssue(Date.parse(before)),Date.parse(after));
+});
+
+test("CWA selects actual 12-hour probability independently of unrelated shorter weather slots",()=>{
+  const c=vm.createContext({});
+  for(const p of ["js/api/cwa.js","js/ui/cwa.js"])vm.runInContext(fs.readFileSync(p,"utf8"),c);
+  const run=s=>vm.runInContext(s,c);
+  run(`const compareSpotKey=()=> "point", cwaAvailable=()=>true,escapeHtmlStr=String;
+    const spot={lat:25,lon:121};
+    const slot=(start,end,value)=>({StartTime:start,EndTime:end,ElementValue:[value]});
+    const day="2026-12-26", t=h=>day+"T"+h+":00:00+08:00";
+    const loc={county:"台北市",locationName:"信義區",WeatherElement:[
+      {ElementName:"平均溫度",Time:[slot(t("06"),t("12"),{Temperature:"18"})]},
+      {ElementName:"降雨機率",Time:[slot(t("06"),t("18"),{ProbabilityOfPrecipitation:"90"})]},
+      {ElementName:"12小時降雨機率",Time:[slot(t("06"),t("18"),{ProbabilityOfPrecipitation:"15"})]}]};
+    districts.set("point",{id:"F-D0047-063",county:"台北市",town:"信義區"});
+    weeks.set("F-D0047-063",{list:[loc],received:Date.now(),expires:Date.now()+60000});
+    const pop=loc.WeatherElement[2].Time[0].ElementValue[0];
+    const draw=()=>renderCwaPeriodSummary(spot,day,8*60);`);
+  assert.match(run("draw()"),/12 小時降雨機率 15%/);
+  assert.match(run("draw()"),/06:00:00.*18:00:00/);
+  for(const value of [null,"", "-99","101","0x10", false]){
+    c.bad=value;
+    assert.match(run("pop.ProbabilityOfPrecipitation=bad;draw()"),/12 小時降雨機率 暫無資料/);
+  }
+  assert.match(run("pop.ProbabilityOfPrecipitation='0';draw()"),/12 小時降雨機率 0%/);
+  assert.match(run("loc.WeatherElement[2].Time[0].EndTime=t('12');draw()"),/12 小時降雨機率 暫無資料/);
+  assert.equal(run("getCwaPeriod(loc,spot,day,12*60,CWA_POP12_KEYS,43200000)"),null);
+});
+
+test("private browser distinguishes upstream CWA authorization from login failure, config and generic failure",async()=>{
+  const {c,run}=cwaNetworkHarness();
+  for(const [status,code,expected] of [
+    [503,"upstream-auth",/CWA 上游授權被拒/],
+    [503,"key-config",/Worker 授權碼未設定/],
+    [503,"unexpected",/私人服務暫無法取得資料/],
+    [403,null,/登入或帳號授權失效/],
+  ]){
+    c.fetch=async()=>({ok:false,status,headers:{get:()=>code}});
+    run("cwaFailures.clear()");
+    await assert.rejects(run('fetchCwaDataset("F-D0047-063")'),expected);
+  }
 });

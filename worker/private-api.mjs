@@ -92,7 +92,18 @@ function marineHasSamples(records) {
         numeric(prop(v,"WaveHeight"),0,30)||numeric(prop(v,"WavePeriod"),0,40)||
         numeric(prop(v,"WindSpeed"),0,100)||direction(prop(v,"WaveDirection"))||direction(prop(v,"WindDirection")))));
 }
-const cwaKeyConfigured=key=>typeof key==="string"&&/^CW[AB]-[A-Za-z0-9-]{20,100}$/.test(key);
+const cwaKey=key=>typeof key==="string"?key.trim():"";
+const cwaKeyConfigured=key=>/^CW[AB]-[A-Za-z0-9-]{20,100}$/.test(cwaKey(key));
+// Fixed codes only: distinguish provider failures from Cloudflare Access denial.
+const cwaUnavailable=code=>new Response(null,{status:503,headers:{...responseHeaders,"X-CWA-Error":code}});
+function cwaCacheTTL(id,requestedAt,now=Date.now()){
+  if(id==="F-A0021-001")return 3600;
+  if(!/^F-D0047-\d+$/.test(id)||id==="F-D0047-095")return 300;
+  // Never cache the previous township forecast across a scheduled CWA release.
+  const cycle=21600000,offset=12600000;
+  const next=(Math.floor((requestedAt-offset)/cycle)+1)*cycle+offset;
+  return Math.max(0,Math.min(300,Math.floor((next-now)/1000)));
+}
 // Read-only configuration snapshot for an already verified invited account.
 // No secret values, identity, quota balance, network requests or token exchange.
 function privateConfigStatus(env){
@@ -103,8 +114,8 @@ function privateConfigStatus(env){
     ai:limited&&typeof env.AI?.run==="function"?"configured":"incomplete",tdx};
 }
 async function serveCwa(req,env,id,account) {
-  const key=env.CWA_API_KEY;
-  if(!cwaKeyConfigured(key)) return deny(503);
+  const key=cwaKey(env.CWA_API_KEY);
+  if(!cwaKeyConfigured(key)) return cwaUnavailable("key-config");
   try {
     const {success}=await env.LIMIT.limit({key:"cwa:"+account});
     if(success!==true)return success===false?new Response(null,{status:429,headers:{...responseHeaders,"Retry-After":"60"}}):deny(503);
@@ -113,12 +124,13 @@ async function serveCwa(req,env,id,account) {
   if(budget!==200)return budget===429?new Response(null,{status:429,headers:{...responseHeaders,"Retry-After":utcQuotaRetryAfter()}}):deny(budget);
   // The cache is shared only after account verification and quota. Dataset ID
   // is allow-listed; no client-provided URL, authorization, or query parameters.
-  const cacheKey=new Request(new URL("/_internal-cache/cwa-v1/"+id,req.url));
+  const cacheKey=new Request(new URL("/_internal-cache/cwa-v2/"+id,req.url));
   try {
     const hit=await caches.default.match(cacheKey);
     if(hit) return new Response(hit.body,{headers:{...responseHeaders,"Content-Type":"application/json"}});
   } catch {/* A cache outage is not permission to bypass the quota. */}
   try {
+    const requestedAt=Date.now();
     const upstream=await fetch(cwaRoot+id+"?format=JSON",{
       method:"GET",headers:{"Authorization":key,"Accept":"application/json"},
       redirect:"error",signal:AbortSignal.timeout(12000),cache:"no-store"
@@ -127,7 +139,10 @@ async function serveCwa(req,env,id,account) {
       await upstream.body?.cancel().catch(()=>{});
       return new Response(null,{status:429,headers:{...responseHeaders,"Retry-After":"60"}});
     }
-    if(!upstream.ok){await upstream.body?.cancel().catch(()=>{});return deny(503)}
+    if(!upstream.ok){
+      await upstream.body?.cancel().catch(()=>{});
+      return [401,403].includes(upstream.status)?cwaUnavailable("upstream-auth"):deny(503);
+    }
     const raw=await boundedText(upstream,12*1024*1024);
     const data=JSON.parse(raw), records=data?.records;
     const rows=id.startsWith("O-")?records?.Station??records?.station:records?.Locations??records?.locations;
@@ -138,7 +153,8 @@ async function serveCwa(req,env,id,account) {
     if(body.includes(key))return deny(502);
     const safeHeaders={"Content-Type":"application/json"};
     try {
-      await caches.default.put(cacheKey,new Response(body,{headers:{...safeHeaders,"Cache-Control":id==="F-A0021-001"?"public,max-age=3600":"public,max-age=300"}}));
+      const ttl=cwaCacheTTL(id,requestedAt);
+      if(ttl>0)await caches.default.put(cacheKey,new Response(body,{headers:{...safeHeaders,"Cache-Control":"public,max-age="+ttl}}));
     } catch {}
     return new Response(body,{headers:{...safeHeaders,...responseHeaders}});
   } catch { return deny(503); }
