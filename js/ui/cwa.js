@@ -41,10 +41,15 @@ function renderCwaPeriodSummary(spot, date, period) {
       parseCwaTaiwanTime(slot.StartTime || slot.startTime)) /
     3600000;
   // Do not use temperature/weather intervals to infer the probability interval.
-  const popSlot = getCwaPeriod(loc, spot, date, period, CWA_POP12_KEYS, 43200000);
+  const popSlot = getCwaPeriod(loc, spot, date, period, CWA_POP12_KEYS, CWA_POP12_DURATIONS);
   const pop = popSlot ? cwaValue(loc, CWA_POP12_KEYS, popSlot, "ProbabilityOfPrecipitation", "%", 0, 100) : "暫無資料";
+  const popHours = popSlot
+    ? (parseCwaTaiwanTime(popSlot.EndTime || popSlot.endTime) -
+        parseCwaTaiwanTime(popSlot.StartTime || popSlot.startTime)) / 3600000
+    : null;
   const popPeriod = popSlot
-    ? "（" + format(popSlot.StartTime || popSlot.startTime) + " 至 " + format(popSlot.EndTime || popSlot.endTime) + "）"
+    ? "（" + (popHours !== 12 ? "CWA 資料有效時段 " + popHours + " 小時：" : "") +
+      format(popSlot.StartTime || popSlot.startTime) + " 至 " + format(popSlot.EndTime || popSlot.endTime) + "）"
     : "";
   return (
     prefix +

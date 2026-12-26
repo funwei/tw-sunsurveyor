@@ -201,8 +201,40 @@ test("CWA selects actual 12-hour probability independently of unrelated shorter 
     assert.match(run("pop.ProbabilityOfPrecipitation=bad;draw()"),/12 小時降雨機率 暫無資料/);
   }
   assert.match(run("pop.ProbabilityOfPrecipitation='0';draw()"),/12 小時降雨機率 0%/);
-  assert.match(run("loc.WeatherElement[2].Time[0].EndTime=t('12');draw()"),/12 小時降雨機率 暫無資料/);
-  assert.equal(run("getCwaPeriod(loc,spot,day,12*60,CWA_POP12_KEYS,43200000)"),null);
+  assert.match(run("loc.WeatherElement[2].Time[0].EndTime=t('12');draw()"),/12 小時降雨機率 0%.*CWA 資料有效時段 6 小時/);
+  assert.equal(run("getCwaPeriod(loc,spot,day,12*60,CWA_POP12_KEYS,CWA_POP12_DURATIONS)"),null);
+  assert.match(run("loc.WeatherElement[2].Time[0].EndTime=t('09');draw()"),/12 小時降雨機率 暫無資料/);
+});
+
+test("weekly CWA PoP accepts a shortened first validity interval and preserves exact boundaries",()=>{
+  const c=vm.createContext({});
+  for(const p of ["js/api/cwa.js","js/ui/cwa.js"])vm.runInContext(fs.readFileSync(p,"utf8"),c);
+  const run=s=>vm.runInContext(s,c);
+  // Synthetic values; the interval pattern follows the public weekly town product.
+  run(`const compareSpotKey=()=> "point", cwaAvailable=()=>true,escapeHtmlStr=String;
+    const spot={lat:25,lon:121};
+    const day="2026-12-26", next="2026-12-27";
+    const t=(date,h)=>date+"T"+h+":00:00+08:00";
+    const slot=(start,end,value)=>({StartTime:start,EndTime:end,ElementValue:[value]});
+    const a=t(day,"12"),b=t(day,"18"),d=t(next,"06"),e=t(next,"18"),f=t("2026-12-28","06");
+    const loc={county:"測試縣市",locationName:"測試區",WeatherElement:[
+      {ElementName:"平均溫度",Time:[slot(a,b,{Temperature:"18"}),slot(b,d,{Temperature:"12"}),slot(d,e,{Temperature:"15"}),slot(e,f,{Temperature:"10"})]},
+      {ElementName:"12小時降雨機率",Time:[
+        slot(a,b,{ProbabilityOfPrecipitation:"81"}),
+        slot(b,d,{ProbabilityOfPrecipitation:"31"}),
+        slot(d,e,{ProbabilityOfPrecipitation:"0"}),
+        slot(e,f,{ProbabilityOfPrecipitation:"-"})]}]};
+    districts.set("point",{id:"F-D0047-071",county:"測試縣市",town:"測試區"});
+    weeks.set("F-D0047-071",{list:[loc],received:Date.now(),expires:Date.now()+60000});
+    const draw=(date,min)=>renderCwaPeriodSummary(spot,date,min);`);
+  assert.match(run("draw(day,12*60)"),/12 小時降雨機率 81%.*有效時段 6 小時：.*12:00:00.*18:00:00/);
+  assert.match(run("draw(day,18*60-1)"),/12 小時降雨機率 81%/);
+  assert.match(run("draw(day,18*60)"),/12 小時降雨機率 31%.*18:00:00.*06:00:00/);
+  assert.match(run("draw(next,0)"),/12 小時降雨機率 31%/);
+  assert.match(run("draw(next,6*60)"),/12 小時降雨機率 0%/);
+  assert.match(run("draw(next,18*60)"),/12 小時降雨機率 暫無資料/);
+  assert.match(run("draw(day,11*60+59)"),/所選時間暫無資料/);
+  assert.match(run("loc.WeatherElement[1].Time[0].StartTime=t(day,'11');draw(day,15*60)"),/12 小時降雨機率 暫無資料/);
 });
 
 test("private browser distinguishes upstream CWA authorization from login failure, config and generic failure",async()=>{

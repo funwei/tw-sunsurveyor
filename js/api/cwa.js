@@ -139,7 +139,10 @@ function parseCwaTaiwanTime(value) {
 }
 
 const CWA_POP12_KEYS = ["12小時降雨機率", "降雨機率"];
-function getCwaPeriod(location, spot, date, period, keys = null, duration = null) {
+// The weekly town product can begin with a shortened 6-hour validity
+// interval (e.g. 12:00–18:00) even for its named 12-hour PoP element.
+const CWA_POP12_DURATIONS = [6 * 3600000, 12 * 3600000];
+function getCwaPeriod(location, spot, date, period, keys = null, allowedDurations = null) {
   const elements = keys ? [getCwaElement(location || {}, keys)].filter(Boolean)
     : location?.weatherElement || location?.WeatherElement || [];
   const times = elements
@@ -147,7 +150,7 @@ function getCwaPeriod(location, spot, date, period, keys = null, duration = null
     .filter((t) => {
       const span =
         parseCwaTaiwanTime(t.EndTime || t.endTime) - parseCwaTaiwanTime(t.StartTime || t.startTime);
-      return duration === null ? span > 0 && span <= 43200000 : span === duration;
+      return allowedDurations === null ? span > 0 && span <= 43200000 : allowedDurations.includes(span);
     });
   const crossings = typeof period === "number" ? null : findDailyCrossing(spot.lat, spot.lon, date, getSunPosition, -0.833);
   const event =
