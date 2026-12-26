@@ -14,6 +14,8 @@ jobs:
     timeout-minutes: 4
     steps:
       - uses: actions/checkout@v4
+      - name: Refresh public Taichung camera pages
+        run: python3 scripts/refresh-local-cameras.py
       - name: Refresh only public highway camera metadata
         run: |
           python3 - <<'PY'
@@ -51,6 +53,8 @@ jobs:
                   print(key,type(e).__name__)
           if not success: raise SystemExit('No valid catalogs. Keeping previous files.')
           PY
+          npm install --no-save --ignore-scripts taiwan-atlas@2021.9.20
+          node scripts/build-district-cameras.cjs
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add -- data/*-cameras.json

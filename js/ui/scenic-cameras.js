@@ -49,7 +49,7 @@
   function reason(cam) {
     const at = faultAt(cam);
     if (at) return "故障（" + new Date(at + 28800000).toISOString().slice(11, 16) + " 測得），可再試";
-    return cam.fault || cam.pause || (kind(cam) === "page" ? "官方頁未嵌入影片，請開官方頁" : "");
+    return cam.unavailable ? "暫無已確認的公開鏡頭" : cam.fault || cam.pause || (kind(cam) === "page" ? "官方頁未嵌入影片，請開官方頁" : "");
   }
   function refreshReasons() {
     document.querySelectorAll(".scene-pause[data-cam]").forEach(el => {
@@ -110,6 +110,8 @@
     const frame = make("div", "scene-frame"), note = make("p", "scene-note");
     note.setAttribute("role", "status");
     stage.append(frame, note);
+    const fallback = actions(cam, stage).querySelector(".scene-link");
+    if (fallback && stage.closest("#sceneDialog")) { fallback.textContent = "開啟來源"; stage.append(fallback); }
     if (!navigator.onLine) {
       frame.remove(); note.textContent = "目前離線，連線後再試。";
       return;
@@ -191,9 +193,9 @@
       });
       box.append(b);
     }
-    const href = sourceUrl(cam);
+    const href = cam.unavailable ? "" : sourceUrl(cam);
     if (href) {
-      const a = make("a", "scene-link", ["private","youtube"].includes(cam.sourceType) ? "來源頁" : kind(cam) === "page" ? "開啟官方頁" : "官方頁");
+      const a = make("a", "scene-link", ["private","youtube"].includes(cam.sourceType) ? "來源頁" : kind(cam) === "page" ? "開啟官方來源" : "官方頁");
       a.href = href; a.target = "_blank"; a.rel = "noopener noreferrer";
       a.setAttribute("aria-label", (["private","youtube"].includes(cam.sourceType) ? "開啟來源頁：" : "開啟官方頁：") + cam.name);
       box.append(a);
@@ -225,7 +227,10 @@
     const why = make("span", "scene-pause", reason(cam));
     why.dataset.cam = keyOf(cam); why.hidden = !why.textContent;
     text.append(why);
-    line.append(text, actions(cam, stage));
+    const controls = actions(cam, stage);
+    // Keep the source accessible in the player for playable cameras.
+    if (controls.querySelector(".scene-play")) controls.querySelector(".scene-link")?.remove();
+    line.append(text, controls);
     wrap.append(line, stage);
     return wrap;
   }
@@ -242,7 +247,7 @@
     shownSpot = key;
     const cams = camerasForSpot(planner.spot.lat, planner.spot.lon);
     const views = cams.slice(0, 1).map(cardView), all = make("button", "scene-all", "全台鏡頭");
-    all.type = "button"; all.addEventListener("click", () => { nearby = false; openAll(); });
+    all.type = "button"; all.addEventListener("click", () => { nearby = false; byId("sceneIncludeRoads").checked = false; openAll(); });
     const near = make("button", "scene-all scene-near", "附近影像"); near.type = "button"; near.addEventListener("click", openNearby);
     byId("sceneButtons").replaceChildren(...views.map(v => v.button), all, near);
     byId("sceneStages").replaceChildren(...views.flatMap(v => v.parts));
@@ -257,27 +262,50 @@
     if (!origin) return [];
     const includeRoads = byId("sceneIncludeRoads").checked;
     const known = CAMS.filter(c => (c.spot || c.area) && (includeRoads || !c.image)).map(c => ({cam:c, pos:c.spot || c.area, approximate:!c.spot}));
-    const urls = new Set(CAMS.filter(c => c.image).map(c => new URL(c.image).href));
-    for (const r of includeRoads ? roadData || [] : []) {
-      if (!Array.isArray(r) || !Number.isFinite(r[0]) || !Number.isFinite(r[1])) continue;
-      let u; try { u = new URL(r[2]); } catch { continue; }
-      if (u.protocol !== "https:" || !/^cctv-ss\d+\.thb\.gov\.tw$/.test(u.hostname) || !u.pathname.endsWith("/snapshot") || urls.has(u.href)) continue;
-      urls.add(u.href);
-      known.push({cam:{name:String(r[3] || "公路快照")+"（道路快照）",county:"",agency:"交通部公路局",page:u.href,image:u.href},pos:[r[0],r[1]]});
+    for (const cam of includeRoads ? roadData || [] : []) {
+      if (cam.area) known.push({cam, pos:cam.area, approximate:false});
     }
     return known.map(x => ({...x, km:distance(origin,x.pos)})).filter(x => x.km <= 15).sort((a,b) => a.km-b.km).slice(0,100);
+  }
+  function countyRegion(county) {
+    if (["臺北市","新北市","基隆市","桃園市","新竹市","新竹縣","宜蘭縣"].includes(county)) return "north";
+    if (["臺中市","苗栗縣","彰化縣","南投縣","雲林縣"].includes(county)) return "central";
+    if (["嘉義市","嘉義縣","臺南市","高雄市","屏東縣"].includes(county)) return "south";
+    if (["花蓮縣","臺東縣"].includes(county)) return "east";
+    return "island";
+  }
+  function parseDistrictCatalog(data) {
+    if (data?.version !== 1 || !Array.isArray(data.items) || data.items.length > 500) throw Error("Invalid catalog");
+    return data.items.flatMap(d => {
+      if (!d || typeof d.county !== "string" || typeof d.district !== "string") return [];
+      const base = {county:d.county + d.district, region:countyRegion(d.county)};
+      if (!d.camera) return [{...base,name:d.district + "（暫無）",agency:"",unavailable:true}];
+      const c = d.camera;
+      if (!Number.isFinite(c.lat) || !Number.isFinite(c.lon) || c.lat < 20 || c.lat > 28 || c.lon < 115 || c.lon > 125) return [];
+      let u; try { u = new URL(c.url); } catch { return []; }
+      if (u.protocol !== "https:" || u.port || u.username || u.password) return [];
+      const snapshot = c.source === "thb" && /^cctv-ss\d+\.thb\.gov\.tw$/.test(u.hostname) && u.pathname.endsWith("/snapshot");
+      const freeway = c.source === "freeway" && ((u.hostname === "cctvs.freeway.gov.tw" && u.pathname === "/live-view/mjpg/video.cgi") ||
+        (["cctvn.freeway.gov.tw","cctvc.freeway.gov.tw","cctvn5.freeway.gov.tw"].includes(u.hostname) && u.pathname === "/abs2mjpg/bmjpg"));
+      const local = c.source === "local" && u.hostname === "motoretag.taichung.gov.tw" && u.pathname === "/ATIS_TCC/Device/Showcctv";
+      if (!snapshot && !freeway && !local) return [];
+      return [{...base,name:String(c.name || "道路鏡頭").slice(0,120) + "（道路）", agency:local ? "臺中市政府交通局" : freeway ? "交通部高速公路局" : "交通部公路局",
+        page:u.href, ...(snapshot ? {image:u.href} : {}), area:[c.lat,c.lon]}];
+    });
   }
   function renderList() {
     const list = byId("sceneList"), q = byId("sceneSearch").value.trim().replace(/台/g, "臺").toLowerCase();
     stop();
     const matches = c => !q || (c.name + c.county + c.agency + (c.aliases || "")).replace(/台/g, "臺").toLowerCase().includes(q);
     const found = nearby ? nearList().filter(x => matches(x.cam)).map(x => ({...x.cam, distanceLabel:(x.approximate ? "約 " : "")+x.km.toFixed(1)+" km"})) :
-      CAMS.filter(c => (region === "all" || c.region === region) && matches(c));
-    const rank = c => faultAt(c) || c.fault || c.pause ? 2 : kind(c) === "page" ? 1 : 0;
+      [...CAMS, ...(byId("sceneIncludeRoads").checked ? roadData || [] : [])].filter(c => (region === "all" || c.region === region) && matches(c));
+    const rank = c => c.unavailable || faultAt(c) || c.fault || c.pause ? 2 : kind(c) === "page" ? 1 : 0;
     if (!nearby) found.sort((a,b) => rank(a)-rank(b));
     const down = found.filter(c => rank(c) === 2).length;
-    byId("sceneCount").textContent = found.length ? found.length + " 處，" + found.filter(c => rank(c) === 0).length + " 處可直接看" + (down ? "，" + down + " 處故障或暫停" : "") : nearby && roadLoad && !roadData ? "附近道路鏡頭載入中或暫時無法取得。" : nearby ? "附近沒有符合的景觀鏡頭，可勾選包含道路快照。" : "找不到符合的鏡頭，換個地名試試。";
-    list.replaceChildren(...found.map(row));
+    byId("sceneCount").textContent = found.length ? found.length + " 處，" + found.filter(c => rank(c) === 0).length + " 處可頁內看" + (down ? "，" + down + " 處暫無或暫停" : "") : nearby && roadLoad && !roadData ? "附近道路鏡頭載入中或暫時無法取得。" : nearby ? "附近沒有符合的景觀鏡頭，可勾選包含道路鏡頭。" : "找不到符合的鏡頭，換個地名試試。";
+    const limit = byId("sceneIncludeRoads").checked ? 500 : found.length;
+    list.replaceChildren(...found.slice(0, limit).map(row));
+    if (found.length > limit) byId("sceneCount").textContent += "（先顯示 500 處，請搜尋縮小範圍）";
     list.scrollTop = 0;
   }
   function openNearby() {
@@ -289,7 +317,14 @@
   }
   function loadNearbyRoads() {
     if (!byId("sceneIncludeRoads").checked || roadLoad) return;
-    roadLoad = fetch("./data/thb-cameras.json").then(r => { if (!r.ok) throw Error(); return r.json(); }).then(d => { roadData = Array.isArray(d) ? d : []; }).catch(() => { roadLoad = null; }).finally(() => { if (nearby && byId("sceneDialog").open) renderList(); });
+    roadLoad = fetch("./data/district-cameras.json").then(r => {
+      if (!r.ok) throw Error("Catalog unavailable");
+      return r.json();
+    }).then(d => { roadData = parseDistrictCatalog(d); }).catch(() => {
+      roadLoad = null;
+      byId("sceneLocationStatus").textContent = "道路目錄無法載入，請重新勾選重試。";
+      byId("sceneLocationStatus").hidden = false;
+    }).finally(() => { if (byId("sceneDialog").open) renderList(); });
   }
   function useNearbyGPS() {
     const status = byId("sceneLocationStatus");
@@ -310,7 +345,9 @@
       chips.append(b);
     }
     mark();
-    byId("sceneNearbyControls").hidden = !nearby;
+    byId("sceneNearbyControls").hidden = false;
+    byId("sceneUseGPS").hidden = !nearby;
+    byId("sceneLocationStatus").hidden = !nearby;
     chips.hidden = nearby;
     byId("sceneLocationStatus").textContent = "依目前機位排序，範圍 15 km";
     if (!dialog.open) dialog.showModal();
