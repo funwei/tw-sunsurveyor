@@ -358,6 +358,7 @@ function fmtMinToHHMM(totalMin) {
   return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 }
 
+let lastManualCwaWeatherFlight=null;
 function forceReloadWeather() {
   if(!isBrowserOnline){
     showToast("目前離線，保留尚有效的機位快取。連線後可手動更新。");
@@ -366,7 +367,12 @@ function forceReloadWeather() {
   // Refresh the current point only; preserve other offline caches and do not
   // erase its displayed valid forecast until a replacement arrives.
   showToast("🔄 正在重新抓取機位與遠端光路氣象...");
-  return fetchWeatherForecast(planner.spot.lat, planner.spot.lon, true, true);
+  const flight=fetchWeatherForecast(planner.spot.lat, planner.spot.lon, true, true);
+  if(cwaAvailable()&&lastManualCwaWeatherFlight!==flight) {
+    lastManualCwaWeatherFlight=flight;
+    updateTownNow(planner.date,planner.clock,true);
+  }
+  return flight;
 }
 
 
@@ -441,14 +447,17 @@ function renderHourlyWeather(cacheOnly=false) {
     if(rIdx!==-1){
       probeValue.textContent = CloudVerdict.layers(CloudVerdict.atTime(remoteWxData,dateStr+"T"+hh+":00"));
       if(probeValue.textContent.includes("–%"))probeValue.textContent+="（缺資料）";
-      if(remLow!==null)probeValue.style.color = remLow < 20 ? "#34d399" : (remLow >= 65 ? "#f87171" : "#fbbf24");
+      const remoteMid=remoteWxData.cloud_cover_mid?.[rIdx];
+      if(remLow!==null&&validPhotoWeatherValue("cloud_cover_mid",remoteMid))
+        probeValue.style.color = remLow>=80||remoteMid>=80?"#f87171":remLow<20&&remoteMid<30?"#34d399":"#fbbf24";
     }else probeValue.textContent="所選時段缺資料";
   }else if(probe)probeValue.textContent="此方向無有效快取，可手動重抓";
 
   const sun = getSunPosition(planner.spot.lat, planner.spot.lon, utcDate);
   const moon = getMoonPosition(planner.spot.lat, planner.spot.lon, utcDate);
   const gc = getGalacticCenterPosition(planner.spot.lat, planner.spot.lon, utcDate);
-  const evalObj = computePhotographyScore(currentWxData, dateStr, hh, planner.spot.elev, remLow, sun.alt, moon.illum, moon.alt, gc.alt);
+  const rawScore = computePhotographyScore(currentWxData, dateStr, hh, planner.spot.elev, remLow, sun.alt, moon.illum, moon.alt, gc.alt);
+  const evalObj = CloudVerdict.liveScore(rawScore,compactCloudVerdict(currentWxData,dateStr,planner.clock,remoteWxData),astroThemeMode==="night",sun.alt);
 
   if (ringEl) {
     ringEl.style.setProperty("--score", Number.isFinite(evalObj.score) ? evalObj.score : 0);

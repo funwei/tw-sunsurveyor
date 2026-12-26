@@ -44,3 +44,35 @@ test('同時間取值，跨日不錯位', () => {
   assert.equal(atTime(h, '2026-12-25T00:00').cloud_cover_low, null);
   assert.equal(atTime(h, '2026-12-26T00:00'), null);
 });
+
+test('機位和遠端風險分開描述，不宣稱實際蓋頂', () => {
+  const local={cloud_cover:60,cloud_cover_low:10,cloud_cover_mid:20,cloud_cover_high:50};
+  const remote={cloud_cover_low:10,cloud_cover_mid:90,cloud_cover_high:40};
+  assert.match(judge(local,remote).label,/遠端光路可能受阻/);
+  assert.match(judge({...local,cloud_cover_mid:90},{...remote,cloud_cover_mid:10}).label,/機位雲量偏多/);
+});
+test('非整點檢查前後整點、跨日、安全降級，不補造缺值', () => {
+  const {window:assess}=require('../js/photo/cloud-verdict.js');
+  const time=['2026-12-26T23:00','2026-12-27T00:00'];
+  const w={time,cloud_cover:[60,60],cloud_cover_low:[10,10],cloud_cover_mid:[20,20],cloud_cover_high:[50,50]};
+  const far={...w,cloud_cover_mid:[20,90]};
+  assert.equal(assess(w,far,'2026-12-26','23:00',-3).code,'promising');
+  assert.equal(assess(w,far,'2026-12-26','23:59',-3).code,'blocked');
+  assert.equal(assess(w,w,'2026-12-26','23:59',-3).code,'promising');
+  assert.equal(assess(w,w,'2026-12-26','23:59',-7).code,'watch');
+  assert.deepEqual(assess(w,w,'2026-12-26','23:59',-3).times,time);
+  assert.equal(assess(w,{...w,time:[time[0]]},'2026-12-26','23:59',-3).code,'nodata');
+});
+test('高霞光分數不得覆蓋共同光路風險；雲海及星空維持原分數', () => {
+  const {liveScore}=require('../js/photo/cloud-verdict.js');
+  const score={dataValid:true,score:99,fireScore:99,seaScore:15,astroScore:0,tag:'🔥 晨昏霞光條件值得留意',verdict:'原文字'};
+  for(const code of ['blocked','nodata','watch']){
+    const v={code,label:'光路待確認'};
+    assert.equal(liveScore(score,v,false,-3).score,null);
+    assert.equal(liveScore(score,v,true,-3),score);
+    assert.equal(liveScore(score,v,false,-20),score);
+    const sea={...score,seaScore:99,tag:'高山雲海潛力'};
+    assert.equal(liveScore(sea,v,false,-3),sea);
+  }
+  assert.equal(liveScore(score,{code:'promising'},false,-3),score);
+});

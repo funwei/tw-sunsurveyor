@@ -54,3 +54,9 @@ test("out-of-range far cloud is not a bonus or penalty, zero is valid and thresh
   assert.ok(run("score(0)")>missing);
   assert.ok(run("score(65)")<missing);
 });
+
+test("multi-point path flags high middle cloud and refuses missing middle cloud",()=>{
+  const {run}=harness(),evaluate=a=>run("fireCloudVerdict("+JSON.stringify(a)+")");
+  assert.match(evaluate([[10,20,40],[10,80,40],[10,20,40],[10,20,40]]),/中雲偏多/);
+  assert.match(evaluate([[10,20,40],[10,null,40],[10,20,40],[10,20,40]]),/樣本不足/);
+});

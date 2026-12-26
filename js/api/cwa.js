@@ -107,9 +107,9 @@ function cwaWeekExpiry(requestedAt, received) {
   const graceEnd = last + 75 * 60000;
   if (requestedAt < last || received < graceEnd)
     return Math.min(next, received + 15 * 60000);
-  return next;
+  return Math.min(next, received + 30 * 60000);
 }
-async function loadCwaWeekForecast(spot, signal) {
+async function loadCwaWeekForecast(spot, signal, force = false) {
   if(signal.aborted)return;
   const epoch = stationEpoch;
   const district = await resolveTown(spot);
@@ -118,11 +118,12 @@ async function loadCwaWeekForecast(spot, signal) {
   for (const [other, job] of cwaPending)
     if (other.startsWith("F-D0047-") && other !== id && other !== MARINE_DATASET) job.controller.abort();
   let entry = weeks.get(id);
-  if (!entry || Date.now() >= entry.expires) {
+  if (force || cwaPending.has(id) || !entry || Date.now() >= entry.expires) {
     const requestedAt = Date.now();
     const list = await fetchCwaDataset(id);
     if (signal.aborted || epoch !== stationEpoch) return;
     const received = Date.now();
+    if (!list.some(l => l.county === county && l.locationName === town)) throw Error("縣市或鄉鎮未匹配");
     entry = { list, received, expires: cwaWeekExpiry(requestedAt, received) };
     weeks.set(id, entry);
   }

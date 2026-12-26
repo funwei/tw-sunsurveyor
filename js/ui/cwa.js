@@ -53,6 +53,7 @@ function renderCwaPeriodSummary(spot, date, period) {
     : "";
   return (
     prefix +
+    (error ? " · 更新未成功（保留有效快取）：" + escapeHtmlStr(error) : "") +
     "<br>" +
     hours +
     " 小時 · " +
@@ -112,7 +113,7 @@ function renderCwaTownCache(date=planner.date,clock=planner.clock){
   node.style.display="block";node.style.marginBlock="10px";
   node.innerHTML=renderTownForecastSources(date,clock,(isBrowserOnline?"":"離線 · ")+renderCwaPeriodSummary(planner.spot,date,h*60+m));
 }
-function updateTownNow(date, clock) {
+function updateTownNow(date, clock, force = false) {
   const revision=++townViewRevision;
   const node = document.getElementById("townWeekNow");
   if (!node) return;
@@ -131,17 +132,22 @@ function updateTownNow(date, clock) {
   if(!isBrowserOnline){renderCwaTownCache(date,clock);return;}
   node.style.display = "block";
   node.style.marginBlock = "10px";
-  node.innerHTML = renderTownForecastSources(date,clock,"CWA 鄉鎮預報載入中…");
-  loadCwaWeekForecast(spot, signal)
-    .then(() => {
+  const prior=weeks.get(districts.get(key)?.id);
+  node.innerHTML = renderTownForecastSources(date,clock,prior&&Date.now()<prior.expires
+    ?"更新中 · "+renderCwaPeriodSummary(spot,date,h*60+m):"CWA 鄉鎮預報載入中…");
+  return loadCwaWeekForecast(spot, signal, force)
+    .then(entry => {
+      if (!signal.aborted && entry && (force || entry !== prior)) spotWeekErrors.delete(key);
       if (!signal.aborted && node.isConnected && revision===townViewRevision) {
         node.innerHTML = renderTownForecastSources(date,clock,renderCwaPeriodSummary(spot, date, h * 60 + m));
-        renderSpotComparePanel();
+        if(typeof readerCompareVisible!=="function"||readerCompareVisible())renderSpotComparePanel();
       }
     })
     .catch((err) => {
-      if (!signal.aborted && node.isConnected && revision===townViewRevision)
-        node.innerHTML = renderTownForecastSources(date,clock,"CWA 鄉鎮預報 · 暫無資料（" + escapeHtmlStr(err.message) + "）");
+      if (!signal.aborted && revision===townViewRevision) {
+        spotWeekErrors.set(key, err.message);
+        if(node.isConnected) node.innerHTML = renderTownForecastSources(date,clock,renderCwaPeriodSummary(spot,date,h*60+m));
+      }
     });
 }
 

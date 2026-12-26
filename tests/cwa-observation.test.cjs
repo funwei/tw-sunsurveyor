@@ -258,5 +258,26 @@ test("town forecast revalidates on demand during the delayed open-data publicati
   assert.equal(ctx.cwaWeekExpiry(at("05:30"),at("05:30")),at("05:45"));
   assert.equal(ctx.cwaWeekExpiry(at("06:14"),at("06:14")),at("06:29"));
   assert.equal(ctx.cwaWeekExpiry(at("06:44"),at("06:44")),at("06:59"));
-  assert.equal(ctx.cwaWeekExpiry(at("06:45"),at("06:45")),at("11:30"));
+  assert.equal(ctx.cwaWeekExpiry(at("06:45"),at("06:45")),at("07:15"));
+});
+
+test("manual CWA refresh bypasses fresh county cache, joins normal reads and preserves cache on failure",async()=>{
+  const {c,run}=cwaNetworkHarness(),requests=[];
+  c.fetch=(url,{signal})=>new Promise(resolve=>requests.push(resolve));
+  const tick=()=>new Promise(resolve=>setImmediate(resolve));
+  run(`const spot={lat:25,lon:121},signal=new AbortController().signal,id="F-D0047-063";
+    districts.set(compareSpotKey(spot),{id,county:"台北市",town:"信義區"});
+    weeks.set(id,{list:[{county:"台北市",locationName:"信義區",marker:"old"}],received:Date.now(),expires:Date.now()+600000});`);
+  assert.equal((await run("loadCwaWeekForecast(spot,signal)")).list[0].marker,"old");
+  assert.equal(requests.length,0);
+  const first=run("loadCwaWeekForecast(spot,signal,true)");await tick();
+  const join=run("loadCwaWeekForecast(spot,signal)");await tick();
+  assert.equal(requests.length,1);
+  requests[0]({ok:true,json:async()=>({success:true,records:{Locations:[{LocationsName:"台北市",Location:[{LocationName:"信義區",marker:"new"}]}]}})});
+  for(const entry of await Promise.all([first,join]))assert.equal(entry.list[0].marker,"new");
+  const failure=run("loadCwaWeekForecast(spot,signal,true)");await tick();
+  requests[1]({ok:false,status:503});
+  await assert.rejects(failure,/503/);
+  assert.equal((await run("loadCwaWeekForecast(spot,signal)")).list[0].marker,"new");
+  assert.equal(requests.length,2);
 });

@@ -186,16 +186,21 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
     assert.equal(await p.locator("#settingsAppVersion").textContent(),displayedVersion);
     assert.equal(await p.locator("#appVersion").isVisible(),true);
     await p.evaluate(()=>{
-      const day="2026-12-25",time=Array.from({length:24},(_,h)=>day+"T"+String(h).padStart(2,"0")+":00");
-      const precipitation=Array(24).fill(0);precipitation[7]=0.3;precipitation[8]=0.2;precipitation[12]=0.1;
-      const forecast={time,precipitation,precipitation_probability:Array(24).fill(15),temperature_2m:Array(24).fill(15)};
+      const day="2026-12-25",time=Array.from({length:25},(_,h)=>h===24?"2026-12-26T00:00":day+"T"+String(h).padStart(2,"0")+":00");
+      const precipitation=Array(25).fill(0);precipitation[7]=0.3;precipitation[8]=0.2;precipitation[12]=0.1;
+      const forecast={time,precipitation,precipitation_probability:Array(25).fill(15),temperature_2m:Array(25).fill(15)};
       const brief=dayBrief(forecast,day);
       if(brief.rainTiming!=="約 06:00–08:00、11:00–12:00")throw Error("hourly rain periods or stop time are incorrect: "+brief.rainTiming);
       forecast.precipitation[14]=null;
       const partial=dayBrief(forecast,day);
       if(!partial.rainTiming.includes("部分時段已知")||!partial.rainTiming.includes("其餘缺資料"))throw Error("missing hourly rain must remain unknown");
-      forecast.precipitation=Array(24).fill(0);
+      forecast.precipitation=Array(25).fill(0);
       if(dayBrief(forecast,day).rainTiming!=="未預報達 0.1 mm/h")throw Error("zero precipitation forecast label");
+      forecast.precipitation[0]=5;forecast.precipitation[24]=10;forecast.precipitation_probability[24]=90;
+      const midnight=dayBrief(forecast,day);
+      if(midnight.sum!=="10.0 mm"||midnight.pop!=="90%"||midnight.peak!=="最高值 隔日 00:00"||midnight.rainTiming!=="約 23:00–12-26 00:00")throw Error("midnight rain assigned to wrong calendar day");
+      forecast.time.pop();
+      if(dayBrief(forecast,day).sum!=="—"||dayBrief(forecast,day).pop!=="—")throw Error("partial last day must not display full daily quantities");
     });
     console.log("PASS: hourly forecast rain amounts, approximate rain periods and missing-data handling");
     if(errors.length)throw Error("page errors before CWA summary: "+errors.join(" | "));
@@ -256,6 +261,22 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
       }
     });
     console.log("PASS: CWA first 6-hour validity slot and exact 18:00 boundary in rendered source card");
+    await p.evaluate(async()=>{
+      const originalLoad=loadCwaWeekForecast,originalWeather=fetchWeatherForecast,oldFlight=lastManualCwaWeatherFlight;
+      const calls=[],weatherFlight=Promise.resolve();
+      try{
+        loadCwaWeekForecast=async(spot,signal,force)=>{calls.push(force);throw Error("HTTP 503")};
+        fetchWeatherForecast=()=>weatherFlight;
+        const a=forceReloadWeather(),b=forceReloadWeather();
+        await Promise.all([a,b]);
+        if(a!==b||calls.length!==1||calls[0]!==true)throw Error("manual CWA refresh did not bypass cache once");
+      }finally{
+        loadCwaWeekForecast=originalLoad;fetchWeatherForecast=originalWeather;
+        lastManualCwaWeatherFlight=oldFlight;spotWeekErrors.delete(compareSpotKey(planner.spot));
+        renderCwaTownCache();
+      }
+    });
+    console.log("PASS: manual refresh triggers CWA independently and de-duplicates double taps");
     await p.evaluate(()=>{
       const now=Date.parse("2026-06-01T00:00:00+08:00"),date="2026-06-01",rs={rise:{min:375},set:{min:1050}},time=["2026-06-01T05:00","2026-06-01T06:00","2026-06-01T07:00","2026-06-01T17:00","2026-06-01T18:00"];
       const w={_received:now,time,precipitation_probability:[0,0,90,0,0],cloud_cover_low:[0,0,0,20,20],temperature_2m:[20,20,20,20,20],dew_point_2m:[10,10,10,10,10],relative_humidity_2m:[60,60,60,60,60]};
@@ -712,7 +733,78 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
         currentWxData=saved;planner.selectTime(date,minutes);updateAll(true);
       }
     });
+    await p.evaluate(()=>{
+      const date="2026-12-26",oldDate=planner.date,oldMinutes=planner.minutes,saved=currentWxData,theme=astroThemeMode;
+      const {lat,lon}=planner.spot,event=findDailyCrossing(lat,lon,date,getSunPosition,-0.833).rise;
+      const minute=event.min,clock=fmtMinToHHMM(minute),hour=clock.slice(0,2)+":00",next=fmtMinToHHMM(Math.ceil(minute/60)*60);
+      const probe=getRemoteProbePoint(lat,lon,date,minute),before=wxCache.get(probe.key);
+      const time=[...new Set([date+"T"+hour,date+"T"+next])];
+      const sample={_received:Date.now(),_source:"Open-Meteo",time,temperature_2m:[18,18],relative_humidity_2m:[55,55],
+        dew_point_2m:[10,10],precipitation_probability:[0,0],cloud_cover:[60,60],cloud_cover_low:[10,10],
+        cloud_cover_mid:[20,20],cloud_cover_high:[50,50],wind_speed_10m:[5,5],wind_direction_10m:[90,90]};
+      try{
+        astroThemeMode="day";planner.selectTime(date,minute);currentWxData=sample;
+        wxCache.set(probe.key,{...sample,cloud_cover_mid:[90,90]});
+        renderHourlyWeather(true);
+        if(!rd("compactVerdict").textContent.includes("遠端光路可能受阻")||rd("compactVerdict").dataset.color!=="red")throw Error("compact remote mid cloud does not block");
+        if(rd("atmosScoreNum").textContent!=="—"||!rd("atmosSceneTag").textContent.includes("暫不評分"))throw Error("high fire score contradicts remote risk");
+        wxCache.set(probe.key,{...sample,cloud_cover_mid:[20,20]});
+        renderHourlyWeather(true);
+        if(!rd("compactVerdict").textContent.includes("火燒雲有戲")||rd("compactTotal").textContent!=="60%")throw Error("actual dawn minute favourable cloud verdict");
+        if(minute%60!==0&&!rd("compactVerdict").textContent.includes(hour+"／"+next))throw Error("bracketing timestamps missing");
+      }finally{
+        wxCache.delete(probe.key);if(before)wxCache.set(probe.key,before);
+        currentWxData=saved;astroThemeMode=theme;planner.selectTime(oldDate,oldMinutes);updateAll(true);
+      }
+    });
+    console.log("PASS: compact cloud verdict and live score use the same actual-time risk");
     await p.click("[data-tab=weather]");
+    // Real DOM regression plus diagnostic timing on a throttled Chromium.
+    // Timing is reported, not enforced as an iPhone hardware benchmark.
+    const oldViewport=p.viewportSize();
+    await p.setViewportSize({width:390,height:844});
+    const profile=await p.context().newCDPSession(p);
+    try{
+      await profile.send("Emulation.setCPUThrottlingRate",{rate:4});
+      const metrics=await p.evaluate(()=>{
+        const oldDate=planner.date,oldMin=planner.minutes,oldData=currentWxData,oldFetch=window.fetch,oldRemote=remoteWxData;
+        const date=new Date(Date.now()+28800000).toISOString().slice(0,10);
+        const time=Array.from({length:168},(_,i)=>new Date(Date.parse(date+"T00:00Z")+i*3600000).toISOString().slice(0,16));
+        const sample={_source:"Open-Meteo",_received:Date.now(),time};
+        for(const [k,v] of Object.entries({temperature_2m:20,relative_humidity_2m:60,dew_point_2m:10,
+          precipitation_probability:15,precipitation:0,cloud_cover:60,cloud_cover_low:10,cloud_cover_mid:20,cloud_cover_high:50,
+          wind_speed_10m:5,wind_direction_10m:90,visibility:20000,weather_code:1,wind_gusts_10m:8}))
+          sample[k]=time.map(()=>v);
+        let requests=0;const samples=[];
+        const first=x=>rd(x).firstElementChild;
+        try{
+          currentWxData=sample;planner.selectTime(date,360);showReading(true);
+          const hourNode=first("hourRows"),weekNode=first("weekRows");
+          if(!hourNode||!weekNode)throw Error("reader fixture rows missing");
+          window.fetch=(...args)=>{requests++;return oldFetch(...args)};
+          for(let i=1;i<60;i++){
+            const begin=performance.now();
+            planner.selectTime(date,360+i);showReading(true);
+            rd("compactVerdict").getBoundingClientRect(); // Include synchronous layout work.
+            samples.push(performance.now()-begin);
+            if(first("hourRows")!==hourNode||first("weekRows")!==weekNode)throw Error("stable forecast DOM rebuilt during same-hour scrub");
+          }
+          if(rd("readTime").value!=="06:59")throw Error("minute display frozen");
+          planner.selectTime(date,420);showReading(true);
+          if(first("hourRows")===hourNode||first("weekRows")!==weekNode||rd("hourRows").querySelector('[aria-pressed=true]')?.dataset.hour!=="07:00")throw Error("hour boundary selection not updated");
+          if(requests)throw Error("cache-only reader scrub issued network requests");
+          samples.sort((a,b)=>a-b);
+          return {scenario:"59 minute changes, 390x844, 4x CPU slowdown; reader render + layout only",p50Ms:samples[Math.floor(samples.length*.5)],p95Ms:samples[Math.floor(samples.length*.95)],maxMs:samples.at(-1),requests,stableHourAndWeekNodes:true};
+        }finally{
+          window.fetch=oldFetch;currentWxData=oldData;remoteWxData=oldRemote;planner.selectTime(oldDate,oldMin);updateAll(true);
+        }
+      });
+      console.log("PASS: reader rendering budget",JSON.stringify(metrics));
+    }finally{
+      await profile.send("Emulation.setCPUThrottlingRate",{rate:1});await profile.detach();
+      if(oldViewport)await p.setViewportSize(oldViewport);
+    }
+
     await p.click("[data-tab=photo]", { timeout: 2000 });
     for (const i of ids) await p.evaluate((i) => inspectCompareSpot("builtin:" + i), i);
     const result = await p.evaluate(() =>
