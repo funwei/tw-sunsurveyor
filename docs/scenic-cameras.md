@@ -1,7 +1,7 @@
 # 現場鏡頭（beta.33）
 
 ## 功能
-- 天氣頁「現場鏡頭」卡片：依機位顯示對應鏡頭；沒有對應時明白告知。
+- 「看現場」與「收起地圖」同一列：選完機位即可見，天氣、天文、拍攝條件頁都有，不必往下找，也不把天氣摘要擠出畫面。可頁內播放的直接展開；只有官方頁的顯示「看現場 ↗」；沒有對應鏡頭就不顯示此按鈕。（擁有者反映原本在天氣頁下方不好找）
 - 「全台鏡頭」：120 處臺灣官方來源，可搜尋、依地區篩選。
 - 12 處可在頁內看：8 處 YouTube 直播、4 處公路局快照。其餘開啟官方頁。
 
@@ -13,7 +13,7 @@ PR #69 的舊版只列連結，已於 PR #72 依擁有者要求移除。本版�
 | `js/data/scenic-cameras.js` | 來源資料 |
 | `js/ui/scenic-cameras.js` | 卡片、清單、播放與停止 |
 | `css/scenic-cameras.css` | 樣式 |
-| `index.html` | `#sceneCard`、`#sceneDialog` 與載入標籤 |
+| `index.html` | `#sceneCard`（含原「收起地圖」按鈕）、`#sceneDialog` 與載入標籤 |
 | `js/ui/reader.js` | `showReading()` 呼叫 `syncScenicCameras` |
 | `tests/scenic-cameras.test.cjs`、`tests/scenic-cameras-ui.cjs` | 資料與瀏覽器測試，已加入 CI |
 

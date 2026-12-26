@@ -27,3 +27,7 @@ jobs:
       - run: ./node_modules/.bin/playwright-core install --with-deps chromium
       - run: node tests/regression.cjs
       - run: node tests/scenic-cameras-ui.cjs
+      - run: ./node_modules/.bin/playwright-core install --with-deps webkit
+      - run: node tests/scenic-cameras-ui.cjs
+        env:
+          BROWSER: webkit

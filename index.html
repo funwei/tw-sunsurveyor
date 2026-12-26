@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="./css/base.css?v=20261220layer">
 <link rel="stylesheet" href="./css/mobile-reader.css?v=20261226beta32b">
 <link rel="stylesheet" href="./css/overlays.css?v=20261220cctv"><link rel="stylesheet" href="./css/outlook.css?v=20261220railnotice"><link rel="stylesheet" href="./css/map-controls.css?v=20261220layer">
-<link rel="stylesheet" href="./css/scenic-cameras.css?v=20261226scene"></head>
+<link rel="stylesheet" href="./css/scenic-cameras.css?v=20261226scene4"></head>
 <body class="mobile-tab-map spot-map-wide">
 
 <div id="toastBox" class="toast-msg"></div>
@@ -17,7 +17,10 @@
 <div class="app-layout">
   <!-- 左側 / 數據與決策儀表板 -->
   <div class="control-panel">
-    <button id="readerMapToggle" class="readerBtn" type="button" aria-controls="visualStage" aria-expanded="true" onclick="toggleReaderMap()">收起地圖 ▲</button>
+    <section id="sceneCard" aria-label="地圖與現場鏡頭">
+      <div class="scene-bar"><button id="readerMapToggle" class="readerBtn" type="button" aria-controls="visualStage" aria-expanded="true" onclick="toggleReaderMap()">收起地圖 ▲</button><div id="sceneButtons" class="scene-actions"></div></div>
+      <div id="sceneStages"></div>
+    </section>
     <section class="split-summary" aria-label="所選時段氣象摘要">
       <strong id="compactSpot">目前機位</strong>
       <div class="compact-state" id="compactForecastState">預報尚未載入</div>
@@ -77,7 +80,6 @@
 <div id="aimCard" hidden class="readCard" style="margin-top:0">
 <div id="aimReport" style="white-space:pre-line"></div>
 <div class="readTools"><button id="aimView" class="readerBtn" onclick="viewAim()">看連線</button><button id="aimLock" class="readerBtn" onclick="lockCameraToTarget();viewAim()">鏡頭對準目標</button><button class="readerBtn" onclick="clearTarget()">清除目標</button></div></div>
-<section id="sceneCard" aria-label="現場鏡頭"></section>
 <div id="readingNow"></div>
 <details id="tidePanel" class="readCard" ontoggle="renderTidePanel()">
   <summary>海岸攝影｜潮汐預報</summary>
@@ -828,7 +830,7 @@
   <div id="sceneList"></div>
 </dialog>
 <script src="./js/data/scenic-cameras.js?v=20261226scene"></script>
-<script src="./js/ui/scenic-cameras.js?v=20261226scene2"></script>
+<script src="./js/ui/scenic-cameras.js?v=20261226scene4"></script>
 <dialog id="outlook" aria-label="全台拍攝條件地圖">
   <div class="ol-line"><strong>全台拍攝條件地圖</strong><button id="ol-close">關閉</button></div>
   <div class="ol-line">

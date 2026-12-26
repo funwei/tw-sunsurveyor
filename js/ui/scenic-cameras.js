@@ -3,7 +3,7 @@
   "use strict";
   const REGIONS = [["all","全部"],["north","北部"],["central","中部"],["south","南部"],["east","東部"],["island","離島"]];
   const byId = id => document.getElementById(id);
-  let active = null, shownSpot = "", region = "all";
+  let active = null, shownSpot = "", shownView = "", region = "all";
 
   function make(tag, cls, text) {
     const el = document.createElement(tag);
@@ -100,6 +100,23 @@
     }
     return box;
   }
+  // 與「收起地圖」同一列，不增加高度，選完機位就看得到。名稱、來源與官方頁在展開後顯示。
+  function cardView(cam) {
+    const stage = make("div", "scene-stage"); stage.hidden = true;
+    const button = actions(cam, stage).querySelector(".scene-play");
+    if (!button) {
+      const link = make("a", "scene-link", cam.pause ? "鏡頭暫停 ↗" : "看現場 ↗");
+      link.href = officialUrl(cam.page); link.target = "_blank"; link.rel = "noopener noreferrer";
+      link.setAttribute("aria-label", "開啟官方頁：" + cam.name + (cam.pause ? "（" + cam.pause + "）" : ""));
+      return { button: link, parts: [] };
+    }
+    const more = make("div", "scene-more"), text = make("div", "scene-text");
+    more.hidden = true;
+    text.append(make("b", "", cam.name), make("span", "", cam.agency + "・方向可能和機位不同"));
+    more.append(text, actions(cam, stage).querySelector(".scene-link"));
+    new MutationObserver(() => { more.hidden = stage.hidden; }).observe(stage, { attributes: true, attributeFilter: ["hidden"] });
+    return { button, parts: [stage, more] };
+  }
   function row(cam) {
     const wrap = make("div", "scene-item"), line = make("div", "scene-row"), text = make("div", "scene-text");
     const stage = make("div", "scene-stage"); stage.hidden = true;
@@ -110,25 +127,21 @@
     return wrap;
   }
 
-  // 天氣頁卡片：換機位才重畫，分鐘更新不會中斷正在看的畫面。
+  // 「收起地圖」旁的按鈕：換機位才重畫，分鐘更新不會中斷正在看的畫面。
   function sync() {
     const card = byId("sceneCard");
     if (!card || !planner.spot) return;
     // 換頁或換機位都停止目前播放器，不論它在卡片或全台清單。
-    if (document.body.dataset.view !== "weather") stop();
+    if (document.body.dataset.view !== shownView) { shownView = document.body.dataset.view; stop(); }
     const key = planner.spot.lat + "/" + planner.spot.lon;
     if (key === shownSpot) return;
     stop();
     shownSpot = key;
     const cams = camerasForSpot(planner.spot.lat, planner.spot.lon);
-    const head = make("div", "scene-head"), all = make("button", "scene-all", "全台鏡頭");
+    const views = cams.slice(0, 1).map(cardView), all = make("button", "scene-all", "全台鏡頭");
     all.type = "button"; all.addEventListener("click", openAll);
-    head.append(make("h2", "", "現場鏡頭"), all);
-    card.replaceChildren(head);
-    if (cams.length) {
-      cams.forEach(cam => card.append(row(cam)));
-      card.append(make("p", "scene-note", "鏡頭位置與方向可能和機位不同。"));
-    } else card.append(make("p", "scene-note", "此機位沒有對應的景點鏡頭。"));
+    byId("sceneButtons").replaceChildren(...views.map(v => v.button), all);
+    byId("sceneStages").replaceChildren(...views.flatMap(v => v.parts));
   }
 
   function renderList() {
@@ -161,7 +174,7 @@
   byId("sceneSearch").addEventListener("input", renderList);
   byId("sceneClose").addEventListener("click", () => byId("sceneDialog").close());
   byId("sceneDialog").addEventListener("close", stop);
-  // 離開天氣頁或切到背景時停止，避免持續耗流量。
+  // 換頁或切到背景時停止，避免持續耗流量。
   new MutationObserver(sync).observe(document.body, { attributes: true, attributeFilter: ["data-view"] });
   document.addEventListener("visibilitychange", () => { if (document.hidden) stop(); });
   window.addEventListener("pagehide", stop);
