@@ -85,15 +85,29 @@ async function resolveTown(spot) {
 }
 
 function getCwaElement(location, keys) {
-  return (location.WeatherElement || location.weatherElement || []).find((e) =>
-    keys.includes(e.ElementName || e.elementName),
-  );
+  const elements = location.WeatherElement || location.weatherElement || [];
+  // Prefer the specific named field over backward-compatible aliases.
+  for (const key of keys) {
+    const match = elements.find((e) => (e.ElementName || e.elementName) === key);
+    if (match) return match;
+  }
 }
 
 function nextCwaIssue(ms) {
   const cycle = 21600000,
-    offset = 19800000;
+    offset = 12600000; // 05:30 / 11:30 / 17:30 / 23:30 Asia/Taipei
   return (Math.floor((ms - offset) / cycle) + 1) * cycle + offset;
+}
+function cwaWeekExpiry(requestedAt, received) {
+  const next = nextCwaIssue(received);
+  const last = next - 21600000;
+  // The open-data update can lag the scheduled bulletin (e.g. 05:30 → 06:14).
+  // With no verified issue timestamp, keep an on-demand revalidation window.
+  // Do not start any polling or extra background requests.
+  const graceEnd = last + 75 * 60000;
+  if (requestedAt < last || received < graceEnd)
+    return Math.min(next, received + 15 * 60000);
+  return next;
 }
 async function loadCwaWeekForecast(spot, signal) {
   if(signal.aborted)return;
@@ -105,10 +119,11 @@ async function loadCwaWeekForecast(spot, signal) {
     if (other.startsWith("F-D0047-") && other !== id && other !== MARINE_DATASET) job.controller.abort();
   let entry = weeks.get(id);
   if (!entry || Date.now() >= entry.expires) {
+    const requestedAt = Date.now();
     const list = await fetchCwaDataset(id);
     if (signal.aborted || epoch !== stationEpoch) return;
     const received = Date.now();
-    entry = { list, received, expires: nextCwaIssue(received) };
+    entry = { list, received, expires: cwaWeekExpiry(requestedAt, received) };
     weeks.set(id, entry);
   }
   if (!entry.list.some((l) => l.county === county && l.locationName === town))
@@ -123,16 +138,21 @@ function parseCwaTaiwanTime(value) {
   return Date.parse(/[zZ]|[+-]\d\d:\d\d$/.test(normalized) ? normalized : normalized + "+08:00");
 }
 
-function getCwaPeriod(location, spot, date, period) {
-  const elements = location?.weatherElement || location?.WeatherElement || [];
+const CWA_POP12_KEYS = ["12小時降雨機率", "降雨機率"];
+// The weekly town product can begin with a shortened 6-hour validity
+// interval (e.g. 12:00–18:00) even for its named 12-hour PoP element.
+const CWA_POP12_DURATIONS = [6 * 3600000, 12 * 3600000];
+function getCwaPeriod(location, spot, date, period, keys = null, allowedDurations = null) {
+  const elements = keys ? [getCwaElement(location || {}, keys)].filter(Boolean)
+    : location?.weatherElement || location?.WeatherElement || [];
   const times = elements
     .flatMap((e) => e.Time || e.time || [])
     .filter((t) => {
       const span =
         parseCwaTaiwanTime(t.EndTime || t.endTime) - parseCwaTaiwanTime(t.StartTime || t.startTime);
-      return span > 0 && span <= 43200000;
+      return allowedDurations === null ? span > 0 && span <= 43200000 : allowedDurations.includes(span);
     });
-  const crossings = findDailyCrossing(spot.lat, spot.lon, date, getSunPosition, -0.833);
+  const crossings = typeof period === "number" ? null : findDailyCrossing(spot.lat, spot.lon, date, getSunPosition, -0.833);
   const event =
     typeof period === "number" ? { min: period } : period === "dusk" ? crossings.set : crossings.rise;
   if (!event) return null;
@@ -160,7 +180,7 @@ function cwaValue(location, keys, slot, field, unit = "", min = -50, max = 60) {
   const v = String(raw ?? "").trim();
   if (!v || ["-", "--", "-99", "-999", "-9999", "X"].includes(v)) return "暫無資料";
   if (!unit) return escapeHtmlStr(v);
-  return Number.isFinite(+v) && +v >= min && +v <= max ? Number(v) + unit : "暫無資料";
+  return /^[+-]?\d+(?:\.\d+)?$/.test(v) && Number.isFinite(+v) && +v >= min && +v <= max ? Number(v) + unit : "暫無資料";
 }
 
 function normalizeCwaKey(raw) {
@@ -202,12 +222,17 @@ async function requestCwa(id, controller) {
       cwaRetryAt = Math.max(cwaRetryAt, retryDeadline(response));
       throw Error("HTTP 429 限流至 " + twStamp(cwaRetryAt));
     }
-    if (!response.ok)
+    if (!response.ok) {
+      // Private relay reports only fixed diagnostic codes, never the upstream body or key.
+      const code = privateMode && response.status === 503 ? response.headers?.get("X-CWA-Error") : null;
+      if (code === "upstream-auth") throw Error("CWA 上游授權被拒（401／403），請檢查 Worker 的授權碼或資料集權限");
+      if (code === "key-config") throw Error("CWA Worker 授權碼未設定或格式不符");
       throw Error(
         "HTTP " + response.status + ([401, 403].includes(response.status) ?
           (privateMode ? " 登入或帳號授權失效，請重開私人網站" : " 授權被拒") :
           (privateMode ? " 私人服務暫無法取得資料" : " 服務錯誤")),
       );
+    }
     const json = await response.json();
     controller.signal.throwIfAborted();
     if (String(json?.success) === "false" ||

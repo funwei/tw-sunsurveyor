@@ -236,6 +236,27 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
     assert.equal(await p.evaluate(()=>cwaStationsCache.find(st=>st.StationId==="FIX000").WeatherElement.RelativeHumidity),null);
     assert.match(await p.innerText("#cwaObservationSummary"),/觀測過期/);
     await p.evaluate(()=>{
+      // Synthetic weekly CWA bulletin with its observed shortened first validity slot.
+      const spot=planner.spot,key=compareSpotKey(spot),id="F-D0047-071",oldDistrict=districts.get(key),oldWeek=weeks.get(id);
+      const date="2026-12-26",next="2026-12-27",a=date+"T12:00:00+08:00",b=date+"T18:00:00+08:00",end=next+"T06:00:00+08:00";
+      const time=(StartTime,EndTime,ProbabilityOfPrecipitation)=>({StartTime,EndTime,ElementValue:[{ProbabilityOfPrecipitation}]});
+      try{
+        districts.set(key,{id,county:"測試縣市",town:"測試區"});
+        weeks.set(id,{received:Date.now(),expires:Date.now()+60000,list:[{county:"測試縣市",locationName:"測試區",
+          WeatherElement:[{ElementName:"12小時降雨機率",Time:[time(a,b,"81"),time(b,end,"31")]}]}]});
+        renderCwaTownCache(date,"15:00");
+        const text=()=>rd("townWeekNow").innerText;
+        if(!text().includes("12 小時降雨機率 81%")||!text().includes("CWA 資料有效時段 6 小時")||!/2026\/12\/26\s+12:00:00/.test(text()))throw Error("CWA first shortened PoP slot missing from rendered card");
+        renderCwaTownCache(date,"18:00");
+        if(!text().includes("12 小時降雨機率 31%")||text().includes("12 小時降雨機率 81%"))throw Error("CWA half-open PoP boundary");
+      }finally{
+        if(oldDistrict)districts.set(key,oldDistrict);else districts.delete(key);
+        if(oldWeek)weeks.set(id,oldWeek);else weeks.delete(id);
+        renderCwaTownCache();
+      }
+    });
+    console.log("PASS: CWA first 6-hour validity slot and exact 18:00 boundary in rendered source card");
+    await p.evaluate(()=>{
       const now=Date.parse("2026-06-01T00:00:00+08:00"),date="2026-06-01",rs={rise:{min:375},set:{min:1050}},time=["2026-06-01T05:00","2026-06-01T06:00","2026-06-01T07:00","2026-06-01T17:00","2026-06-01T18:00"];
       const w={_received:now,time,precipitation_probability:[0,0,90,0,0],cloud_cover_low:[0,0,0,20,20],temperature_2m:[20,20,20,20,20],dew_point_2m:[10,10,10,10,10],relative_humidity_2m:[60,60,60,60,60]};
       const first=lightBrief(w,date,rs,now);

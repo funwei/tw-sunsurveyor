@@ -297,3 +297,44 @@ test("private configuration diagnostic is read-only, access-gated, no credential
   assert.equal(data.cwa,"incomplete");assert.equal(data.ai,"incomplete");assert.equal(data.tdx,"incomplete");
   assert.deepEqual(h.calls,{upstream:0,quota:0,ai:0,cache:0,limit:0});
 });
+
+test("CWA upstream 401/403 and config errors are diagnosable without exposing credentials or bypassing Access",async()=>{
+  for(const status of [401,403]){
+    const h=harness();
+    h.state.upstreamStatus=status;
+    h.state.body={message:"upstream error "+secret};
+    const r=await h.send("/api/cwa/O-A0001-001");
+    assert.equal(r.status,503);
+    assert.equal(r.headers.get("X-CWA-Error"),"upstream-auth");
+    assert.equal(await r.text(),"");
+    assert.ok(!JSON.stringify([...r.headers]).includes(secret));
+    assert.equal(h.calls.upstream,1);
+    assert.equal(h.saved.size,0);
+    const denied=await h.send("/api/cwa/O-A0001-001",{},{});
+    assert.equal(denied.status,403);
+    assert.equal(denied.headers.get("X-CWA-Error"),null);
+  }
+  const h=harness();
+  h.env.CWA_API_KEY="invalid";
+  const missing=await h.send("/api/cwa/O-A0001-001");
+  assert.equal(missing.status,503);
+  assert.equal(missing.headers.get("X-CWA-Error"),"key-config");
+  assert.equal(h.calls.upstream,0);
+  h.env.CWA_API_KEY="  "+secret+"\n";
+  assert.equal((await h.send("/api/cwa/O-A0001-001")).status,200);
+});
+
+test("town forecast worker cache expires before the next scheduled CWA issue",async()=>{
+  const h=harness(),originalNow=Date.now;
+  h.state.dataset="F-D0047-063";
+  h.state.body={success:true,records:{Locations:[{LocationsName:"台北市",Location:[{LocationName:"信義區"}]}]}};
+  try{
+    Date.now=()=>Date.parse("2026-12-26T05:29:00+08:00");
+    assert.equal((await h.send("/api/cwa/F-D0047-063")).status,200);
+    assert.equal([...h.saved.values()][0].headers.get("Cache-Control"),"public,max-age=60");
+    h.saved.clear();
+    Date.now=()=>Date.parse("2026-12-26T05:30:00+08:00");
+    assert.equal((await h.send("/api/cwa/F-D0047-063")).status,200);
+    assert.equal([...h.saved.values()][0].headers.get("Cache-Control"),"public,max-age=300");
+  } finally {Date.now=originalNow}
+});
