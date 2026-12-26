@@ -15,7 +15,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Refresh public Taichung camera pages
-        run: python3 scripts/refresh-local-cameras.py
+        run: |
+          python3 scripts/refresh-local-cameras.py
+          python3 scripts/refresh-tainan-cameras.py || test -s data/tainan-cameras.json
       - name: Refresh only public highway camera metadata
         run: |
           python3 - <<'PY'

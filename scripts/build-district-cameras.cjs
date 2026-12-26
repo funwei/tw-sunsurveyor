@@ -24,7 +24,7 @@ const districts=atlas.objects.towns.geometries.map(g=>{
   return {county:g.properties.COUNTYNAME.replace(/台/g,"臺"),district:g.properties.TOWNNAME.replace(/台/g,"臺"),polygons,bounds,camera:null};
 });
 const sources=[
-  ["local","臺中市政府交通局"],["thb","交通部公路局"],["freeway","交通部高速公路局"]
+  ["local","臺中市政府交通局"],["tainan","臺南市政府交通局"],["thb","交通部公路局"],["freeway","交通部高速公路局"]
 ];
 for(const [source,agency] of sources) {
   const rows=JSON.parse(fs.readFileSync("data/"+source+"-cameras.json","utf8"));
