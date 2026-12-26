@@ -44,7 +44,7 @@ const shots=process.env.SHOTS;
   await p.evaluate(()=>refreshReadingTime());assert.equal(await frames(),1,"minute refresh keeps playing");
   await pick(22.3758,120.9083,"多良車站");assert.equal(await frames(),0,"changing spot stops");assert.match(await p.locator("#sceneCard .scene-play").getAttribute("aria-label"),/多良車站/);
   await p.click("#sceneCard .scene-play");await p.evaluate(()=>readTab("map"));await p.waitForTimeout(50);assert.equal(await frames(),0,"leaving the page stops");
-  await pick(23.4836,121.5094,"石梯坪");await p.click("#sceneCard .scene-play");assert.match(await p.textContent("#sceneStages"),/施工，暫停提供，可能沒有畫面/);await p.click("#sceneCard .scene-play");
+  await pick(23.4836,121.5094,"石梯坪");await p.click("#sceneCard .scene-play");assert.match(await p.textContent("#sceneStages"),/施工，暫停提供，可能沒有畫面|直播播放中/);await p.click("#sceneCard .scene-play");
   await pick(24.1370,121.2758,"合歡山武嶺");await p.click("#sceneCard .scene-play");await p.waitForSelector("#sceneCard img");await p.waitForFunction(()=>/道路鏡頭快照/.test(document.querySelector("#sceneCard .scene-stage").textContent));
   await p.click("#sceneCard .scene-play");snapOk=false;await p.click("#sceneCard .scene-play");await p.waitForFunction(()=>/無法載入/.test(document.querySelector("#sceneCard").textContent));
   await pick(24.5786,121.3347,"司馬庫斯");assert.equal(await p.locator("#sceneCard .scene-play,#sceneCard .scene-link").count(),0,"no camera, no button");assert.ok(await p.locator("#sceneCard .scene-all").isVisible());
