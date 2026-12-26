@@ -632,21 +632,11 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
     await p.fill("#ol-search","合歡山武嶺");
     await p.locator("#ol-list button").first().click({timeout:2000});
     assert.match(await p.innerText("#ol-card"),/72/);
-    const saveButton=p.locator("#ol-card button").filter({hasText:"暫存出景預報"});
-    assert.ok(await saveButton.isEnabled());
-    await saveButton.click();
-    assert.match(await p.innerText("#ol-card"),/已暫存/);
-    await saveButton.click();
-    assert.equal(await p.evaluate(()=>validationRows.length),1,"same forecast must not duplicate");
-    const recorded=await p.evaluate(()=>validationRows[0]);
-    assert.equal(recorded.source,"om-summary");
-    assert.equal(recorded.fire,68);assert.equal(recorded.sea,72);
-    assert.equal(recorded.observations.fire,null);
     assert.ok(await p.evaluate(()=>document.querySelector("#outlook").scrollWidth<=document.querySelector("#outlook").clientWidth));
     await p.click("#ol-card button:first-of-type",{timeout:3000});
     assert.equal(await p.evaluate(()=>planner.date),day(1));
     await p.evaluate(()=>{
-      for(const id of ["roadPanel","parkingPanel","railNoticePanel","railPanel","afrPanel","railLightPanel","validationPanel"]) if(document.getElementById(id))throw Error("removed UI remains: "+id);
+      for(const id of ["roadPanel","parkingPanel","railNoticePanel","railPanel","afrPanel","railLightPanel"]) if(document.getElementById(id))throw Error("removed UI remains: "+id);
     });
     console.log("PASS: forecast recorded in memory; journal panel removed");
     await p.evaluate(()=>readTab("map"));

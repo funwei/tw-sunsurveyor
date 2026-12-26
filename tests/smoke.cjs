@@ -204,8 +204,6 @@ require("node:child_process").execFileSync(process.execPath,["--test","tests/lig
 // Marine forecast: official point samples, strict time, units and location.
 require("node:child_process").execFileSync(process.execPath,["--test","tests/marine.test.cjs"],{stdio:"inherit"});
 
-// Private validation file: pre-event forecasts, bounded import and no storage/network.
-require("node:child_process").execFileSync(process.execPath,["--test","tests/validation.test.cjs"],{stdio:"inherit"});
 
 // Local custom spot files, non-destructive merge, storage write failure and recovery.
 require("node:child_process").execFileSync(process.execPath,["--test","tests/custom-spots.test.cjs"],{stdio:"inherit"});

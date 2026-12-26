@@ -118,14 +118,6 @@
       }
     };
     card.append(use,check);
-    const save=document.createElement("button");
-    save.type="button";save.textContent="暫存出景預報";
-    const saveStatus=document.createElement("div");saveStatus.setAttribute("role","status");saveStatus.className="readMeta";
-    save.onclick=()=>{saveStatus.textContent=recordOutlookValidation(r)};
-    // Keep risk/low-score evidence too. Validate freshness and time again on click.
-    save.disabled=!freshForecast({_received:r.received})||!r.source||r.min===null||Boolean(r.reason&&!/有霧或結露風險|降雨風險/.test(r.reason))||
-      !(validationWindow(r.date,r.min,r.part)?.start>Date.now());
-    card.append(document.createElement("br"),save,saveStatus);
     const choices=[...period.options].slice(0,-1).map(o=>row(spot,o.value))
       .filter(item=>item.rank>=0).sort((a,b)=>b.rank-a.rank).slice(0,3);
     if(choices.length){
