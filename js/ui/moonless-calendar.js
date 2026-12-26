@@ -36,6 +36,7 @@ function moonlessForecastHours(spot,date,window,w,now=Date.now()){
 }
 let moonlessKey="",moonlessRows=[],moonlessViewKey="",moonlessWeatherRef;
 function renderMoonlessCalendar(){
+  if(typeof renderWinterSky==="function")renderWinterSky();
   const root=document.getElementById("moonlessCalendar");
   if(!root||document.body.dataset.view!=="astro")return;
   const {spot,date}=planner;

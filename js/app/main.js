@@ -1035,12 +1035,7 @@ function updateAll(forceAllPanels = false) {
     document.getElementById("heroGcPos").textContent = `${gc.az.toFixed(0)}° / ${gc.alt.toFixed(1)}°`;
     document.getElementById("gcStatusText").textContent = gc.alt > 0 ? "✨ 銀心已升出地平線" : "🌑 銀心位於地平線下";
 
-    const curDateObj = new Date(`${dateStr}T00:00:00+08:00`);
-    let activeShower = null;
-    for (const sh of METEOR_SHOWERS) {
-      const peak = new Date(curDateObj.getFullYear(), sh.m - 1, sh.d);
-      if (Math.abs((curDateObj - peak) / 86400000) <= 6) { activeShower = sh; break; }
-    }
+    const activeShower = activeMeteorShower(dateStr, METEOR_SHOWERS);
     if (activeShower) {
       const radPos = raDecToAltAz(activeShower.ra, activeShower.dec, planner.spot.lat, planner.spot.lon, toJulianDate(utcDate));
       document.getElementById("meteorNameText").textContent = `${activeShower.name} (ZHR ${activeShower.zhr})`;
