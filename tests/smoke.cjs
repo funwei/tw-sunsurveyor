@@ -204,6 +204,9 @@ require("node:child_process").execFileSync(process.execPath,["--test","tests/lig
 // Marine forecast: official point samples, strict time, units and location.
 require("node:child_process").execFileSync(process.execPath,["--test","tests/marine.test.cjs"],{stdio:"inherit"});
 
+// Optional aerosol (AOD) alignment and haze penalty; missing AOD must not change scores.
+require("node:child_process").execFileSync(process.execPath,["--test","tests/aerosol.test.cjs"],{stdio:"inherit"});
+
 
 // Local custom spot files, non-destructive merge, storage write failure and recovery.
 require("node:child_process").execFileSync(process.execPath,["--test","tests/custom-spots.test.cjs"],{stdio:"inherit"});
