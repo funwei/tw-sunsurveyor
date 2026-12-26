@@ -7,12 +7,15 @@ const shots=process.env.SHOTS;
  try{
   const p=await b.newPage({...(engine==="webkit"?{...pw.devices["iPhone 13"]}:{}),viewport:{width:390,height:844},timezoneId:"Asia/Taipei"}),errors=[],embeds=[],snaps=[];
   p.on("pageerror",e=>errors.push(e.message));
-  let snapOk=true;
+  let snapOk=true,yt="play",status=null;
+  // Stand-in player speaking the same postMessage protocol as YouTube's embed.
+  const player=mode=>"<body style='margin:0;background:linear-gradient(#24476b,#e79a62)'><script>addEventListener('message',e=>{const d=JSON.parse(e.data),say=m=>e.source.postMessage(JSON.stringify(m),e.origin);if(d.event!=='listening')return;"+(mode==="play"?"say({event:'onStateChange',info:1})":mode==="error"?"say({event:'onError',info:150})":"")+"})</script>";
   await p.route("**/*",r=>{
    const u=new URL(r.request().url());
+   if(status&&u.pathname.endsWith("scenic-camera-status.json"))return r.fulfill({json:status});
    if(u.hostname==="test.invalid"){const f=u.pathname==="/"?"index.html":"."+u.pathname;return fs.existsSync(f)?r.fulfill({path:f}):r.fulfill({status:404})}
    if(/leaflet\.(js|css)$/.test(u.pathname))return r.fulfill({path:require.resolve("leaflet/dist/"+path.basename(u.pathname))});
-   if(u.hostname==="www.youtube.com"){embeds.push({url:u.href,referer:r.request().headers().referer});return r.fulfill({contentType:"text/html",body:"<body style='margin:0;background:linear-gradient(#24476b,#e79a62)'>"})}
+   if(u.hostname==="www.youtube.com"){embeds.push({url:u.href,referer:r.request().headers().referer});return r.fulfill({contentType:"text/html",body:player(yt)})}
    if(u.hostname.endsWith(".thb.gov.tw")){snaps.push(u.href);return snapOk?r.fulfill({contentType:"image/svg+xml",body:"<svg xmlns='http://www.w3.org/2000/svg' width='640' height='360'><rect width='640' height='360' fill='#567'/></svg>"}):r.abort()}
    return r.abort();
   });
@@ -88,6 +91,26 @@ const shots=process.env.SHOTS;
    await p.click("#sceneCard .scene-all");await fits();if(shots)await p.screenshot({path:shots+`/7-${w}.png`});await p.click("#sceneClose");
    await pick(24.5786,121.3347,"司馬庫斯");
   }
+  // Faults mark themselves and clear themselves.
+  await p.setViewportSize({width:390,height:844});
+  const noteText=()=>p.textContent("#sceneStages .scene-stage .scene-note"),says=re=>p.waitForFunction(x=>new RegExp(x).test(document.querySelector("#sceneStages .scene-note")?.textContent||""),re.source);
+  await p.evaluate(()=>{const set=window.setTimeout;window.setTimeout=(f,ms,...a)=>set(f,ms===30000?300:ms,...a)});
+  const why=name=>p.evaluate(n=>{document.querySelector(".scene-all").click();document.querySelector('#sceneRegions [data-region="all"]').click();const e=[...document.querySelectorAll("#sceneList .scene-item")].find(x=>x.querySelector("b").textContent===n);const t=e.querySelector(".scene-pause").textContent;document.querySelector("#sceneDialog").close();return t},name);
+  yt="error";await pick(22.3758,120.9083,"多良車站");await p.click("#sceneCard .scene-play");await says(/影像故障。30 秒後自動重試/);
+  yt="play";await says(/直播播放中/);assert.equal(await frames(),1,"recovers without a tap");await p.click("#sceneCard .scene-play");
+  assert.equal(await why("多良車站"),"","mark removed after recovery");
+  yt="error";await p.click("#sceneCard .scene-play");await says(/影像故障/);await p.click("#sceneCard .scene-play");
+  assert.match(await why("多良車站"),/^故障（\d\d:\d\d 測得），可再試$/);
+  const quiet=embeds.length;await p.waitForTimeout(500);assert.equal(embeds.length,quiet,"closing cancels the retry");
+  await p.evaluate(()=>{const f=JSON.parse(localStorage.tw_ss_scene_faults);for(const k in f)f[k]-=31*60000;localStorage.tw_ss_scene_faults=JSON.stringify(f)});
+  await p.reload();assert.equal(await why("多良車站"),"","old fault marks expire");
+  yt="silent";await pick(23.4182,120.6698,"二延平步道隙頂");await p.click("#sceneCard .scene-play");await p.waitForTimeout(200);assert.match(await noteText(),/載入中/);await p.click("#sceneCard .scene-play");assert.equal(await why("二延平步道"),"","no signal is not a fault");
+  // Site status file: maintenance ends, IDs change, videos vanish; bad files are ignored.
+  yt="play";status={version:1,updated:"2027-01-01T00:00:00Z",items:{"南投縣/金龍山":{state:"ok",video:"AAAAAAAAAAA"},"臺東縣/多良車站":{state:"ok",video:"BBBBBBBBBBB"},"嘉義縣/二延平步道":{state:"gone"},"臺東縣/三仙台":{state:"ok",video:"<bad>"}}};
+  await p.reload();await p.waitForTimeout(200);
+  assert.equal(await why("金龍山"),"","maintenance note clears once the official page has a video");assert.match(await why("二延平步道"),/已失效/);
+  await pick(22.3758,120.9083,"多良車站");await p.click("#sceneCard .scene-play");await says(/播放中/);assert.match(embeds.at(-1).url,/BBBBBBBBBBB/);await p.click("#sceneCard .scene-play");
+  status={version:1,items:"broken"};await p.reload();await p.waitForTimeout(200);assert.match(await why("金龍山"),/維護中/);status=null;
   assert.deepEqual(errors,[]);console.log("scenic camera UI ok ("+engine+")");
  }finally{await b.close()}
 })().catch(e=>{console.error(e);process.exit(1)});

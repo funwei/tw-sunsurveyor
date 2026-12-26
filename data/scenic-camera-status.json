@@ -1,0 +1,576 @@
+{
+ "version": 1,
+ "updated": "2026-12-26T13:14:58.396Z",
+ "items": {
+  "臺北市/大佳河濱公園": {
+   "state": "ok",
+   "video": "fP4ecxfsJos",
+   "title": "【Taipei Live Cam】大佳河濱公園 - 4K即時影像 | Taipei Dajia Riverside Park | 台北大佳河濱公園"
+  },
+  "臺北市/碧山巖": {
+   "state": "ok",
+   "video": "uvwfYzwY8tg",
+   "title": "【Taipei Live Cam】碧山巖 - 4K即時影像 | Bishan Temple | 碧山巌開漳聖王廟 | TAIPEI 101"
+  },
+  "臺北市/劍潭山微風平台": {
+   "state": "ok",
+   "video": "34h_Cy_n0Ok",
+   "title": "【Taipei Live Cam】劍潭山微風平台 - 4K即時影像 | Jiantanshan Weifeng Observatory | 剣潭山微風デッキ"
+  },
+  "臺北市/大稻埕碼頭": {
+   "state": "ok",
+   "video": "Ndo_8RuefH4",
+   "title": "【Taipei Live Cam】大稻埕碼頭 - 4K即時影像 | Taipei Dadaocheng Wharf | 台北大稲埕埠頭"
+  },
+  "臺北市/象山看臺北": {
+   "state": "ok",
+   "video": "z_fY1pj1VBw",
+   "title": "【Taipei Live Cam】象山看台北 - 4K即時影像 | Overlooking Taipei at the top of Xiangshan | 象山から望む台北 | Taipei 101"
+  },
+  "新北市/中角灣": {
+   "state": "ok",
+   "video": "CJ8FA10bg3E",
+   "title": "[4K] 中角灣即時影像 Jhongjiao Bay Live Camera"
+  },
+  "新北市/鼻頭服務區": {
+   "state": "ok",
+   "video": "SKUUWWR7cvU",
+   "title": "[LIVE即時影像] 玩樂東北角-鼻頭服務區 Bitou Service Area"
+  },
+  "新北市/龍洞灣觀景台": {
+   "state": "ok",
+   "video": "zyeJK8ha4JY",
+   "title": "[LIVE即時影像] 玩樂東北角-龍洞灣觀景台 Longdong Bay Observatory"
+  },
+  "新北市/馬崗哨所": {
+   "state": "ok",
+   "video": "JLpsgbBqlo8",
+   "title": "[LIVE即時影像] 玩樂東北角-馬崗哨所 Magang Empress Gallery"
+  },
+  "新北市/福隆海水浴場": {
+   "state": "ok",
+   "video": "zSm7gV2ETPo",
+   "title": "[LIVE即時影像] 玩樂東北角-福隆海水浴場 Fulong Beach"
+  },
+  "新北市/烘爐地": {
+   "state": "ok",
+   "video": "xxMRjVwCQ3o",
+   "title": "烘爐地即時影像 Hunglodei Live Camera | 新北觀光即時影像"
+  },
+  "新北市/九份": {
+   "state": "ok",
+   "video": "XSD5ptYisw8",
+   "title": "九份即時影像 Jiufen Live Camera 실시간 주펀 라이브캠  | 新北觀光即時影像 | ライブカメラ"
+  },
+  "新北市/老梅綠石槽": {
+   "state": "ok",
+   "video": "Wefj3zbl-tI",
+   "title": "老梅綠石槽即時影像 Laomei Green Reef Live Camera"
+  },
+  "新北市/觀音山硬漢嶺": {
+   "state": "ok",
+   "video": "gNWeZsaqD98",
+   "title": "[4K] 觀音山即時影像 Guanyinshan Live Camera"
+  },
+  "新北市/野柳地質公園": {
+   "state": "ok",
+   "video": "ZjuY4qKaj40",
+   "title": "[4K] 野柳地質公園即時影像 Yehliu Geopark Live Camera"
+  },
+  "新北市/白沙灣": {
+   "state": "ok",
+   "video": "FbB8WDUXXqU",
+   "title": "[4K] 白沙灣即時影像 Baisha Bay Live Camera"
+  },
+  "新北市/淡水漁人碼頭": {
+   "state": "ok",
+   "video": "xwAWSh35uuw",
+   "title": "淡水漁人碼頭即時影像 Tamsui Fisherman's Wharf Live Camera | 新北觀光即時影像"
+  },
+  "基隆市/和平島": {
+   "state": "ok",
+   "video": "2SiZ6VUKbZI",
+   "title": "[4K] 和平島公園即時影像 Heping Island Park Live Camera"
+  },
+  "宜蘭縣/永鎮濱海驛站": {
+   "state": "ok",
+   "video": "pGZ9b29W9eg",
+   "title": "[LIVE即時影像]玩樂東北角-永鎮濱海驛站 Yongzhen Coastal Service Area"
+  },
+  "宜蘭縣/舊草嶺自行車隧道南口": {
+   "state": "ok",
+   "video": "hGFmq4yJfXM",
+   "title": "[LIVE即時影像] 玩樂東北角-舊草嶺自行車隧道(南口) Old Caoling Bike Tunnel"
+  },
+  "宜蘭縣/外澳沙灘": {
+   "state": "ok",
+   "video": "dOvBt47MczA",
+   "title": "LIVE即時影像] 玩樂東北角-外澳沙灘 Wai’ao Beach"
+  },
+  "桃園市/拉拉山遊客中心": {
+   "state": "ok",
+   "video": "YkIUZjVlhv4",
+   "title": "Lala Mountain Live Cam 拉拉山遊客中心即時影像"
+  },
+  "桃園市/三龜戲水觀景平台": {
+   "state": "ok",
+   "video": "5YDXZ1aiR5Y",
+   "title": "【4K】Three Swimming Turtles Live Cam 三龜戲水觀景平台即時影像"
+  },
+  "桃園市/小烏來天空步道": {
+   "state": "ok",
+   "video": "neaiCec1kec",
+   "title": "Xiao Wulai Skywalk Live Cam 小烏來天空步道即時影像"
+  },
+  "桃園市/小烏來寰宇平台": {
+   "state": "ok",
+   "video": "A7Dw6lC9Po4",
+   "title": "Xiao Wulai Panoramic Lookout Live Cam 小烏來寰宇平台即時影像"
+  },
+  "桃園市/角板山思親亭": {
+   "state": "ok",
+   "video": "3Za9y4z_Lzc",
+   "title": "Jiaobanshan Siqin Pavilion Live Cam 角板山思親亭即時影像"
+  },
+  "桃園市/角板山生態池": {
+   "state": "ok",
+   "video": "XEbo8NzMTbQ",
+   "title": "Jiaobanshan Eco Pond Live Cam 角板山生態池即時影像"
+  },
+  "桃園市/角板山梅園": {
+   "state": "ok",
+   "video": "-xT1bZhWLuU",
+   "title": "Jiaobanshan Plum Orchard Live Cam 角板山梅園即時影像"
+  },
+  "桃園市/慈湖水岸廣場": {
+   "state": "ok",
+   "video": "pSQ0e-ZTZ5g",
+   "title": "Cihu Memorial Sculpture Park Live Cam 慈湖水岸廣場即時影像"
+  },
+  "桃園市/大溪老街": {
+   "state": "ok",
+   "video": "XUWjAsajKXg",
+   "title": "Daxi Old Street Live Cam 大溪老街即時影像"
+  },
+  "桃園市/虎頭山環保公園": {
+   "state": "ok",
+   "video": "tu_gsIkNt-w",
+   "title": "【4K】Hutoushan Environmental Park Live Cam 虎頭山環保公園即時影像"
+  },
+  "桃園市/虎頭山奧爾森林學堂": {
+   "state": "ok",
+   "video": "yQSmajHyMhU",
+   "title": "Hutoushan Owl Forest School Live Cam 虎頭山奧爾森林學堂即時影像"
+  },
+  "桃園市/大溪橋": {
+   "state": "ok",
+   "video": "oFJ6gCaBb_Q",
+   "title": "Daxi Bridge Live Cam 大溪橋即時影像"
+  },
+  "桃園市/石門水庫": {
+   "state": "ok",
+   "video": "GUCaVR88ZFU",
+   "title": "Shihmen Reservoir Live Cam 石門水庫即時影像"
+  },
+  "桃園市/永安漁港": {
+   "state": "ok",
+   "video": "tD_a03trUvE",
+   "title": "【4K】Yongan Fishing Harbor Live Cam 永安漁港即時影像"
+  },
+  "新竹縣/峨眉湖": {
+   "state": "ok",
+   "video": "L9y1pwGktQg",
+   "title": "【獅頭山美景4K Live cam】峨眉湖即時影像｜黃花風鈴木 | 細茅埔吊橋 |  峨眉湖多功能廣場 | 彌勒大佛｜黃花風鈴木即時花況｜即時花況"
+  },
+  "新竹縣/峨眉湖(大埔水庫)": {
+   "state": "ok",
+   "video": "AE1wiaqDZjw",
+   "title": "【獅頭山美景4K Live cam】峨眉湖即時影像｜彌勒大佛｜大埔水庫"
+  },
+  "臺北市/陽明山（含擎天崗等）": {
+   "state": "novideo"
+  },
+  "臺中市/大安港媽祖文化園區": {
+   "state": "ok",
+   "video": "jIN45IVws3E",
+   "title": "【4K Live Camera】台中大安港媽祖文化園區4K即時影像 | Taichung Da'an Port Mazu Cultural Park 4K Live Camera"
+  },
+  "臺中市/德基水庫": {
+   "state": "ok",
+   "video": "ZayKvJKDPWc",
+   "title": "【梨山美景4K Live cam】德基水庫即時影像｜梨山佳陽沖積扇｜Techi Dam Live Cam"
+  },
+  "臺中市/梨山櫻緣丘": {
+   "state": "ok",
+   "video": "uobXpr7713c",
+   "title": "【梨山美景4K Live cam】櫻緣丘即時影像｜Lishan Sakuraen Hill｜桜園の丘"
+  },
+  "臺中市/梨山賓館": {
+   "state": "ok",
+   "video": "hvPpBs_iRhA",
+   "title": "【梨山美景4K Live cam】梨山賓館即時影像｜Lishan Hotel｜梨山ホテル"
+  },
+  "臺中市/梨山攬勝樓": {
+   "state": "ok",
+   "video": "sYq0NMfJnoE",
+   "title": "【梨山美景4K Live cam】攬勝樓即時影像｜Lishan Range Rover Building｜攬勝樓"
+  },
+  "臺中市/望高寮": {
+   "state": "ok",
+   "video": "lhXXhDyjFtI",
+   "title": "【4K Live Camera】台中望高寮4K即時影像｜Taichung Wang Gao Liao 4K Live Camera"
+  },
+  "臺中市/高美濕地": {
+   "state": "ok",
+   "video": "fjhg3gAnMFg",
+   "title": "【4K Live Camera】台中高美濕地4K即時影像 | Taichung Gaomei Wetland 4K Live Camera"
+  },
+  "彰化縣/彰化王功漁港": {
+   "state": "ok",
+   "video": "bsmxwRLdB3k",
+   "title": "彰化王功漁港4K即時影像 - Wanggong Fishing Port Live Camera ｜ 王功漁港 ライブカメラ ｜ 웡쿵 어항 라이브캠"
+  },
+  "彰化縣/彰化平原": {
+   "state": "ok",
+   "video": "RaTbGYKMUtk",
+   "title": "【八卦山美景4K Live cam】彰化平原即時影像｜夕陽美景｜彰化夜景"
+  },
+  "彰化縣/八卦山大佛": {
+   "state": "ok",
+   "video": "jtE_ggQXVP8",
+   "title": "彰化八卦山大佛4K即時影像 - Changhua Baguashan Great Buddha Live Camera ｜彰化八卦山大仏  ライブカメラ｜장화 팔괘산 대불 라이브캠"
+  },
+  "彰化縣/虎山巖金針花": {
+   "state": "ok",
+   "video": "vTDmOvNLm1w",
+   "title": "【Live】  虎山巖金針花 360 4K全景即時影像 #360看見台灣"
+  },
+  "南投縣/中興停車場": {
+   "state": "ok",
+   "video": "SMLLe2wjP9Y",
+   "title": "【4K LIVE】中興停車場Zhongxing Parking Lot"
+  },
+  "南投縣/九蛙疊像": {
+   "state": "ok",
+   "video": "WgIS588_Snw",
+   "title": "【4K LIVE】九蛙疊像Nine Frogs Statue"
+  },
+  "南投縣/金龍山": {
+   "state": "novideo"
+  },
+  "南投縣/慈恩塔": {
+   "state": "novideo"
+  },
+  "南投縣/文武廟": {
+   "state": "novideo"
+  },
+  "南投縣/達克拉哈水上自行車步道": {
+   "state": "ok",
+   "video": "VP1Yhhy_BSg",
+   "title": "【4K LIVE】達克拉哈水上自行車步道Takrahaz Bikeway"
+  },
+  "南投縣/伊達邵碼頭": {
+   "state": "novideo"
+  },
+  "嘉義縣/曾文水庫": {
+   "state": "ok",
+   "video": "EH4V8IwFIp4",
+   "title": "【Live】曾文水庫即時影像｜西拉雅國家風景區觀光即時影像"
+  },
+  "嘉義縣/布袋濕地生態園區(一)": {
+   "state": "ok",
+   "video": "KiCMukzpICU",
+   "title": "雲嘉南管理處生態系列-布袋溼地生態園區(影像1)"
+  },
+  "嘉義縣/布袋濕地生態園區(二)": {
+   "state": "ok",
+   "video": "CbRX1s7cskU",
+   "title": "雲嘉南管理處生態系列-布袋溼地生態園區(影像2)"
+  },
+  "嘉義縣/布袋新岑公園": {
+   "state": "ok",
+   "video": "8sZrrRHPZ70",
+   "title": "雲嘉南管理處生態系列-候鳥(新岑公園)"
+  },
+  "嘉義縣/奮起湖": {
+   "state": "ok",
+   "video": "B6eki-0-w0g",
+   "title": "4K Live cam-Alishan【阿里山美景4K直播】-奮起湖 Fenqihu"
+  },
+  "嘉義縣/生力農場": {
+   "state": "ok",
+   "video": "agEzlv9n9Eg",
+   "title": "Live cam-Alishan【阿里山美景直播】-生力農場 Sheng-Li Farm"
+  },
+  "嘉義縣/觸口遊客中心": {
+   "state": "ok",
+   "video": "8KnqJBf_dow",
+   "title": "Live cam-Alishan【阿里山美景直播】-阿里山國家風景區管理處(觸口遊客中心)Alishan National Scenic Area Administration"
+  },
+  "嘉義縣/牛埔仔大草原": {
+   "state": "ok",
+   "video": "hMYs60qtkK8",
+   "title": "Live cam-Alishan【阿里山美景直播】-牛埔仔愛情大草原Highway 18 Love silk road (Niupuzai Grassland)"
+  },
+  "嘉義縣/里佳資訊站": {
+   "state": "ok",
+   "video": "zDt8FBPozZQ",
+   "title": "Live cam-Alishan【阿里山美景直播】-里佳資訊站 Lijia Information station"
+  },
+  "嘉義縣/二延平步道": {
+   "state": "ok",
+   "video": "j2L_559nCjc",
+   "title": "4K Live cam-Alishan【阿里山美景4K直播】-二延平步道 Eryanping Trail"
+  },
+  "嘉義縣/太平雲梯": {
+   "state": "ok",
+   "video": "dY2cRNr5Buw",
+   "title": "Live cam-Alishan【阿里山美景直播】-太平雲梯 Taiping Suspension Bridge"
+  },
+  "臺南市/二寮觀景平臺": {
+   "state": "ok",
+   "video": "xbojeDKjcaM",
+   "title": "【Live】二寮觀日平臺即時影像｜西拉雅國家風景區即時影像"
+  },
+  "臺南市/北門潟湖": {
+   "state": "ok",
+   "video": "EDRKQ5ddlr0",
+   "title": "北門潟湖"
+  },
+  "臺南市/官田遊客中心": {
+   "state": "ok",
+   "video": "kT-MGYO6bS0",
+   "title": "【Live】官田遊客中心即時影像｜西拉雅國家國家風景區即時影像"
+  },
+  "臺南市/火山碧雲寺": {
+   "state": "ok",
+   "video": "zkX6X9p-6iA",
+   "title": "【Live】火山碧雲寺即時影像｜西拉雅國家國家風景區即時影像"
+  },
+  "臺南市/井仔腳瓦盤鹽田": {
+   "state": "ok",
+   "video": "Hr6OdfOmboI",
+   "title": "井仔腳瓦盤鹽田"
+  },
+  "高雄市/新威夕照": {
+   "state": "ok",
+   "video": "TQTC-FrO8YM",
+   "title": "【茂林國家風景區4K直播】－ 新威夕照・遠山映景 4K Live Maolin-nsa"
+  },
+  "高雄市/六龜彩虹山大佛": {
+   "state": "ok",
+   "video": "a-Cc_VpHqdY",
+   "title": "【茂林國家風景區4K直播】－ 彩虹山大佛 4K Live Maolin-nsa"
+  },
+  "高雄市/旗津海水浴場": {
+   "state": "ok",
+   "video": "ka7FV0sCvxQ",
+   "title": "高雄旗津海水浴場 4K即時影像 | Kaohsiung Cijin (Qijin) Beach 4K Live Camera"
+  },
+  "高雄市/蓮池潭": {
+   "state": "ok",
+   "video": "BnPoNatG-HE",
+   "title": "高雄蓮池潭4K即時影像 Kaohsiung Lianchihtan (Lotus Pond)  4K Live Camera"
+  },
+  "高雄市/壽山情人觀景台": {
+   "state": "ok",
+   "video": "C03Itx8iSC0",
+   "title": "高雄壽山情人觀景台 4K即時影像 | Kaohsiung Shoushan Lovers' Viewing Platform 4K Live Camera"
+  },
+  "高雄市/桃花心木步道": {
+   "state": "ok",
+   "video": "1pEeAYM0C_w",
+   "title": "【茂林國家風景區4K直播】－ 桃花心木步道 4K Live Maolin-nsa"
+  },
+  "屏東縣/賽嘉飛行傘起飛場": {
+   "state": "ok",
+   "video": "WU2FYedF2k0",
+   "title": "【茂林國家風景區360 4K直播】－ 賽嘉飛行傘起飛場 360 4K Live Maolin-nsa"
+  },
+  "屏東縣/遊一區遊客中心": {
+   "state": "ok",
+   "video": "uKVPPfmnQYM",
+   "title": "遊一區遊客中心"
+  },
+  "屏東縣/望海亭": {
+   "state": "ok",
+   "video": "-KQE12zWVbc",
+   "title": "望海亭"
+  },
+  "屏東縣/大福西": {
+   "state": "ok",
+   "video": "HPurNw8gu84",
+   "title": "大福西"
+  },
+  "屏東縣/花瓶岩": {
+   "state": "ok",
+   "video": "OtQrnzJFm4U",
+   "title": "【 Live Cam】小琉球即時影像 - 花瓶岩｜Vase Rock｜Xiao Liuqiu｜大鵬灣國家風景區管理處"
+  },
+  "屏東縣/禮納里遊客中心": {
+   "state": "ok",
+   "video": "ygvcl4e_OI0",
+   "title": "茂林國家風景區4K直播】－ 禮納里遊客中心 4K Live Maolin-nsa"
+  },
+  "屏東縣/屏東平原眺景": {
+   "state": "ok",
+   "video": "iW2P7TM9SaY",
+   "title": "【茂林國家風景區4K直播】－ 屏東平原眺景 4K Live Maolin-nsa"
+  },
+  "嘉義縣/阿里山小笠原平台": {
+   "state": "ok",
+   "video": "6Y97q9KrhwA",
+   "title": "阿里山國家森林遊樂區小笠原平台觀日出直播"
+  },
+  "花蓮縣/石梯坪": {
+   "state": "ok",
+   "video": "mXnigLvIL0Q",
+   "title": "【Live Cam】東海岸即時影像 - 石梯坪｜Shitiping｜石梯坪 2160p"
+  },
+  "花蓮縣/大石鼻山": {
+   "state": "ok",
+   "video": "JkoXcXI04Qk",
+   "title": "【Live Cam】東海岸即時影像 - 大石鼻山｜Dashshibi Hill｜大石鼻山 2160p"
+  },
+  "花蓮縣/長虹橋": {
+   "state": "ok",
+   "video": "JnD8Rk3o0BM",
+   "title": "【Live Cam】東海岸即時影像 - 長虹橋｜Changhong Bridge｜長虹橋 2160p"
+  },
+  "花蓮縣/赤科山": {
+   "state": "ok",
+   "video": "5GTFLN9gZrc",
+   "title": "【Live】赤科山-花東縱谷即時影像｜Hualien Chike Mountain｜Live Camera"
+  },
+  "花蓮縣/六十石山": {
+   "state": "ok",
+   "video": "DliL9uMtPrI",
+   "title": "【4K Live】六十石山 - 花東縱谷即時影像｜Hualien Liushishi Mountain｜4K Live Camera"
+  },
+  "花蓮縣/鯉魚潭": {
+   "state": "ok",
+   "video": "aaKOV4qkDHw",
+   "title": "【4K Live】鯉魚潭-花東縱谷即時影像｜Hualien Liyu Lake｜4K Live Camera｜Lofi Music/Study/Relax"
+  },
+  "臺東縣/綠島帆船鼻": {
+   "state": "ok",
+   "video": "fv1yFousBvc",
+   "title": "【Live Cam】東海岸即時影像 - 綠島帆船鼻｜Fanchuanbi Grassland in Green Island｜緑島帆船鼻の大草原 2160p"
+  },
+  "臺東縣/金樽遊憩區": {
+   "state": "ok",
+   "video": "ZdqHgQwvZOw",
+   "title": "【Live Cam】東海岸即時影像 - 金樽遊憩區｜Jinzun｜金樽休憩エリア 2160p"
+  },
+  "臺東縣/柴口浮潛區": {
+   "state": "ok",
+   "video": "a8nJQr5rBGs",
+   "title": "【Live Cam】東海岸即時影像 - 綠島柴口浮潛區｜Chaikou Snorkeling Area｜柴口スノーケリングスポット 2160p｜台東綠島｜Green Island"
+  },
+  "臺東縣/南寮漁港": {
+   "state": "ok",
+   "video": "wTHhv7M0vCI",
+   "title": "【Live Cam】東海岸即時影像 - 綠島南寮漁港｜Green Island Nanliao Fishing Harbor｜緑島南寮漁港 2160p｜台東綠島｜石朗潛水區"
+  },
+  "臺東縣/加路蘭遊憩區": {
+   "state": "ok",
+   "video": "AKl3F6cAY2Q",
+   "title": "【Live Cam】東海岸即時影像 - 加路蘭遊憩區｜Jialulan｜加路蘭休憩区 2160p"
+  },
+  "臺東縣/都歷遊客中心": {
+   "state": "ok",
+   "video": "JhQuR77AR7U",
+   "title": "【Live Cam】東海岸即時影像 - 都歷遊客中心｜Torik Visitor Center｜都歷ビジターセンター 2160p"
+  },
+  "臺東縣/三仙台": {
+   "state": "ok",
+   "video": "X_fchztvqI0",
+   "title": "【Live Cam】東海岸即時影像 - 三仙台｜Sanxiantai｜三仙台（さんせんたい）風景区 2160p"
+  },
+  "臺東縣/鹿野高台": {
+   "state": "ok",
+   "video": "rvc1klNIgQc",
+   "title": "【4K Live】鹿野高台-花東縱谷即時影像｜Taitung Luye Highland｜4K Live Camera"
+  },
+  "臺東縣/富岡漁港": {
+   "state": "ok",
+   "video": "D945F_dauls",
+   "title": "【4K】台東富岡漁港即時影像 Taitung Fugang Fishing Port Live Camera"
+  },
+  "臺東縣/金崙大橋": {
+   "state": "ok",
+   "video": "9QqBz3kNHis",
+   "title": "【4K】台東金崙大橋即時影像 Taitung Jinlun Bridge Live Camera"
+  },
+  "臺東縣/華源曙光觀景台": {
+   "state": "ok",
+   "video": "TY4qQElcUrA",
+   "title": "【4K】台東華源曙光觀景台即時影像 Taitung Huayuan Live Camera"
+  },
+  "臺東縣/杉原灣": {
+   "state": "ok",
+   "video": "VqS_Y8ZCj6M",
+   "title": "【4K】台東杉原灣即時影像 Taitung Shanyuan Bay Live Camera"
+  },
+  "臺東縣/金樽": {
+   "state": "ok",
+   "video": "q3KJt-SZc2s",
+   "title": "【4K】台東金樽 即時影像 Taitung Jinzun Live Camera"
+  },
+  "臺東縣/池上天堂路": {
+   "state": "ok",
+   "video": "6kUEK3LVrro",
+   "title": "【4K】台東池上天堂路即時影像 Taitung Chihshang Live Camera"
+  },
+  "臺東縣/多良車站": {
+   "state": "ok",
+   "video": "UCG1aXVO8H8",
+   "title": "【4K】台東多良車站即時影像 Taitung Duoliang Station Live Camera"
+  },
+  "澎湖縣/北寮風景區": {
+   "state": "ok",
+   "video": "ZcO5dbciNU4",
+   "title": "北寮風景區"
+  },
+  "澎湖縣/菓葉觀日樓": {
+   "state": "ok",
+   "video": "-bv8pG-vk1Y",
+   "title": "澎湖菓葉觀日樓"
+  },
+  "澎湖縣/七美南滬港碼頭": {
+   "state": "ok",
+   "video": "UOZdA4M4Lng",
+   "title": "七美南滬港碼頭"
+  },
+  "澎湖縣/隘門沙灘": {
+   "state": "ok",
+   "video": "nrUk484kIxc",
+   "title": "隘門沙灘"
+  },
+  "澎湖縣/內垵遊憩區": {
+   "state": "ok",
+   "video": "T9QS6Y4i-9k",
+   "title": "內垵遊憩區"
+  },
+  "澎湖縣/北寮摩西分海": {
+   "state": "ok",
+   "video": "YNCc2Xb3Ahk",
+   "title": "奎壁山-摩西分海-巡場"
+  },
+  "金門縣/134高地": {
+   "state": "ok",
+   "video": "-srNHTE-Nf0",
+   "title": "【Kinmen Live】金門134高地即時影像｜Kinmen 134 Highland 4K Live Camera"
+  },
+  "金門縣/建功嶼": {
+   "state": "ok",
+   "video": "uh_yNAE01w8",
+   "title": "【Kinmen Live】金門建功嶼即時影像｜Kinmen Jiangong Islet 4K Live Camera"
+  },
+  "連江縣/南竿鐵堡": {
+   "state": "ok",
+   "video": "0JpPVzxCxJM",
+   "title": "南竿鐵堡360直播"
+  }
+ }
+}

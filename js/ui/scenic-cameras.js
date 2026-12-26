@@ -19,8 +19,61 @@
     if (/^[\w-]{11}$/.test(cam.video || "")) return "video";
     return /\.thb\.gov\.tw$/.test(cam.image ? new URL(cam.image).hostname : "") ? "image" : "page";
   }
+
+  // ---- 故障標示與自我修復 ----
+  // 1. 每次播放：YouTube 或快照回報錯誤就標示故障並自動重試；一有畫面立即清除。
+  // 2. 故障紀錄只存在這支裝置，30 分鐘後自動失效，不會永久擋住鏡頭。
+  // 3. data/scenic-camera-status.json：掃描官方頁得到的最新影片網址與狀態，載入後覆蓋內建資料。
+  const CAMS = SCENIC_CAMERAS.map(c => ({ ...c }));
+  const FAULT_KEY = "tw_ss_scene_faults", FAULT_TTL = 30 * 60000, YT = "https://www.youtube.com";
+  const keyOf = cam => cam.county + "/" + cam.name;
+  let faults = {};
+  try { faults = JSON.parse(localStorage.getItem(FAULT_KEY) || "{}") || {}; } catch { faults = {}; }
+  function faultAt(cam) {
+    const at = faults[keyOf(cam)], age = Date.now() - at;
+    return Number.isFinite(at) && age >= 0 && age < FAULT_TTL ? at : 0;
+  }
+  function setFault(cam, broken) {
+    if (broken) faults[keyOf(cam)] = Date.now(); else { delete faults[keyOf(cam)]; delete cam.pause; delete cam.fault; }
+    for (const k of Object.keys(faults)) if (!(Date.now() - faults[k] < FAULT_TTL)) delete faults[k];
+    try { localStorage.setItem(FAULT_KEY, JSON.stringify(faults)); } catch {}
+    refreshReasons();
+  }
+  function reason(cam) {
+    const at = faultAt(cam);
+    if (at) return "故障（" + new Date(at + 28800000).toISOString().slice(11, 16) + " 測得），可再試";
+    return cam.fault || cam.pause || (kind(cam) === "page" ? "官方頁未嵌入影片，請開官方頁" : "");
+  }
+  function refreshReasons() {
+    document.querySelectorAll(".scene-pause[data-cam]").forEach(el => {
+      const cam = CAMS.find(c => keyOf(c) === el.dataset.cam), text = cam ? reason(cam) : "";
+      el.textContent = text; el.hidden = !text;
+    });
+  }
+  function applyStatus(data) {
+    const items = data && data.version === 1 && data.items;
+    if (!items || typeof items !== "object") return;
+    for (const cam of CAMS) {
+      const it = items[keyOf(cam)];
+      if (!it || cam.image) continue;
+      if (it.state === "ok" && /^[\w-]{11}$/.test(it.video || "")) {
+        if (!cam.video) delete cam.pause; // 維護結束，官方頁已重新放上影片
+        cam.video = it.video; delete cam.fault;
+      } else if (cam.video) {
+        cam.fault = { gone: "影片已失效，等待官方更新", blocked: "來源不開放在此播放", novideo: "官方頁目前沒有影片" }[it.state] || "";
+      }
+    }
+    if (!active) { shownSpot = ""; sync(); if (byId("sceneDialog").open) renderList(); }
+  }
+  async function loadStatus() {
+    try {
+      const r = await fetch("./data/scenic-camera-status.json", { cache: "no-cache", signal: AbortSignal.timeout(8000) });
+      if (r.ok) applyStatus(await r.json());
+    } catch {} // 讀不到就用內建資料
+  }
+
   function camerasForSpot(lat, lon) {
-    return SCENIC_CAMERAS.filter(c => c.spot && Math.abs(c.spot[0] - lat) < 0.002 && Math.abs(c.spot[1] - lon) < 0.002);
+    return CAMS.filter(c => c.spot && Math.abs(c.spot[0] - lat) < 0.002 && Math.abs(c.spot[1] - lon) < 0.002);
   }
 
   function label(button, cam, open) {
@@ -52,6 +105,21 @@
       frame.remove(); note.textContent = "目前離線，連線後再試。";
       return;
     }
+    attempt(session, frame, note, 0);
+  }
+  function attempt(session, frame, note, tries) {
+    const cam = session.cam, live = () => active === session;
+    clearTimeout(session.timer);
+    session.onMessage = null;
+    function broken(text) {
+      if (!live() || session.failed) return;
+      session.failed = true; clearTimeout(session.timer); setFault(cam, true);
+      frame.replaceChildren(); frame.hidden = true;
+      const wait = Math.min(30 * 2 ** tries, 240);
+      note.textContent = text + (tries < 5 ? wait + " 秒後自動重試，或改開官方頁。" : "請稍後再試，或改開官方頁。");
+      if (tries < 5) session.timer = setTimeout(() => { if (live()) attempt(session, frame, note, tries + 1); }, wait * 1000);
+    }
+    session.failed = false; frame.hidden = false;
     if (kind(cam) === "video") {
       const f = make("iframe");
       f.title = cam.name + "即時影像";
@@ -59,24 +127,42 @@
       f.allowFullscreen = true;
       // YouTube 需要來源網域才允許嵌入。
       f.referrerPolicy = "strict-origin-when-cross-origin";
-      f.src = "https://www.youtube.com/embed/" + cam.video + "?autoplay=1&mute=1&playsinline=1&rel=0";
-      frame.append(f);
-      note.textContent = (cam.pause ? cam.pause + "，可能沒有畫面。" : "直播可能中斷。") + "沒有畫面時，請改開官方頁。";
+      f.src = YT + "/embed/" + cam.video + "?autoplay=1&mute=1&playsinline=1&rel=0&enablejsapi=1&origin=" + encodeURIComponent(location.origin);
+      const send = msg => f.contentWindow?.postMessage(JSON.stringify({ ...msg, id: "scene", channel: "widget" }), YT);
+      f.addEventListener("load", () => {
+        send({ event: "listening" });
+        for (const name of ["onStateChange", "onError"]) send({ event: "command", func: "addEventListener", args: [name] });
+      });
+      session.onMessage = e => {
+        if (e.origin !== YT || e.source !== f.contentWindow) return;
+        let d; try { d = JSON.parse(e.data); } catch { return; }
+        const state = d.event === "onStateChange" ? d.info : d.info?.playerState;
+        if (d.event === "onError") {
+          if (d.info === 153) { clearTimeout(session.timer); note.textContent = "瀏覽器沒有提供來源網域，YouTube 拒絕播放。請改開官方頁。"; }
+          else broken("影像故障。");
+        } else if (state === 1) {
+          clearTimeout(session.timer); setFault(cam, false);
+          note.textContent = "直播播放中，可能比現場慢幾十秒。";
+        }
+      };
+      frame.replaceChildren(f);
+      note.textContent = cam.pause || cam.fault ? (cam.fault || cam.pause) + "，可能沒有畫面。" : "直播載入中…";
+      // 沒有錯誤也沒開始播放：可能是手機省電模式擋住自動播放，不能當成故障。
+      session.timer = setTimeout(() => { if (live()) note.textContent = "還沒開始播放，請按播放鍵。仍沒有畫面多半是來源斷線，可改開官方頁。"; }, 15000);
     } else {
       const img = make("img");
       img.alt = cam.name + "現場快照"; img.referrerPolicy = "no-referrer";
-      const fail = () => {
-        if (active !== session) return;
-        clearTimeout(session.timer); img.removeAttribute("src"); frame.remove();
-        note.textContent = "快照暫時無法載入。請稍後再試，或改開官方頁。";
-      };
-      img.addEventListener("load", () => { if (active === session) { clearTimeout(session.timer); note.textContent = "道路鏡頭快照，非連續影像；實際拍攝時間未確認。"; } });
-      img.addEventListener("error", fail);
-      session.timer = setTimeout(fail, 10000);
+      img.addEventListener("load", () => {
+        if (!live() || session.failed) return;
+        clearTimeout(session.timer); setFault(cam, false);
+        note.textContent = "道路鏡頭快照，非連續影像；實際拍攝時間未確認。";
+      });
+      img.addEventListener("error", () => broken("快照無法載入。"));
+      session.timer = setTimeout(() => broken("快照無法載入。"), 10000);
       note.textContent = "快照載入中…";
       const u = new URL(cam.image); u.searchParams.set("t", Date.now());
       img.src = u.href;
-      frame.append(img);
+      frame.replaceChildren(img);
     }
   }
 
@@ -121,8 +207,10 @@
     const wrap = make("div", "scene-item"), line = make("div", "scene-row"), text = make("div", "scene-text");
     const stage = make("div", "scene-stage"); stage.hidden = true;
     text.append(make("b", "", cam.name), make("span", "", cam.county + "・" + cam.agency));
-    // 不能直接看或暫停中的，一律說明原因。
-    if (cam.pause || kind(cam) === "page") text.append(make("span", "scene-pause", cam.pause || "官方頁未嵌入影片，請開官方頁"));
+    // 不能直接看、暫停或故障的，一律說明原因；恢復後自動消失。
+    const why = make("span", "scene-pause", reason(cam));
+    why.dataset.cam = keyOf(cam); why.hidden = !why.textContent;
+    text.append(why);
     line.append(text, actions(cam, stage));
     wrap.append(line, stage);
     return wrap;
@@ -148,12 +236,13 @@
   function renderList() {
     const list = byId("sceneList"), q = byId("sceneSearch").value.trim().replace(/台/g, "臺").toLowerCase();
     stop();
-    const found = SCENIC_CAMERAS.filter(c => (region === "all" || c.region === region) &&
+    const found = CAMS.filter(c => (region === "all" || c.region === region) &&
       (!q || (c.name + c.county + c.agency).replace(/台/g, "臺").toLowerCase().includes(q)));
     // 可直接看的排前面，暫停的排最後。
-    const rank = c => c.pause ? 2 : kind(c) === "page" ? 1 : 0;
+    const rank = c => faultAt(c) || c.fault || c.pause ? 2 : kind(c) === "page" ? 1 : 0;
     found.sort((a, b) => rank(a) - rank(b));
-    byId("sceneCount").textContent = found.length ? found.length + " 處，其中 " + found.filter(c => rank(c) === 0).length + " 處可直接看" : "找不到符合的鏡頭，換個地名試試。";
+    const down = found.filter(c => rank(c) === 2).length;
+    byId("sceneCount").textContent = found.length ? found.length + " 處，" + found.filter(c => rank(c) === 0).length + " 處可直接看" + (down ? "，" + down + " 處故障或暫停" : "") : "找不到符合的鏡頭，換個地名試試。";
     list.replaceChildren(...found.map(row));
     list.scrollTop = 0;
   }
@@ -179,5 +268,7 @@
   new MutationObserver(sync).observe(document.body, { attributes: true, attributeFilter: ["data-view"] });
   document.addEventListener("visibilitychange", () => { if (document.hidden) stop(); });
   window.addEventListener("pagehide", stop);
+  window.addEventListener("message", e => active?.onMessage?.(e));
   window.syncScenicCameras = sync;
+  loadStatus();
 })();
