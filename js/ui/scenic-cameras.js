@@ -243,7 +243,7 @@
     const cams = camerasForSpot(planner.spot.lat, planner.spot.lon);
     const views = cams.slice(0, 1).map(cardView), all = make("button", "scene-all", "全台鏡頭");
     all.type = "button"; all.addEventListener("click", () => { nearby = false; openAll(); });
-    const near = make("button", "scene-all", "附近影像"); near.type = "button"; near.addEventListener("click", openNearby);
+    const near = make("button", "scene-all scene-near", "附近影像"); near.type = "button"; near.addEventListener("click", openNearby);
     byId("sceneButtons").replaceChildren(...views.map(v => v.button), all, near);
     byId("sceneStages").replaceChildren(...views.flatMap(v => v.parts));
   }
