@@ -13,4 +13,7 @@ for(const c of cams){
   if(c.image)assert.ok(thb.includes(new URL(c.image).href),"snapshot must be in the highway catalog");
   if(c.spot)assert.ok(spots.some(s=>s.lat===c.spot[0]&&s.lon===c.spot[1]),"unknown spot: "+c.name);
 }
+// Research code must never be loaded by the site.
+const walk=d=>fs.readdirSync(d,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(d+"/"+e.name):[d+"/"+e.name]);
+for(const f of ["index.html",...walk("js"),...walk("css"),...walk("worker")])assert.ok(!/fire-shadow|FireShadow|docs\/research/.test(fs.readFileSync(f,"utf8")),"site loads research code: "+f);
 console.log("scenic cameras ok");

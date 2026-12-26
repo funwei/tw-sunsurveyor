@@ -114,10 +114,11 @@
   function sync() {
     const card = byId("sceneCard");
     if (!card || !planner.spot) return;
-    if (document.body.dataset.view !== "weather" && active && card.contains(active.stage)) stop();
+    // 換頁或換機位都停止目前播放器，不論它在卡片或全台清單。
+    if (document.body.dataset.view !== "weather") stop();
     const key = planner.spot.lat + "/" + planner.spot.lon;
     if (key === shownSpot) return;
-    if (active && card.contains(active.stage)) stop();
+    stop();
     shownSpot = key;
     const cams = camerasForSpot(planner.spot.lat, planner.spot.lon);
     const head = make("div", "scene-head"), all = make("button", "scene-all", "全台鏡頭");
@@ -163,5 +164,6 @@
   // 離開天氣頁或切到背景時停止，避免持續耗流量。
   new MutationObserver(sync).observe(document.body, { attributes: true, attributeFilter: ["data-view"] });
   document.addEventListener("visibilitychange", () => { if (document.hidden) stop(); });
+  window.addEventListener("pagehide", stop);
   window.syncScenicCameras = sync;
 })();

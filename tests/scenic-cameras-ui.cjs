@@ -46,6 +46,29 @@ const shots=process.env.SHOTS;
   await p.click('#sceneRegions [data-region="north"]');assert.match(await p.textContent("#sceneCount"),/找不到/);
   await p.fill("#sceneSearch","");await p.context().setOffline(true);await plays.nth(0).click();assert.match(await p.textContent("#sceneList"),/目前離線/);await p.context().setOffline(false);
   await p.click("#sceneClose");assert.equal(await p.locator("#sceneList iframe").count(),0);
+  // Lifecycle: the same rules must hold for the card and the all-Taiwan list.
+  await p.setViewportSize({width:390,height:844});
+  const media=()=>p.locator("#sceneCard iframe,#sceneCard img,#sceneDialog iframe,#sceneDialog img").count();
+  const hidden=()=>p.evaluate(()=>{Object.defineProperty(document,"hidden",{value:true,configurable:true});document.dispatchEvent(new Event("visibilitychange"));delete document.hidden;document.dispatchEvent(new Event("visibilitychange"))});
+  const startCard=async()=>{await pick(24.5786,121.3347,"司馬庫斯");await pick(22.3758,120.9083,"多良車站");await p.locator("#sceneCard .scene-play").evaluate(b=>b.click())};
+  const startList=async()=>{await pick(22.3758,120.9083,"多良車站");await p.evaluate(()=>{const d=document.querySelector("#sceneDialog");if(!d.open)document.querySelector("#sceneCard .scene-all").click()});await p.locator("#sceneList .scene-play").first().evaluate(b=>b.click())};
+  for(const [where,start] of [["card",startCard],["list",startList]]){
+   const before=embeds.length+snaps.length;
+   for(const [how,act] of [["spot change",()=>pick(23.4182,120.6698,"二延平步道隙頂")],["page change",()=>p.evaluate(()=>readTab("map"))],["background",hidden],["pagehide",()=>p.evaluate(()=>dispatchEvent(new Event("pagehide")))]]){
+    await start();assert.equal(await media(),1,where+" starts one player");
+    await p.evaluate(()=>refreshReadingTime());assert.equal(await media(),1,where+" survives the minute refresh");
+    await act();await p.waitForTimeout(80);assert.equal(await media(),0,where+" stops on "+how);
+    const count=embeds.length+snaps.length;await p.waitForTimeout(150);assert.equal(embeds.length+snaps.length,count,where+" makes no request after "+how);
+   }
+   assert.ok(embeds.length+snaps.length>before);
+  }
+  await startList();await p.keyboard.press("Escape");await p.waitForTimeout(80);assert.equal(await media(),0,"Esc stops the list player");
+  // A stopped snapshot must cancel its 10 s timer, not report a failure later.
+  await p.evaluate(()=>{const set=window.setTimeout,clear=window.clearTimeout;window.__pending=new Set();window.setTimeout=(f,ms,...a)=>{const id=set(f,ms,...a);if(ms===10000)window.__pending.add(id);return id};window.clearTimeout=id=>{window.__pending.delete(id);clear(id)}});
+  await pick(24.1370,121.2758,"合歡山武嶺");await p.evaluate(()=>{const b=document.querySelector("#sceneCard .scene-play");b.click();if(!window.__pending.size)throw Error("timer expected");b.click();if(window.__pending.size)throw Error("timer leaked")});
+  assert.equal(await media(),0);
+  const failed=embeds.length;await pick(23.4182,120.6698,"二延平步道隙頂");await p.waitForTimeout(80);assert.equal(embeds.length,failed,"never autoloads");
+  for(const c of await p.locator("#sceneCard a.scene-link").all())assert.match(await c.getAttribute("href"),/^https:\/\/www\.taiwan\.net\.tw\//);
   for(const [w,h] of [[844,390],[1440,900],[320,640]]){
    await p.setViewportSize({width:w,height:h});await pick(23.4182,120.6698,"二延平步道隙頂");
    await p.evaluate(()=>readSize("20"));await p.click("#sceneCard .scene-play");await p.waitForTimeout(80);await fits();
