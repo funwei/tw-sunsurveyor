@@ -235,21 +235,6 @@
     </div>
 </section>
 <section data-page="photo"><button type="button" class="outlook-open">全台拍攝條件地圖　火燒雲・雲海 ↗</button>
-<details id="validationPanel" class="readCard" ontoggle="renderValidationJournal()">
-  <summary>私密出景驗證紀錄</summary>
-  <p class="readMeta">在全台拍攝條件地圖或無月光銀河日曆暫存預報，時段結束後可選填觀察結果；未到場且無可信觀測請選「無法確認」。只記錄預設機位、預報與觀察選項，不含 GPS、相片或金鑰。</p>
-  <p class="readMeta">預報取得、保存與觀測登記均採台灣時間。來源未提供模式發報時間；觀測登記時間並非現場實際觀測時間。</p>
-  <p class="readMeta">本頁記憶體暫存，重新整理即清空。需要保留時請匯出 JSON，自行妥善保存；檔案未加密，不會自動上傳或同步。</p>
-  <div class="validation-tools">
-    <button id="validationExport" class="readerBtn" type="button" disabled onclick="exportValidationJournal()">匯出 JSON</button>
-    <label class="readerBtn">匯入 JSON<input id="validationImport" type="file" accept=".json,application/json" onchange="importValidationJournal(this)"></label>
-  </div>
-  <div id="validationStatus" class="readMeta" role="status"></div><div id="validationCount" class="readMeta"></div><details class="readCard">
-    <summary>預報與實際觀測對照</summary>
-    <p class="readMeta">每機位、時段、題材及來源只統計最早保存的一份預報，未登記不以未出景計。按預報取得時間距時段開始的提前量分為 24 小時內及超過 24 小時（非保存時間、非模式發報時間）；有風險者另列。80 分為對照門檻，不是出景機率。兩來源可能來自同一場景，勿合計；自願抽樣不能當成整體準確率。</p>
-    <div id="validationSummary" aria-live="polite"></div>
-  </details><div id="validationRows"></div>
-</details>
 <details class="map-fire-panel" id="mapFirePanel" ontoggle="onFirePanelToggle()">
       <summary>火燒雲｜出發前預估</summary>
       <div class="map-fire-body">

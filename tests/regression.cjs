@@ -645,61 +645,11 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
     assert.ok(await p.evaluate(()=>document.querySelector("#outlook").scrollWidth<=document.querySelector("#outlook").clientWidth));
     await p.click("#ol-card button:first-of-type",{timeout:3000});
     assert.equal(await p.evaluate(()=>planner.date),day(1));
-    await p.evaluate(()=>{readTab("photo");rd("validationPanel").open=true;renderValidationJournal()});
-    assert.match(await p.innerText("#validationCount"),/1 筆預報/);
-    assert.match(await p.innerText("#validationRows"),/合歡山武嶺/);
-    assert.ok(await p.locator("#validationRows select").first().isDisabled(),"future observation disabled");
-    assert.ok(await p.evaluate(()=>rd("validationPanel").scrollWidth<=rd("validationPanel").clientWidth),"validation log overflow");
-    const downloadPromise=p.waitForEvent("download");
-    await p.click("#validationExport");
-    const download=await downloadPromise;
-    assert.equal(download.suggestedFilename(),"tw-sunsurveyor-validation.json");
-    const downloaded=JSON.parse(fs.readFileSync(await download.path(),"utf8"));
-    assert.equal(downloaded.records.length,1);assert.equal(downloaded.records[0].fire,68);
-    assert.ok(!JSON.stringify(downloaded).includes("apiKey"));
-    const historical=await p.evaluate(()=>{
-      const date=new Date(Date.now()+28800000-86400000).toISOString().slice(0,10);
-      const saved=Date.parse(date+"T00:00:00+08:00"),spot=compareSpotKey(TAIWAN_SPOTS[0]);
-      return validationStringify([validationCapture({spot,date,minute:420,period:"dawn",source:"om-summary",received:saved-60000,fire:0,sea:80,astro:null,risk:"none"},saved)]);
-    });
-    await p.setInputFiles("#validationImport",{name:"local.json",mimeType:"application/json",buffer:Buffer.from(historical)});
-    await p.waitForFunction(()=>validationRows.length===2);
-    assert.match(await p.innerText("#validationStatus"),/未傳送任何資料/);
-    const pastRow=p.locator(".validation-entry").filter({hasText:"五分山氣象雷達站"});
-    await pastRow.locator("select").first().selectOption("not-seen");
-    assert.match(await p.innerText("#validationCount"),/1 筆已填觀測/);
-    assert.equal(await p.evaluate(()=>validationRows.find(x=>x.fire===0).observations.fire.state),"not-seen");
-    const observationDetails=await p.evaluate(()=>{
-      const r=validationRows.find(x=>x.fire===0);
-      return {time:r.date+"T07:00",logged:r.observations.fire.logged};
-    });
-    assert.match(await pastRow.innerText(),/實際觀測：未提供/);
-    await pastRow.locator('input[type="datetime-local"]').fill(observationDetails.time);
-    await pastRow.getByLabel("證據來源（選填）").selectOption("in-person");
-    await pastRow.getByRole("button",{name:"儲存觀測時間及來源"}).click();
-    const observed=await p.evaluate(()=>validationRows.find(x=>x.fire===0).observations.fire);
-    assert.equal(observed.observed,Date.parse(observationDetails.time+":00+08:00"));
-    assert.equal(observed.logged,observationDetails.logged);
-    assert.equal(observed.evidence,"in-person");
-    assert.match(await pastRow.innerText(),/證據來源：現場目視/);
-
-    await p.locator("#validationPanel summary").filter({hasText:"預報與實際觀測對照"}).click();
-    assert.match(await p.innerText("#validationSummary"),/未滿 80 分：\d+ 筆｜看到 0／未看到 1/);
-    assert.match(await p.innerText("#validationSummary"),/時段未結束 1/);
-    assert.ok(await p.evaluate(()=>rd("validationPanel").scrollWidth<=rd("validationPanel").clientWidth),"validation summary overflow");
-    await p.setInputFiles("#validationImport",{name:"bad.json",mimeType:"application/json",buffer:Buffer.from('{"schema":"bad","records":[]}')});
-    await p.waitForFunction(()=>rd("validationStatus").textContent.includes("匯入失敗"));
-    assert.equal(await p.evaluate(()=>validationRows.length),2);
-    const privacy=await p.evaluate(()=>({
-      storage:[...Object.keys(localStorage),...Object.keys(sessionStorage)].filter(k=>/validation/i.test(k)),
-      counts:validationRows.length
-    }));
-    assert.deepEqual(privacy.storage,[]);assert.equal(privacy.counts,2);
     await p.evaluate(()=>{
-      for(const id of ["roadPanel","parkingPanel","railNoticePanel","railPanel","afrPanel","railLightPanel"]) if(document.getElementById(id))throw Error("removed UI remains: "+id);
+      for(const id of ["roadPanel","parkingPanel","railNoticePanel","railPanel","afrPanel","railLightPanel","validationPanel"]) if(document.getElementById(id))throw Error("removed UI remains: "+id);
     });
-    await p.evaluate(()=>{rd("validationPanel").open=false;readTab("map")});
-    console.log("PASS: private forecast journal, dedupe, local download/import, temporal observation and no persistent record");
+    console.log("PASS: forecast recorded in memory; journal panel removed");
+    await p.evaluate(()=>readTab("map"));
     for(const [toggle,panel] of [["searchToggle","mapSearchDock"],["quickToggle","quickTools"]]){
       assert.equal(await p.isVisible("#"+panel),false);
       await p.click("#"+toggle);
