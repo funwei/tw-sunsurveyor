@@ -8,7 +8,8 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   <link rel="stylesheet" href="./css/base.css?v=20261220layer">
 <link rel="stylesheet" href="./css/mobile-reader.css?v=20261226beta32b">
-<link rel="stylesheet" href="./css/overlays.css?v=20261220cctv"><link rel="stylesheet" href="./css/outlook.css?v=20261220railnotice"><link rel="stylesheet" href="./css/map-controls.css?v=20261220layer"></head>
+<link rel="stylesheet" href="./css/overlays.css?v=20261220cctv"><link rel="stylesheet" href="./css/outlook.css?v=20261220railnotice"><link rel="stylesheet" href="./css/map-controls.css?v=20261220layer">
+<link rel="stylesheet" href="./css/scenic-cameras.css?v=20261226scene4"></head>
 <body class="mobile-tab-map spot-map-wide">
 
 <div id="toastBox" class="toast-msg"></div>
@@ -16,7 +17,10 @@
 <div class="app-layout">
   <!-- 左側 / 數據與決策儀表板 -->
   <div class="control-panel">
-    <button id="readerMapToggle" class="readerBtn" type="button" aria-controls="visualStage" aria-expanded="true" onclick="toggleReaderMap()">收起地圖 ▲</button>
+    <section id="sceneCard" aria-label="地圖與現場鏡頭">
+      <div class="scene-bar"><button id="readerMapToggle" class="readerBtn" type="button" aria-controls="visualStage" aria-expanded="true" onclick="toggleReaderMap()">收起地圖 ▲</button><div id="sceneButtons" class="scene-actions"></div></div>
+      <div id="sceneStages"></div>
+    </section>
     <section class="split-summary" aria-label="所選時段氣象摘要">
       <strong id="compactSpot">目前機位</strong>
       <div class="compact-state" id="compactForecastState">預報尚未載入</div>
@@ -28,7 +32,7 @@
     </section>
     <div class="readTools split-date"><input type="date" aria-label="選擇日期" id="readDate" onchange="chooseDay(this.value)"><input type="time" aria-label="選擇時間" id="readTime" onchange="chooseHour(this.value)"></div>
     <div class="panel-header">
-      <div><h1>TW-SunSurveyor</h1><div id="appVersion" class="stat-label" style="font-size:14px;line-height:1.4;">v0.9.0-beta.32 · 測試版</div></div>
+      <div><h1>TW-SunSurveyor</h1><div id="appVersion" class="stat-label" style="font-size:14px;line-height:1.4;">v0.9.0-beta.33 · 測試版</div></div>
       <div style="display:flex;gap:5px;">
         <button class="btn-tool" id="btnLocateTop" onclick="smartLocateUser()">📍 定位</button>
         <button class="btn-tool" onclick="toggleRedNight()">🔴 紅光</button>
@@ -677,7 +681,7 @@
 <div id="settingsModal" class="modal-backdrop">
   <div class="modal-card">
     <div class="modal-title">⚙️ 進階設定與機位管理</div>
-    <div id="settingsAppVersion" class="stat-label" style="font-size:14px;line-height:1.4;margin-bottom:12px;">v0.9.0-beta.32 · 測試版</div>
+    <div id="settingsAppVersion" class="stat-label" style="font-size:14px;line-height:1.4;margin-bottom:12px;">v0.9.0-beta.33 · 測試版</div>
     <div id="privateApiInfo" hidden class="stat-label" style="margin-bottom:12px;">
       私人帳號模式：CWA、AI 與選用 TDX 由後端管理，不需輸入金鑰。
       <button id="privateStatusCheck" type="button" class="readerBtn" onclick="checkPrivateStatus()">檢查後端設定</button>
@@ -796,7 +800,7 @@
 <script src="./js/photo/advanced-weather.js?v=20261220advanced"></script>
 <script src="./js/ui/advanced-weather.js?v=20261220windheight"></script>
 <script src="./js/photo/cloud-verdict.js?v=20261226beta32"></script>
-<script src="./js/ui/reader.js?v=20261226beta32perf"></script>
+<script src="./js/ui/reader.js?v=20261226scene"></script>
 <dialog id="frame" aria-label="取景構圖">
  <header><strong>取景構圖</strong><button id="frame-close">關閉</button></header>
  <div id="frame-title"></div>
@@ -816,6 +820,17 @@
  <div id="frame-results" role="status"></div>
  <small>以天體中心與指定點的角距估算，每分鐘取樣。月球近似位置、折射和高程誤差會影響結果。未檢查沿途遮蔽，請現場複核。勿透過光學觀景窗直視太陽。</small>
 </dialog>
+<dialog id="sceneDialog" aria-label="全台景點鏡頭">
+  <div class="scene-top">
+    <div class="scene-head"><h2>全台景點鏡頭</h2><button type="button" id="sceneClose">關閉</button></div>
+    <input type="search" id="sceneSearch" placeholder="搜尋景點或縣市" aria-label="搜尋景點或縣市">
+    <div id="sceneRegions" role="group" aria-label="地區"></div>
+    <p id="sceneCount" class="scene-note" role="status"></p>
+  </div>
+  <div id="sceneList"></div>
+</dialog>
+<script src="./js/data/scenic-cameras.js?v=20261226scan"></script>
+<script src="./js/ui/scenic-cameras.js?v=20261226heal"></script>
 <dialog id="outlook" aria-label="全台拍攝條件地圖">
   <div class="ol-line"><strong>全台拍攝條件地圖</strong><button id="ol-close">關閉</button></div>
   <div class="ol-line">

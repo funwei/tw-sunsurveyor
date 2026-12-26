@@ -6,6 +6,7 @@ on:
       - 'js/**'
       - 'css/**'
       - 'tests/**'
+      - 'docs/research/**'
       - '.github/workflows/regression.yml'
   pull_request:
   workflow_dispatch:
@@ -20,7 +21,14 @@ jobs:
         with:
           node-version: '22'
       - run: node tests/smoke.cjs
+      - run: node docs/research/fire-shadow.test.cjs
+      - run: node --test tests/scenic-camera-scan.test.mjs
       - run: node --test tests/private-worker.test.mjs
       - run: npm install --no-save --ignore-scripts playwright-core@1.66.1 leaflet@1.9.4 taiwan-atlas@2021.9.20
       - run: ./node_modules/.bin/playwright-core install --with-deps chromium
       - run: node tests/regression.cjs
+      - run: node tests/scenic-cameras-ui.cjs
+      - run: ./node_modules/.bin/playwright-core install --with-deps webkit
+      - run: node tests/scenic-cameras-ui.cjs
+        env:
+          BROWSER: webkit
