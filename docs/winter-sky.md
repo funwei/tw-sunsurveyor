@@ -6,3 +6,5 @@
 Bortle 等級由使用者自行評估，依座標儲存在本機。未知時不推定光害，不更改既有評分。此版本未接入衛星光害圖或 SQM 實測資料。光暈方向與透明度需現場確認。
 
 參考 [Sky & Telescope](https://skyandtelescope.org/stargazing-and-observing/celestial-objects-to-watch/deep-sky/welcome-back-milky-way/) 與 [DarkSky](https://darksky.org/resources/guides-and-how-tos/how-to-conduct-a-night-sky-quality%20survey/)。
+
+天文卡片提供帶入機位座標的 Light Pollution Map 外部連結，開啟時才連線。該圖層為模型資料，無自動 API 查詢。

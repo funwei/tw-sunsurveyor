@@ -41,7 +41,7 @@ test("winter card stores per-location quality and selects a candidate time",()=>
   planner:{spot:{lat:25,lon:121},date:"2027-01-15"},
   winterMonthWindows:()=>[{date:"2027-01-15",windows:[{start:1200,end:1260}]}],
   winterBandWindow:()=>({representative:{az:90,alt:40}}),
-  skyQualityKey,parseSkyQuality,chooseDay:x=>actions.push(x),chooseHour:x=>actions.push(x),setAstroThemeMode:x=>actions.push(x)});
+  skyQualityKey,parseSkyQuality,skyMapUrl:()=>null,chooseDay:x=>actions.push(x),chooseHour:x=>actions.push(x),setAstroThemeMode:x=>actions.push(x)});
  vm.runInContext(fs.readFileSync("js/ui/winter-sky.js","utf8")+";renderWinterSky()",ctx);
  assert.match(head.textContent,/冬季銀河/);
  select.value="3";select.onchange();assert.equal(memory.get(skyQualityKey(25,121)),"3");
@@ -55,4 +55,11 @@ test("precession preserves J2000 and produces finite date coordinates",()=>{
  const a=winterPrecess(86,29,2451545),b=winterPrecess(86,29,2461405);
  assert.ok(Math.abs(a.ra-86)<1e-8&&Math.abs(a.dec-29)<1e-8);
  assert.ok(Number.isFinite(b.ra)&&Number.isFinite(b.dec)&&Math.abs(b.ra-a.ra)>0.01);
+});
+
+test("sky map link uses the selected coordinates without credentials",()=>{
+ const {skyMapUrl}=require("../js/photo/winter-sky.js");
+ const url=new URL(skyMapUrl(25.04,121.56));
+ assert.equal(url.hostname,"www.lightpollutionmap.info");assert.match(url.hash,/lat=25.0400&lon=121.5600/);
+ assert.equal(skyMapUrl(null,121),null);assert.equal(skyMapUrl(91,121),null);
 });

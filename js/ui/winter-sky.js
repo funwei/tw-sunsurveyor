@@ -12,6 +12,8 @@ function renderWinterSky(){
   winterKey=key;
   winterRows=winterMonthWindows(spot.lat,spot.lon,month,winterPositions);
   const list=root.querySelector(".winter-results"),select=root.querySelector("select");
+  const mapLink=root.querySelector(".winter-map"),mapUrl=skyMapUrl(spot.lat,spot.lon);
+  if(mapLink){if(mapUrl)mapLink.href=mapUrl;else mapLink.removeAttribute("href")}
   const storageKey=skyQualityKey(spot.lat,spot.lon);
   try{select.value=parseSkyQuality(localStorage.getItem(storageKey))??""}catch{select.value=""}
   select.onchange=()=>{

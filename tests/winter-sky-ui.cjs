@@ -18,6 +18,8 @@ const pw=require("playwright-core"),assert=require("node:assert/strict"),fs=requ
   await page.evaluate(()=>{planner.selectSpot(25.04,121.56,10,"測試機位");planner.selectTime("2027-01-15",1200);readTab("astro");});
   const card=page.locator("#winterSky"),select=card.locator("select");
   assert.ok(await card.isVisible());
+  const mapHref=await card.locator(".winter-map").getAttribute("href");
+  assert.match(mapHref,/lat=25.0400&lon=121.5600/);
   assert.ok(await card.locator(".winter-results button").count()>0);
   await select.selectOption("3");
   assert.equal(await page.evaluate(()=>localStorage.getItem(skyQualityKey(25.04,121.56))),"3");

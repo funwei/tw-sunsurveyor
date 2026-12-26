@@ -55,6 +55,13 @@ function winterMonthWindows(lat,lon,month,positions){
   }
   return rows;
 }
+function skyMapUrl(lat,lon){
+  if(!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180)return null;
+  const url=new URL("https://www.lightpollutionmap.info/");
+  const state="eyJiYXNlbWFwIjoiTGF5ZXJCaW5nUm9hZCIsIm92ZXJsYXkiOiJzYl8yMDI1Iiwib3ZlcmxheWNvbG9yIjpmYWxzZSwib3ZlcmxheW9wYWNpdHkiOiI2MCIsImZlYXR1cmVzb3BhY2l0eSI6Ijg1In0=";
+  url.hash="zoom=10.00&lat="+lat.toFixed(4)+"&lon="+lon.toFixed(4)+"&state="+state;
+  return url.href;
+}
 function skyQualityKey(lat,lon){return "twss:sky-quality:"+lat.toFixed(3)+","+lon.toFixed(3)}
 function parseSkyQuality(value){return /^[1-9]$/.test(String(value))?Number(value):null}
-if(typeof module==="object"&&module.exports)module.exports={winterPrecess,winterBandPosition,winterBandWindow,winterMonthWindows,skyQualityKey,parseSkyQuality};
+if(typeof module==="object"&&module.exports)module.exports={winterPrecess,winterBandPosition,winterBandWindow,winterMonthWindows,skyMapUrl,skyQualityKey,parseSkyQuality};
