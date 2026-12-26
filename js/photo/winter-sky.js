@@ -1,4 +1,16 @@
 // Galactic equator, J2000 IAU rotation. A band has no single rise/set time.
+// IAU 1976 precession from J2000 to the observation equinox.
+function winterPrecess(ra,dec,jd){
+  const t=(jd-2451545)/36525,as=Math.PI/(180*3600),r=Math.PI/180;
+  const zeta=(2306.2181*t+0.30188*t*t+0.017998*t*t*t)*as;
+  const z=(2306.2181*t+1.09468*t*t+0.018203*t*t*t)*as;
+  const theta=(2004.3109*t-0.42665*t*t-0.041833*t*t*t)*as;
+  const a=ra*r+zeta,d=dec*r;
+  const A=Math.cos(d)*Math.sin(a);
+  const B=Math.cos(theta)*Math.cos(d)*Math.cos(a)-Math.sin(theta)*Math.sin(d);
+  const C=Math.sin(theta)*Math.cos(d)*Math.cos(a)+Math.cos(theta)*Math.sin(d);
+  return {ra:(Math.atan2(A,B)/r+z/r+360)%360,dec:Math.asin(Math.max(-1,Math.min(1,C)))/r};
+}
 function winterBandPosition(lat,lon,time,position,julian) {
   const rad=Math.PI/180, cos=Math.cos, sin=Math.sin;
   return [120,135,150,165,180,195,210,225,240].map(l=>{
@@ -7,8 +19,8 @@ function winterBandPosition(lat,lon,time,position,julian) {
     const a=-0.0548755604*x+0.4941094279*y;
     const b=-0.8734370902*x-0.4448296300*y;
     const c=-0.4838350155*x+0.7469822445*y;
-    const ra=(Math.atan2(b,a)/rad+360)%360,dec=Math.asin(c)/rad;
-    return {...position(ra,dec,lat,lon,julian(time)),longitude:l};
+    const jd=julian(time),eq=winterPrecess((Math.atan2(b,a)/rad+360)%360,Math.asin(c)/rad,jd);
+    return {...position(eq.ra,eq.dec,lat,lon,jd),longitude:l};
   });
 }
 function winterBandWindow(lat,lon,time,positions) {
@@ -45,4 +57,4 @@ function winterMonthWindows(lat,lon,month,positions){
 }
 function skyQualityKey(lat,lon){return "twss:sky-quality:"+lat.toFixed(3)+","+lon.toFixed(3)}
 function parseSkyQuality(value){return /^[1-9]$/.test(String(value))?Number(value):null}
-if(typeof module==="object"&&module.exports)module.exports={winterBandPosition,winterBandWindow,winterMonthWindows,skyQualityKey,parseSkyQuality};
+if(typeof module==="object"&&module.exports)module.exports={winterPrecess,winterBandPosition,winterBandWindow,winterMonthWindows,skyQualityKey,parseSkyQuality};

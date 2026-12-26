@@ -1,0 +1,35 @@
+const pw=require("playwright-core"),assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path");
+(async()=>{
+ const engine=process.env.BROWSER==="webkit"?"webkit":"chromium";
+ const browser=await pw[engine].launch({executablePath:engine==="chromium"?process.env.CHROMIUM_PATH:undefined,headless:true});
+ try{
+  const page=await browser.newPage({...pw.devices["iPhone 13"],timezoneId:"Asia/Taipei"});
+  const errors=[];page.on("pageerror",e=>errors.push(e.message));
+  await page.route("**/*",r=>{
+   const u=new URL(r.request().url());
+   if(u.hostname==="test.invalid"){
+    const f=u.pathname==="/"? "index.html":"."+u.pathname;
+    return fs.existsSync(f)&&fs.statSync(f).isFile()?r.fulfill({path:path.resolve(f)}):r.fulfill({status:404});
+   }
+   if(/leaflet\.(js|css)$/.test(u.pathname))return r.fulfill({path:require.resolve("leaflet/dist/"+path.basename(u.pathname))});
+   return r.abort();
+  });
+  await page.goto("https://test.invalid/");
+  await page.evaluate(()=>{planner.selectSpot(25.04,121.56,10,"測試機位");planner.selectTime("2027-01-15",1200);readTab("astro");});
+  const card=page.locator("#winterSky"),select=card.locator("select");
+  assert.ok(await card.isVisible());
+  assert.ok(await card.locator(".winter-results button").count()>0);
+  await select.selectOption("3");
+  assert.equal(await page.evaluate(()=>localStorage.getItem(skyQualityKey(25.04,121.56))),"3");
+  await page.locator("#winterSky .winter-results button").first().click();
+  assert.equal(await page.evaluate(()=>astroThemeMode),"night");
+  await page.evaluate(()=>{planner.selectSpot(24.14,121.27,3200,"另一機位");renderWinterSky()});
+  assert.equal(await select.inputValue(),"");
+  await page.evaluate(()=>{planner.selectSpot(25.04,121.56,10,"測試機位");renderWinterSky()});
+  assert.equal(await select.inputValue(),"3");
+  await select.selectOption("");
+  assert.equal(await page.evaluate(()=>localStorage.getItem(skyQualityKey(25.04,121.56))),null);
+  assert.deepEqual(errors,[]);
+  console.log("winter sky UI ok",engine);
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

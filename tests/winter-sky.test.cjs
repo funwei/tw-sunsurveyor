@@ -8,7 +8,7 @@ const positions=(lat,lon,t)=>{
  return {sun,moon,band:sun<=-18&&moon<=-1?winterBandPosition(lat,lon,t,astro.raDecToAltAz,astro.toJulianDate):[]};
 };
 test("galactic band coordinates and finite horizontal positions",()=>{
- let args=[];winterBandPosition(25,121,new Date(),(ra,dec)=>{args.push([ra,dec]);return {alt:0,az:0}},()=>0);
+ let args=[];winterBandPosition(25,121,new Date(),(ra,dec)=>{args.push([ra,dec]);return {alt:0,az:0}},()=>2451545);
  assert.equal(args.length,9);assert.ok(Math.abs(args[4][0]-86.4)<1);assert.ok(Math.abs(args[4][1]-28.94)<1);
 });
 test("requires darkness, moon below horizon and contiguous band",()=>{
@@ -48,4 +48,11 @@ test("winter card stores per-location quality and selects a candidate time",()=>
  nodes.find(n=>n.tag==="button").onclick();
  assert.deepEqual(actions,["2027-01-15","20:30","night"]);
  select.value="";select.onchange();assert.equal(memory.size,0);
+});
+
+test("precession preserves J2000 and produces finite date coordinates",()=>{
+ const {winterPrecess}=require("../js/photo/winter-sky.js");
+ const a=winterPrecess(86,29,2451545),b=winterPrecess(86,29,2461405);
+ assert.ok(Math.abs(a.ra-86)<1e-8&&Math.abs(a.dec-29)<1e-8);
+ assert.ok(Number.isFinite(b.ra)&&Number.isFinite(b.dec)&&Math.abs(b.ra-a.ra)>0.01);
 });
