@@ -16,7 +16,7 @@
     try { const u = new URL(value); return u.protocol === "https:" && u.hostname.endsWith(".gov.tw") || u.hostname === "www.taiwan.net.tw" && u.protocol === "https:" ? u.href : ""; } catch { return ""; }
   }
   function sourceUrl(cam) {
-    if (cam.sourceType === "private") {
+    if (["private","youtube"].includes(cam.sourceType)) {
       try { const u = new URL(cam.page); return u.origin === "https://www.youtube.com" && u.pathname === "/watch" && /^[\w-]{11}$/.test(u.searchParams.get("v") || "") ? u.href : ""; } catch { return ""; }
     }
     return officialUrl(cam.page);
@@ -193,9 +193,9 @@
     }
     const href = sourceUrl(cam);
     if (href) {
-      const a = make("a", "scene-link", cam.sourceType === "private" ? "來源頁" : kind(cam) === "page" ? "開啟官方頁" : "官方頁");
+      const a = make("a", "scene-link", ["private","youtube"].includes(cam.sourceType) ? "來源頁" : kind(cam) === "page" ? "開啟官方頁" : "官方頁");
       a.href = href; a.target = "_blank"; a.rel = "noopener noreferrer";
-      a.setAttribute("aria-label", (cam.sourceType === "private" ? "開啟來源頁：" : "開啟官方頁：") + cam.name);
+      a.setAttribute("aria-label", (["private","youtube"].includes(cam.sourceType) ? "開啟來源頁：" : "開啟官方頁：") + cam.name);
       box.append(a);
     }
     return box;
