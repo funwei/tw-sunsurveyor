@@ -31,3 +31,21 @@ test("sky quality is optional and location-specific",()=>{
  assert.equal(parseSkyQuality("0"),null);assert.equal(parseSkyQuality(null),null);assert.equal(parseSkyQuality("3"),3);
  assert.notEqual(skyQualityKey(25,121),skyQualityKey(25.01,121));
 });
+test("winter card stores per-location quality and selects a candidate time",()=>{
+ const nodes=[];
+ function el(tag){return {tag,children:[],style:{},append(x){this.children.push(x)},replaceChildren(){this.children=[]}}}
+ const list=el("list"),select=el("select"),head=el("h3"),root={querySelector:s=>({".winter-results":list,select,h3:head})[s]};
+ const memory=new Map(),actions=[];
+ const ctx=vm.createContext({document:{body:{dataset:{view:"astro"}},getElementById:()=>root,createElement:tag=>{const n=el(tag);nodes.push(n);return n}},
+  localStorage:{getItem:k=>memory.get(k),setItem:(k,v)=>memory.set(k,v),removeItem:k=>memory.delete(k)},
+  planner:{spot:{lat:25,lon:121},date:"2027-01-15"},
+  winterMonthWindows:()=>[{date:"2027-01-15",windows:[{start:1200,end:1260}]}],
+  winterBandWindow:()=>({representative:{az:90,alt:40}}),
+  skyQualityKey,parseSkyQuality,chooseDay:x=>actions.push(x),chooseHour:x=>actions.push(x),setAstroThemeMode:x=>actions.push(x)});
+ vm.runInContext(fs.readFileSync("js/ui/winter-sky.js","utf8")+";renderWinterSky()",ctx);
+ assert.match(head.textContent,/冬季銀河/);
+ select.value="3";select.onchange();assert.equal(memory.get(skyQualityKey(25,121)),"3");
+ nodes.find(n=>n.tag==="button").onclick();
+ assert.deepEqual(actions,["2027-01-15","20:30","night"]);
+ select.value="";select.onchange();assert.equal(memory.size,0);
+});
