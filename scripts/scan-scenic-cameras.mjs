@@ -42,7 +42,7 @@ async function main() {
   const items = { ...old };
   let pages = 0, uncertain = 0;
   for (const c of cams) {
-    if (c.image || c.sourceType === "private") continue;
+    if (c.image || ["private","youtube"].includes(c.sourceType)) continue;
     pages++;
     const key = c.county + "/" + c.name;
     const page = await get(c.page);
