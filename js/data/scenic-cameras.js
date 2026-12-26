@@ -3,6 +3,12 @@
 // image：公路局快照，同一鏡頭的上游網址。兩者皆無：只提供官方頁連結。
 // spot：TAIWAN_SPOTS 對應機位座標；依名稱比對，鏡頭方向未確認。pause：查得的暫停原因。
 const SCENIC_CAMERAS = [
+  {"name":"阿里山石棹","county":"嘉義縣","region":"south","agency":"新尚製茶","page":"https://www.youtube.com/watch?v=Q3eFeJmugtM","video":"Q3eFeJmugtM","sourceType":"private","aliases":"石桌 頂石棹 頂石桌"},
+  {"name":"石棹監工站（道路快照）","county":"嘉義縣","region":"south","agency":"交通部公路局","page":"https://cctv-ss06.thb.gov.tw/T18-63K+480/snapshot","image":"https://cctv-ss06.thb.gov.tw/T18-63K+480/snapshot","aliases":"石桌 頂石棹"},
+  {"name":"石棹 7-11（道路快照）","county":"嘉義縣","region":"south","agency":"交通部公路局","page":"https://cctv-ss06.thb.gov.tw/T18-62K+750/snapshot","image":"https://cctv-ss06.thb.gov.tw/T18-62K+750/snapshot","aliases":"石桌 頂石棹"},
+  {"name":"八八新舍（道路快照）","county":"嘉義縣","region":"south","agency":"交通部公路局","page":"https://cctv-ss06.thb.gov.tw/T18-60K+990/snapshot","image":"https://cctv-ss06.thb.gov.tw/T18-60K+990/snapshot","aliases":"嘉156"},
+  {"name":"迷糊步道（道路快照）","county":"嘉義縣","region":"south","agency":"交通部公路局","page":"https://cctv-ss06.thb.gov.tw/T18-65K+970/snapshot","image":"https://cctv-ss06.thb.gov.tw/T18-65K+970/snapshot","aliases":"阿里山"},
+  {"name":"福山（道路快照）","county":"嘉義縣","region":"south","agency":"交通部公路局","page":"https://cctv-ss06.thb.gov.tw/T18-68K+800/snapshot","image":"https://cctv-ss06.thb.gov.tw/T18-68K+800/snapshot","aliases":"阿里山"},
   {"name": "大佳河濱公園", "county": "臺北市", "region": "north", "agency": "臺北市政府觀光傳播局", "page": "https://www.taiwan.net.tw/m1.aspx?sNo=0042331&uid=25003", "video": "fP4ecxfsJos"},
   {"name": "碧山巖", "county": "臺北市", "region": "north", "agency": "臺北市政府觀光傳播局", "page": "https://www.taiwan.net.tw/m1.aspx?sNo=0042331&uid=25002", "video": "uvwfYzwY8tg"},
   {"name": "劍潭山微風平台", "county": "臺北市", "region": "north", "agency": "臺北市政府觀光傳播局", "page": "https://www.taiwan.net.tw/m1.aspx?sNo=0042331&uid=25001", "video": "34h_Cy_n0Ok", "spot": [25.0872, 121.5339]},
