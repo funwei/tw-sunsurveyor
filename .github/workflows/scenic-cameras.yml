@@ -1,0 +1,25 @@
+name: Scan scenic camera links
+# 手動執行，或掃描程式變更時執行；沒有排程。結果供人工核對，不會直接改網站。
+on:
+  workflow_dispatch:
+  push:
+    branches: [beta33-scenic-cameras]
+    paths: ['scripts/scan-scenic-cameras.mjs']
+permissions:
+  contents: write
+jobs:
+  scan:
+    if: github.ref == 'refs/heads/beta33-scenic-cameras'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/scan-scenic-cameras.mjs
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/scenic-camera-scan.json
+          git diff --cached --quiet || (git commit -m "Scan official scenic camera pages" && git push)
