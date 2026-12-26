@@ -51,7 +51,7 @@ const shots=process.env.SHOTS;
   await p.locator("#sceneCard").scrollIntoViewIfNeeded();if(shots)await p.screenshot({path:shots+"/3-none.png"});
   await p.click("#sceneCard .scene-all:not(.scene-near)");assert.ok(await p.locator("#sceneList .scene-item").count() >= 126);
   await p.fill("#sceneSearch","石桌"); assert.ok(await p.locator("#sceneList .scene-item").count() >= 3,"Shizhao aliases"); await p.fill("#sceneSearch","");
-  await p.click("#sceneClose"); await p.click("#sceneCard button:has-text(\"附近影像\")"); assert.ok(await p.locator("#sceneUseGPS").isVisible(),"nearby GPS control"); await p.click("#sceneClose"); await p.click("#sceneCard .scene-all:not(.scene-near):first-of-type").catch(async()=>{await p.locator("#sceneCard .scene-all:not(.scene-near)").first().click()});
+  await p.click("#sceneClose"); await p.click("#sceneCard button:has-text(\"附近影像\")"); assert.ok(await p.locator("#sceneUseGPS").isVisible(),"nearby GPS control"); assert.equal(await p.locator("#sceneIncludeRoads").isChecked(),false); await p.locator("#sceneIncludeRoads").check(); assert.equal(await p.locator("#sceneIncludeRoads").isChecked(),true); await p.click("#sceneClose"); await p.click("#sceneCard .scene-all:not(.scene-near):first-of-type").catch(async()=>{await p.locator("#sceneCard .scene-all:not(.scene-near)").first().click()});
   await fits();if(shots)await p.screenshot({path:shots+"/4-all.png"});
   assert.ok(await p.evaluate(()=>[...document.querySelectorAll("#sceneList .scene-item")].every(e=>e.querySelector(".scene-play")||e.querySelector(".scene-pause")?.textContent)),"every camera without a player explains why");
   snapOk=true;const plays=p.locator("#sceneList .scene-play");
