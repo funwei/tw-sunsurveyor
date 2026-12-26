@@ -47,11 +47,11 @@ const shots=process.env.SHOTS;
   await pick(23.4836,121.5094,"石梯坪");await p.click("#sceneCard .scene-play");assert.match(await p.textContent("#sceneStages"),/施工，暫停提供，可能沒有畫面|直播播放中/);await p.click("#sceneCard .scene-play");
   await pick(24.1370,121.2758,"合歡山武嶺");await p.click("#sceneCard .scene-play");await p.waitForSelector("#sceneCard img");await p.waitForFunction(()=>/道路鏡頭快照/.test(document.querySelector("#sceneCard .scene-stage").textContent));
   await p.click("#sceneCard .scene-play");snapOk=false;await p.click("#sceneCard .scene-play");await p.waitForFunction(()=>/無法載入/.test(document.querySelector("#sceneCard").textContent));
-  await pick(24.5786,121.3347,"司馬庫斯");assert.equal(await p.locator("#sceneCard .scene-play,#sceneCard .scene-link").count(),0,"no camera, no button");assert.ok(await p.locator("#sceneCard .scene-all").isVisible());
+  await pick(24.5786,121.3347,"司馬庫斯");assert.equal(await p.locator("#sceneCard .scene-play,#sceneCard .scene-link").count(),0,"no camera, no button");assert.ok(await p.locator("#sceneCard .scene-all:not(.scene-near)").isVisible());
   await p.locator("#sceneCard").scrollIntoViewIfNeeded();if(shots)await p.screenshot({path:shots+"/3-none.png"});
-  await p.click("#sceneCard .scene-all");assert.equal(await p.locator("#sceneList .scene-item").count(),126);
+  await p.click("#sceneCard .scene-all:not(.scene-near)");assert.equal(await p.locator("#sceneList .scene-item").count(),126);
   await p.fill("#sceneSearch","石桌"); assert.ok(await p.locator("#sceneList .scene-item").count() >= 3,"Shizhao aliases"); await p.fill("#sceneSearch","");
-  await p.click("#sceneClose"); await p.click("#sceneCard button:has-text(\"附近影像\")"); assert.ok(await p.locator("#sceneUseGPS").isVisible(),"nearby GPS control"); await p.click("#sceneClose"); await p.click("#sceneCard .scene-all:first-of-type").catch(async()=>{await p.locator("#sceneCard .scene-all").first().click()});
+  await p.click("#sceneClose"); await p.click("#sceneCard button:has-text(\"附近影像\")"); assert.ok(await p.locator("#sceneUseGPS").isVisible(),"nearby GPS control"); await p.click("#sceneClose"); await p.click("#sceneCard .scene-all:not(.scene-near):first-of-type").catch(async()=>{await p.locator("#sceneCard .scene-all:not(.scene-near)").first().click()});
   await fits();if(shots)await p.screenshot({path:shots+"/4-all.png"});
   assert.ok(await p.evaluate(()=>[...document.querySelectorAll("#sceneList .scene-item")].every(e=>e.querySelector(".scene-play")||e.querySelector(".scene-pause")?.textContent)),"every camera without a player explains why");
   snapOk=true;const plays=p.locator("#sceneList .scene-play");
@@ -66,7 +66,7 @@ const shots=process.env.SHOTS;
   const media=()=>p.locator("#sceneCard iframe,#sceneCard img,#sceneDialog iframe,#sceneDialog img").count();
   const hidden=()=>p.evaluate(()=>{Object.defineProperty(document,"hidden",{value:true,configurable:true});document.dispatchEvent(new Event("visibilitychange"));delete document.hidden;document.dispatchEvent(new Event("visibilitychange"))});
   const startCard=async()=>{await pick(24.5786,121.3347,"司馬庫斯");await pick(22.3758,120.9083,"多良車站");await p.locator("#sceneCard .scene-play").evaluate(b=>b.click())};
-  const startList=async()=>{await pick(22.3758,120.9083,"多良車站");await p.evaluate(()=>{const d=document.querySelector("#sceneDialog");if(!d.open)document.querySelector("#sceneCard .scene-all").click()});await p.locator("#sceneList .scene-play").first().evaluate(b=>b.click())};
+  const startList=async()=>{await pick(22.3758,120.9083,"多良車站");await p.evaluate(()=>{const d=document.querySelector("#sceneDialog");if(!d.open)document.querySelector("#sceneCard .scene-all:not(.scene-near)").click()});await p.locator("#sceneList .scene-play").first().evaluate(b=>b.click())};
   for(const [where,start] of [["card",startCard],["list",startList]]){
    const before=embeds.length+snaps.length;
    for(const [how,act] of [["spot change",()=>pick(23.4182,120.6698,"二延平步道隙頂")],["page change",()=>p.evaluate(()=>readTab("map"))],["background",hidden],["pagehide",()=>p.evaluate(()=>dispatchEvent(new Event("pagehide")))]]){
@@ -89,8 +89,8 @@ const shots=process.env.SHOTS;
    await p.setViewportSize({width:w,height:h});await pick(23.4182,120.6698,"二延平步道隙頂");
    await p.evaluate(()=>readSize("20"));await p.click("#sceneCard .scene-play");await p.waitForTimeout(80);await fits();
    if(shots)await p.screenshot({path:shots+`/6-${w}.png`});
-   await p.locator("#sceneCard .scene-all").scrollIntoViewIfNeeded();await p.waitForTimeout(250); // let cross-origin frame hit-testing settle
-   await p.click("#sceneCard .scene-all");await fits();if(shots)await p.screenshot({path:shots+`/7-${w}.png`});await p.click("#sceneClose");
+   await p.locator("#sceneCard .scene-all:not(.scene-near)").scrollIntoViewIfNeeded();await p.waitForTimeout(250); // let cross-origin frame hit-testing settle
+   await p.click("#sceneCard .scene-all:not(.scene-near)");await fits();if(shots)await p.screenshot({path:shots+`/7-${w}.png`});await p.click("#sceneClose");
    await pick(24.5786,121.3347,"司馬庫斯");
   }
   // Faults mark themselves and clear themselves.
