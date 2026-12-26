@@ -220,7 +220,7 @@
   function row(cam) {
     const wrap = make("div", "scene-item"), line = make("div", "scene-row"), text = make("div", "scene-text");
     const stage = make("div", "scene-stage"); stage.hidden = true;
-    text.append(make("b", "", cam.name), make("span", "", cam.county + "・" + cam.agency));
+    text.append(make("b", "", cam.name), make("span", "", cam.county + "・" + cam.agency + (cam.distanceLabel ? "・" + cam.distanceLabel : "")));
     // 不能直接看、暫停或故障的，一律說明原因；恢復後自動消失。
     const why = make("span", "scene-pause", reason(cam));
     why.dataset.cam = keyOf(cam); why.hidden = !why.textContent;
@@ -270,7 +270,7 @@
     const list = byId("sceneList"), q = byId("sceneSearch").value.trim().replace(/台/g, "臺").toLowerCase();
     stop();
     const matches = c => !q || (c.name + c.county + c.agency + (c.aliases || "")).replace(/台/g, "臺").toLowerCase().includes(q);
-    const found = nearby ? nearList().filter(x => matches(x.cam)).map(x => ({...x.cam, name:x.cam.name+" · "+(x.approximate ? "約 " : "")+x.km.toFixed(1)+" km"})) :
+    const found = nearby ? nearList().filter(x => matches(x.cam)).map(x => ({...x.cam, distanceLabel:(x.approximate ? "約 " : "")+x.km.toFixed(1)+" km"})) :
       CAMS.filter(c => (region === "all" || c.region === region) && matches(c));
     const rank = c => faultAt(c) || c.fault || c.pause ? 2 : kind(c) === "page" ? 1 : 0;
     if (!nearby) found.sort((a,b) => rank(a)-rank(b));
@@ -280,6 +280,7 @@
     list.scrollTop = 0;
   }
   function openNearby() {
+    byId("sceneSearch").value = "";
     nearby = true; origin = planner.spot ? [planner.spot.lat, planner.spot.lon] : null;
     openAll();
     if (!roadLoad) roadLoad = fetch("./data/thb-cameras.json").then(r => { if (!r.ok) throw Error(); return r.json(); }).then(d => { roadData = Array.isArray(d) ? d : []; }).catch(() => { roadLoad = null; }).finally(() => { if (nearby && byId("sceneDialog").open) renderList(); });
