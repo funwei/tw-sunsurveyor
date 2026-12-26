@@ -255,7 +255,7 @@
   }
   function nearList() {
     if (!origin) return [];
-    const known = CAMS.filter(c => c.spot).map(c => ({cam:c, pos:c.spot}));
+    const known = CAMS.filter(c => c.spot || c.area).map(c => ({cam:c, pos:c.spot || c.area, approximate:!c.spot}));
     const urls = new Set(CAMS.filter(c => c.image).map(c => new URL(c.image).href));
     for (const r of roadData || []) {
       if (!Array.isArray(r) || !Number.isFinite(r[0]) || !Number.isFinite(r[1])) continue;
@@ -270,7 +270,7 @@
     const list = byId("sceneList"), q = byId("sceneSearch").value.trim().replace(/台/g, "臺").toLowerCase();
     stop();
     const matches = c => !q || (c.name + c.county + c.agency + (c.aliases || "")).replace(/台/g, "臺").toLowerCase().includes(q);
-    const found = nearby ? nearList().filter(x => matches(x.cam)).map(x => ({...x.cam, name:x.cam.name+" · "+x.km.toFixed(1)+" km"})) :
+    const found = nearby ? nearList().filter(x => matches(x.cam)).map(x => ({...x.cam, name:x.cam.name+" · "+(x.approximate ? "約 " : "")+x.km.toFixed(1)+" km"})) :
       CAMS.filter(c => (region === "all" || c.region === region) && matches(c));
     const rank = c => faultAt(c) || c.fault || c.pause ? 2 : kind(c) === "page" ? 1 : 0;
     if (!nearby) found.sort((a,b) => rank(a)-rank(b));
