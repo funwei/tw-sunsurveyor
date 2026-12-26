@@ -40,7 +40,7 @@ https://raw.githack.com/funwei/tw-sunsurveyor/beta33-scenic-cameras/index.html
 | iOS 版本／日期 | 待填 |
 | 二延平：YouTube 直播在頁內播放 | 待驗收 |
 | 多良：YouTube 直播在頁內播放 | iPhone 的非 Safari 瀏覽器（介面似 Chrome）通過，2026-12-26 20:27，擁有者截圖；**Safari 待驗收** |
-| 武嶺：公路局快照出現 | 待驗收 |
+| 武嶺：公路局快照出現 | 待驗收（2026-12-26 21:25 擁有者在 iPhone Safari 截圖中，已有公路局快照成功顯示，但看不出是哪一處） |
 | 切到背景再回來，影像已關閉 | 待驗收 |
 | 按「關閉」後影像消失 | 待驗收 |
 | 播不出來時「官方頁」可開啟 | 待驗收 |

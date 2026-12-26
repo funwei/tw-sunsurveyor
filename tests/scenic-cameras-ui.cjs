@@ -48,6 +48,7 @@ const shots=process.env.SHOTS;
   await p.locator("#sceneCard").scrollIntoViewIfNeeded();if(shots)await p.screenshot({path:shots+"/3-none.png"});
   await p.click("#sceneCard .scene-all");assert.equal(await p.locator("#sceneList .scene-item").count(),120);
   await fits();if(shots)await p.screenshot({path:shots+"/4-all.png"});
+  assert.ok(await p.evaluate(()=>[...document.querySelectorAll("#sceneList .scene-item")].every(e=>e.querySelector(".scene-play")||e.querySelector(".scene-pause")?.textContent)),"every camera without a player explains why");
   snapOk=true;const plays=p.locator("#sceneList .scene-play");
   await plays.nth(0).click();await plays.nth(1).click();await p.waitForTimeout(100);assert.equal(await p.locator("#sceneList iframe,#sceneList img").count(),1,"one player at a time");
   if(shots)await p.screenshot({path:shots+"/5-allplay.png"});

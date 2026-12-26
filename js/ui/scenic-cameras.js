@@ -121,7 +121,8 @@
     const wrap = make("div", "scene-item"), line = make("div", "scene-row"), text = make("div", "scene-text");
     const stage = make("div", "scene-stage"); stage.hidden = true;
     text.append(make("b", "", cam.name), make("span", "", cam.county + "・" + cam.agency));
-    if (cam.pause) text.append(make("span", "scene-pause", cam.pause));
+    // 不能直接看的，一律說明原因。
+    if (kind(cam) === "page") text.append(make("span", "scene-pause", cam.pause || "官方頁未嵌入影片，請開官方頁"));
     line.append(text, actions(cam, stage));
     wrap.append(line, stage);
     return wrap;
