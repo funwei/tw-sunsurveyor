@@ -50,6 +50,8 @@ const shots=process.env.SHOTS;
   await pick(24.5786,121.3347,"司馬庫斯");assert.equal(await p.locator("#sceneCard .scene-play,#sceneCard .scene-link").count(),0,"no camera, no button");assert.ok(await p.locator("#sceneCard .scene-all").isVisible());
   await p.locator("#sceneCard").scrollIntoViewIfNeeded();if(shots)await p.screenshot({path:shots+"/3-none.png"});
   await p.click("#sceneCard .scene-all");assert.equal(await p.locator("#sceneList .scene-item").count(),126);
+  await p.fill("#sceneSearch","石桌"); assert.ok(await p.locator("#sceneList .scene-item").count() >= 3,"Shizhao aliases"); await p.fill("#sceneSearch","");
+  await p.click("#sceneClose"); await p.click("#sceneCard button:has-text(\"附近影像\")"); assert.ok(await p.locator("#sceneUseGPS").isVisible(),"nearby GPS control"); await p.click("#sceneClose"); await p.click("#sceneCard .scene-all:first-of-type").catch(async()=>{await p.locator("#sceneCard .scene-all").first().click()});
   await fits();if(shots)await p.screenshot({path:shots+"/4-all.png"});
   assert.ok(await p.evaluate(()=>[...document.querySelectorAll("#sceneList .scene-item")].every(e=>e.querySelector(".scene-play")||e.querySelector(".scene-pause")?.textContent)),"every camera without a player explains why");
   snapOk=true;const plays=p.locator("#sceneList .scene-play");
