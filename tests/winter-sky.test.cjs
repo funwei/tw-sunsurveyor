@@ -1,0 +1,33 @@
+const {test}=require("node:test"),assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm");
+const {winterBandPosition,winterBandWindow,winterMonthWindows,skyQualityKey,parseSkyQuality}=require("../js/photo/winter-sky.js");
+const c=vm.createContext({});
+vm.runInContext("const RAD=Math.PI/180,DEG=180/Math.PI;"+fs.readFileSync("js/map/astronomy.js","utf8"),c);
+const astro=vm.runInContext("({raDecToAltAz,toJulianDate,getSunPosition,getMoonPosition})",c);
+const positions=(lat,lon,t)=>{
+ const sun=astro.getSunPosition(lat,lon,t).alt,moon=astro.getMoonPosition(lat,lon,t).alt;
+ return {sun,moon,band:sun<=-18&&moon<=-1?winterBandPosition(lat,lon,t,astro.raDecToAltAz,astro.toJulianDate):[]};
+};
+test("galactic band coordinates and finite horizontal positions",()=>{
+ let args=[];winterBandPosition(25,121,new Date(),(ra,dec)=>{args.push([ra,dec]);return {alt:0,az:0}},()=>0);
+ assert.equal(args.length,9);assert.ok(Math.abs(args[4][0]-86.4)<1);assert.ok(Math.abs(args[4][1]-28.94)<1);
+});
+test("requires darkness, moon below horizon and contiguous band",()=>{
+ const band=[1,2,3].map(()=>({alt:25,az:90}));
+ const run=(sun,moon,b)=>winterBandWindow(25,121,new Date(),()=>({sun,moon,band:b}));
+ assert.ok(run(-18,-1,band));assert.equal(run(-17,-1,band),null);assert.equal(run(-18,0,band),null);
+ assert.equal(run(-18,-1,[band[0],{alt:0},...band.slice(1)]),null);
+});
+test("Taiwan winter windows satisfy constraints and reject invalid month",()=>{
+ const rows=winterMonthWindows(25.04,121.56,"2027-01",positions);
+ assert.ok(rows.length>0);
+ for(const row of rows)for(const w of row.windows){
+  assert.ok(w.end>w.start&&w.end<1440);
+  const t=new Date(Date.parse(row.date+"T00:00:00+08:00")+w.start*60000);
+  assert.ok(winterBandWindow(25.04,121.56,t,positions));
+ }
+ assert.deepEqual(winterMonthWindows(25,121,"2027-13",positions),[]);
+});
+test("sky quality is optional and location-specific",()=>{
+ assert.equal(parseSkyQuality("0"),null);assert.equal(parseSkyQuality(null),null);assert.equal(parseSkyQuality("3"),3);
+ assert.notEqual(skyQualityKey(25,121),skyQualityKey(25.01,121));
+});
