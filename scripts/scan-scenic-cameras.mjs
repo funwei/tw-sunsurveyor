@@ -22,7 +22,7 @@ for (const c of cams) {
   const r = await get(c.page);
   row.http = r.status; if (r.error) row.error = r.error;
   const html = r.body.replace(/&amp;/g, "&");
-  row.frames = [...new Set([...html.matchAll(/<(?:iframe|video|source|embed)[^>]*?\ssrc\s*=\s*["']([^"']+)["']/gi)].map(m => m[1]))].slice(0, 8);
+  row.frames = [...new Set([...html.matchAll(/<(?:iframe|video|source|embed)[^>]*?\ssrc\s*=\s*["']([^"']+)["']/gi)].map(m => m[1].split("?")[0]))].filter(u => !/google\.com\/maps/.test(u)).slice(0, 8);
   row.youtube = [...new Set([...html.matchAll(/(?:youtube(?:-nocookie)?\.com\/(?:embed\/|live\/|watch\?v=)|youtu\.be\/)([\w-]{11})(?![\w-])/g)].map(m => m[1]))];
   row.videos = [];
   for (const id of row.youtube.slice(0, 6)) {
