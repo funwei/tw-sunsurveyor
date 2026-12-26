@@ -218,3 +218,13 @@ test("private browser distinguishes upstream CWA authorization from login failur
     await assert.rejects(run('fetchCwaDataset("F-D0047-063")'),expected);
   }
 });
+
+test("town forecast revalidates on demand during the delayed open-data publication window",()=>{
+  const at=h=>Date.parse("2026-12-26T"+h+":00+08:00");
+  assert.equal(ctx.cwaWeekExpiry(at("05:20"),at("05:20")),at("05:30"));
+  assert.equal(ctx.cwaWeekExpiry(at("05:29"),at("05:30")),at("05:45"));
+  assert.equal(ctx.cwaWeekExpiry(at("05:30"),at("05:30")),at("05:45"));
+  assert.equal(ctx.cwaWeekExpiry(at("06:14"),at("06:14")),at("06:29"));
+  assert.equal(ctx.cwaWeekExpiry(at("06:44"),at("06:44")),at("06:59"));
+  assert.equal(ctx.cwaWeekExpiry(at("06:45"),at("06:45")),at("11:30"));
+});

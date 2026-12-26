@@ -98,6 +98,17 @@ function nextCwaIssue(ms) {
     offset = 12600000; // 05:30 / 11:30 / 17:30 / 23:30 Asia/Taipei
   return (Math.floor((ms - offset) / cycle) + 1) * cycle + offset;
 }
+function cwaWeekExpiry(requestedAt, received) {
+  const next = nextCwaIssue(received);
+  const last = next - 21600000;
+  // The open-data update can lag the scheduled bulletin (e.g. 05:30 → 06:14).
+  // With no verified issue timestamp, keep an on-demand revalidation window.
+  // Do not start any polling or extra background requests.
+  const graceEnd = last + 75 * 60000;
+  if (requestedAt < last || received < graceEnd)
+    return Math.min(next, received + 15 * 60000);
+  return next;
+}
 async function loadCwaWeekForecast(spot, signal) {
   if(signal.aborted)return;
   const epoch = stationEpoch;
@@ -108,10 +119,11 @@ async function loadCwaWeekForecast(spot, signal) {
     if (other.startsWith("F-D0047-") && other !== id && other !== MARINE_DATASET) job.controller.abort();
   let entry = weeks.get(id);
   if (!entry || Date.now() >= entry.expires) {
+    const requestedAt = Date.now();
     const list = await fetchCwaDataset(id);
     if (signal.aborted || epoch !== stationEpoch) return;
     const received = Date.now();
-    entry = { list, received, expires: nextCwaIssue(received) };
+    entry = { list, received, expires: cwaWeekExpiry(requestedAt, received) };
     weeks.set(id, entry);
   }
   if (!entry.list.some((l) => l.county === county && l.locationName === town))
