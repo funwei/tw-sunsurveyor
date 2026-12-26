@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   <link rel="stylesheet" href="./css/base.css?v=20261220layer">
-<link rel="stylesheet" href="./css/mobile-reader.css?v=20261222rollbackcamera">
+<link rel="stylesheet" href="./css/mobile-reader.css?v=20261225cloud2">
 <link rel="stylesheet" href="./css/overlays.css?v=20261220cctv"><link rel="stylesheet" href="./css/outlook.css?v=20261220railnotice"><link rel="stylesheet" href="./css/map-controls.css?v=20261220layer"></head>
 <body class="mobile-tab-map spot-map-wide">
 
@@ -20,6 +20,7 @@
     <section class="split-summary" aria-label="所選時段氣象摘要">
       <strong id="compactSpot">目前機位</strong>
       <div class="compact-state" id="compactForecastState">預報尚未載入</div>
+      <div class="compact-total">總雲量<b id="compactTotal">–%</b><span id="compactVerdict" data-color="gray">資料不足</span></div>
       <div class="split-metrics">
         <div>低雲<b id="compactLow">—</b></div><div>中雲<b id="compactMid">—</b></div><div>高雲<b id="compactHigh">—</b></div>
         <div>雨率<b id="compactRain">—</b></div><div>風速<b id="compactWind">—</b></div><div>能見度<b id="compactVisibility">—</b></div>
@@ -794,7 +795,8 @@
 <script src="./js/map/cctv.js?v=20261220tdx"></script>
 <script src="./js/photo/advanced-weather.js?v=20261220advanced"></script>
 <script src="./js/ui/advanced-weather.js?v=20261220windheight"></script>
-<script src="./js/ui/reader.js?v=20261225v1"></script>
+<script src="./js/photo/cloud-verdict.js?v=20261226cloud"></script>
+<script src="./js/ui/reader.js?v=20261226cloud"></script>
 <dialog id="frame" aria-label="取景構圖">
  <header><strong>取景構圖</strong><button id="frame-close">關閉</button></header>
  <div id="frame-title"></div>
@@ -836,7 +838,7 @@
 <script src="./js/photo/outlook-data.js?v=20261219outlook2"></script>
 <script src="./js/data/outlines.js?v=20261219ui"></script>
 <script src="./js/ui/outlook.js?v=20261220calendarintegrity"></script>
-<script src="./js/app/main.js?v=20261222demguard"></script>
+<script src="./js/app/main.js?v=20261225cloud2"></script>
 <script src="./js/ui/framing.js?v=20261219ui"></script>
 </body>
 </html>

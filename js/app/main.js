@@ -437,8 +437,9 @@ function renderHourlyWeather(cacheOnly=false) {
     const low=remoteWxData.cloud_cover_low?.[rIdx],high=remoteWxData.cloud_cover_high?.[rIdx];
     if(validPhotoWeatherValue("cloud_cover_low",low))remLow=low;
     const remHigh=validPhotoWeatherValue("cloud_cover_high",high)?high:null;
-    if(rIdx!==-1&&(remLow!==null||remHigh!==null)){
-      probeValue.textContent = `低雲 ${remLow===null?"—":remLow+"%"} / 高雲 ${remHigh===null?"—":remHigh+"%"}`;
+    if(rIdx!==-1){
+      probeValue.textContent = CloudVerdict.layers(CloudVerdict.atTime(remoteWxData,dateStr+"T"+hh+":00"));
+      if(probeValue.textContent.includes("–%"))probeValue.textContent+="（缺資料）";
       if(remLow!==null)probeValue.style.color = remLow < 20 ? "#34d399" : (remLow >= 65 ? "#f87171" : "#fbbf24");
     }else probeValue.textContent="所選時段缺資料";
   }else if(probe)probeValue.textContent="此方向無有效快取，可手動重抓";
