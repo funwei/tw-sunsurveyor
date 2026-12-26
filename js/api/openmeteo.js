@@ -1,4 +1,33 @@
 // 機位與光路的模式預報、限流與備援。
+// 氣膠（CAMS 模式，Open-Meteo 空氣品質 API）為可選欄位：取得失敗時不影響主預報。
+const AEROSOL_API = "https://air-quality-api.open-meteo.com/v1/air-quality";
+// Pure: copies AOD and PM2.5 onto the forecast time axis; missing hours stay null.
+function alignAerosolToHourly(hourly, json) {
+  const times = json?.hourly?.time, aod = json?.hourly?.aerosol_optical_depth, pm = json?.hourly?.pm2_5;
+  if (!Array.isArray(hourly?.time) || !Array.isArray(times)) return false;
+  const index = new Map(times.map((t, i) => [t, i]));
+  const pick = (values) => hourly.time.map(t => {
+    const i = index.get(t);
+    return i === undefined || !Number.isFinite(values?.[i]) ? null : values[i];
+  });
+  hourly.aerosol_optical_depth = pick(aod);
+  hourly.pm2_5 = pick(pm);
+  return true;
+}
+// Best effort: never throws, never touches the Open-Meteo cooldown used by the main forecast.
+async function attachAerosolToHourly(hourly, lat, lon) {
+  try {
+    const controller = new AbortController();
+    const tid = setTimeout(() => controller.abort(), 5000);
+    const url = `${AEROSOL_API}?latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}&hourly=aerosol_optical_depth,pm2_5&forecast_days=7&timezone=Asia%2FTaipei`;
+    const response = await fetch(url, { signal: controller.signal, cache: "no-store" });
+    clearTimeout(tid);
+    if (!response.ok) return false;
+    return alignAerosolToHourly(hourly, await response.json());
+  } catch {
+    return false;
+  }
+}
 async function loadCompareOpenMeteo(spot, force = false, signal) {
   const key = compareSpotKey(spot);
   const cached = spotWeekCache.get(key);
@@ -16,6 +45,7 @@ async function loadCompareOpenMeteo(spot, force = false, signal) {
   const json = await safeOpenMeteoFetch(url, 10000, signal);
   signal?.throwIfAborted();
   const hourly=normalizeOpenMeteo(json,spot.lat,spot.lon);
+  await attachAerosolToHourly(hourly,spot.lat,spot.lon);
   const result = {hourly,receivedAt:hourly._received,latitude:json.latitude,longitude:json.longitude,timezone:json.timezone};
   spotWeekCache.delete(key);
   spotWeekCache.set(key, result);
@@ -154,6 +184,7 @@ async function fetchHourlyWithFallback(lat, lon, {force=false,targetHour=null}={
         const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(3)}&longitude=${lon.toFixed(3)}&hourly=temperature_2m,relative_humidity_2m,dew_point_2m,precipitation_probability,cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,visibility,wind_speed_10m,wind_direction_10m,weather_code,wind_gusts_10m,precipitation&daily=weather_code&forecast_days=7&timezone=Asia%2FTaipei&models=ecmwf_ifs&temperature_unit=celsius&wind_speed_unit=kmh&precipitation_unit=mm`;
         const json = await safeOpenMeteoFetch(url, 7500);
         const hourly=normalizeOpenMeteo(json,lat,lon);
+        await attachAerosolToHourly(hourly,lat,lon);
         wxCache.set(cacheKey,hourly);
         savePersistentCache(STORAGE_KEY_WX_CACHE,wxCache,25);
         return hourly;

@@ -180,7 +180,7 @@ test("IFS day coverage expires consistently across display, point and compare ca
   assert.equal(run("wxCache.has(weatherPointKey(25,121))"),false);
   assert.equal(run("validStoredWeather(weatherPointKey(25,121),old)"),false);
   c.isBrowserOnline=false;
-  c.fetch=async()=>{calls++;return Response.json(f(25,121,"2026-12-22"))};
+  c.fetch=async(url)=>{if(String(url).includes("air-quality"))return new Response("{}",{status:500});calls++;return Response.json(f(25,121,"2026-12-22"))};
   await assert.rejects(run("fetchHourlyWithFallback(25,121)"),/離線/);
   await assert.rejects(run("loadCompareOpenMeteo({lat:25,lon:121})"),/離線/);
   assert.equal(calls,0);

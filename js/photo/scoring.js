@@ -51,6 +51,12 @@ function computePhotographyScore(hourlyData, dateStr, hh, elev, remLow = null, s
   const cHigh = value("cloud_cover_high");
   const windSpd = value("wind_speed_10m");
   const windDir = value("wind_direction_10m");
+  // Optional aerosol optical depth (CAMS). Missing values are unknown, not zero.
+  const aodRaw = hourlyData.aerosol_optical_depth?.[idx];
+  const aod = Number.isFinite(aodRaw) && aodRaw >= 0 && aodRaw <= 10 ? aodRaw : null;
+  // Heuristic haze penalties above AOD 0.25; thresholds are not calibrated.
+  const hazeFire = aod === null ? 0 : Math.max(0, Math.min(10, (aod - 0.25) * 40));
+  const hazeAstro = aod === null ? 0 : Math.max(0, Math.min(15, (aod - 0.25) * 60));
 
   const spread = Math.max(0, temp - dew);
   const lclAboveGround = spread * 125;
@@ -63,6 +69,7 @@ function computePhotographyScore(hourlyData, dateStr, hh, elev, remLow = null, s
   else fireScore -= 10;
   if (cMid >= 15 && cMid <= 50) fireScore += 10;
   fireScore -= cLow * 0.45;
+  fireScore -= hazeFire;
   if (remLow !== null && Number.isFinite(remLow)) {
     if (remLow < 20) fireScore += 20;
     else if (remLow >= 65) fireScore -= 35;
@@ -89,6 +96,7 @@ function computePhotographyScore(hourlyData, dateStr, hh, elev, remLow = null, s
   let astroScore = 95 - cLow * 0.85 - cMid * 0.55 - cHigh * 0.25;
   if (moonAlt > 0) astroScore -= (moonIllum * 0.45);
   if (gcAlt > 5) astroScore += 8;
+  astroScore -= hazeAstro;
   if (pop >= 40) astroScore -= 35;
   astroScore = Math.max(0, Math.min(99, Math.round(astroScore)));
 
@@ -138,6 +146,8 @@ function computePhotographyScore(hourlyData, dateStr, hh, elev, remLow = null, s
   }
   if (windSpd >= 25) verdict += ` 💨 風速 ${windSpd} km/h，長焦/長曝請降低腳架重心。`;
   if (seaScore === null) verdict += " 海拔未取得，雲海評分暫缺。";
+  if (aod === null) verdict += " 氣膠資料未取得，未納入霾的影響。";
+  else if (aod > 0.4) verdict += ` 氣膠光學厚度 ${aod.toFixed(2)}，霾較重，色彩與能見度可能下降（經驗門檻）。`;
   return { score: mainScore, fireScore, seaScore, astroScore, tag, verdict, color, isFog, dataValid: true };
 }
 
