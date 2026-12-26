@@ -191,7 +191,7 @@
         <span id="legendGc">—</span><span class="astro-legend-state" id="legendGcState"></span>
       </button>
     </details>
-<div id="readMoon" class="readCard"></div><section class="readCard" id="moonlessCalendar"><h3 style="font-size:20px">當月無月光銀河</h3><p style="font-size:15px;color:#cbd5e1">天文條件：太陽 ≤ −18°、月亮 ≤ −1°、銀心 ≥ 10°。每 5 分鐘取樣，按時段切換機位日期時間。有完整逐時預報才評 80 分門檻；未評估光害與地形，仍需現場確認。</p><button type="button" class="readerBtn" onclick="recordNightValidation()">暫存所選銀河整點預報</button><div id="validationNightStatus" class="readMeta" role="status"></div><div class="moonless-results"></div></section>    <div class="section-title">☀️🌙🌌 當日詳細天文時刻</div>
+<div id="readMoon" class="readCard"></div><section class="readCard" id="moonlessCalendar"><h3 style="font-size:20px">當月無月光銀河</h3><p style="font-size:15px;color:#cbd5e1">天文條件：太陽 ≤ −18°、月亮 ≤ −1°、銀心 ≥ 10°。每 5 分鐘取樣，按時段切換機位日期時間。有完整逐時預報才評 80 分門檻；未評估光害與地形，仍需現場確認。</p><div class="moonless-results"></div></section>    <div class="section-title">☀️🌙🌌 當日詳細天文時刻</div>
     <div class="grid-2">
       <div class="stat-card">
         <div class="stat-label">🌅 海平面日出 / 🌇 日落</div>
@@ -235,21 +235,6 @@
     </div>
 </section>
 <section data-page="photo"><button type="button" class="outlook-open">全台拍攝條件地圖　火燒雲・雲海 ↗</button>
-<details id="validationPanel" class="readCard" ontoggle="renderValidationJournal()">
-  <summary>私密出景驗證紀錄</summary>
-  <p class="readMeta">在全台拍攝條件地圖或無月光銀河日曆暫存預報，時段結束後可選填觀察結果；未到場且無可信觀測請選「無法確認」。只記錄預設機位、預報與觀察選項，不含 GPS、相片或金鑰。</p>
-  <p class="readMeta">預報取得、保存與觀測登記均採台灣時間。來源未提供模式發報時間；觀測登記時間並非現場實際觀測時間。</p>
-  <p class="readMeta">本頁記憶體暫存，重新整理即清空。需要保留時請匯出 JSON，自行妥善保存；檔案未加密，不會自動上傳或同步。</p>
-  <div class="validation-tools">
-    <button id="validationExport" class="readerBtn" type="button" disabled onclick="exportValidationJournal()">匯出 JSON</button>
-    <label class="readerBtn">匯入 JSON<input id="validationImport" type="file" accept=".json,application/json" onchange="importValidationJournal(this)"></label>
-  </div>
-  <div id="validationStatus" class="readMeta" role="status"></div><div id="validationCount" class="readMeta"></div><details class="readCard">
-    <summary>預報與實際觀測對照</summary>
-    <p class="readMeta">每機位、時段、題材及來源只統計最早保存的一份預報，未登記不以未出景計。按預報取得時間距時段開始的提前量分為 24 小時內及超過 24 小時（非保存時間、非模式發報時間）；有風險者另列。80 分為對照門檻，不是出景機率。兩來源可能來自同一場景，勿合計；自願抽樣不能當成整體準確率。</p>
-    <div id="validationSummary" aria-live="polite"></div>
-  </details><div id="validationRows"></div>
-</details>
 <details class="map-fire-panel" id="mapFirePanel" ontoggle="onFirePanelToggle()">
       <summary>火燒雲｜出發前預估</summary>
       <div class="map-fire-body">
@@ -850,8 +835,6 @@
 </dialog>
 <script src="./js/photo/outlook-data.js?v=20261219outlook2"></script>
 <script src="./js/data/outlines.js?v=20261219ui"></script>
-<script src="./js/photo/validation.js?v=20261222observation"></script>
-<script src="./js/ui/validation.js?v=20261222observation"></script>
 <script src="./js/ui/outlook.js?v=20261220calendarintegrity"></script>
 <script src="./js/app/main.js?v=20261222demguard"></script>
 <script src="./js/ui/framing.js?v=20261219ui"></script>
