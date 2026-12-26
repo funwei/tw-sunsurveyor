@@ -128,7 +128,7 @@ const SCENIC_CAMERAS = [
   {"name": "北寮摩西分海", "county": "澎湖縣", "region": "island", "agency": "澎湖國家風景區管理處", "page": "https://www.taiwan.net.tw/m1.aspx?sNo=0042331&uid=24232", "video": "YNCc2Xb3Ahk", "spot": [23.5758, 119.6872]},
   {"name": "134高地", "county": "金門縣", "region": "island", "agency": "頁面未標示", "page": "https://www.taiwan.net.tw/m1.aspx?sNo=0042331&uid=25701", "video": "-srNHTE-Nf0"},
   {"name": "建功嶼", "county": "金門縣", "region": "island", "agency": "頁面未標示", "page": "https://www.taiwan.net.tw/m1.aspx?sNo=0042331&uid=25646", "video": "uh_yNAE01w8"},
-  {"name": "南竿鐵堡", "county": "連江縣", "region": "island", "agency": "馬祖國家風景區管理處", "page": "https://www.taiwan.net.tw/m1.aspx?sNo=0042331&uid=29715", "video": "0JpPVzxCxJM"}
+  {"name": "南竿鐵堡", "county": "連江縣", "region": "island", "agency": "馬祖國家風景區管理處", "page": "https://www.taiwan.net.tw/m1.aspx?sNo=0042331&uid=29715", "video": "0JpPVzxCxJM"},
   {"name":"擎天崗草原","county":"臺北市","region":"north","agency":"陽明山國家公園管理處","page":"https://www.youtube.com/watch?v=6HeYP46CMgg","video":"6HeYP46CMgg","sourceType":"youtube"},
   {"name":"冷水坑停車場","county":"臺北市","region":"north","agency":"陽明山國家公園管理處","page":"https://www.youtube.com/watch?v=GB64WeZZQPQ","video":"GB64WeZZQPQ","sourceType":"youtube"},
   {"name":"小油坑停車場","county":"臺北市","region":"north","agency":"陽明山國家公園管理處","page":"https://www.youtube.com/watch?v=kKD-ZBLs8-4","video":"kKD-ZBLs8-4","sourceType":"youtube"},
