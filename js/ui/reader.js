@@ -172,7 +172,7 @@ function renderCompactWeather(w,date,clock){
  const verdict=compactCloudVerdict(w,date,clock,far);
  rd("compactTotal").textContent=CloudVerdict.pct(local?.cloud_cover);
  const tag=rd("compactVerdict");
- tag.textContent=verdict.label+(probe?"（"+(probe.phase==="rise"?"日出":"日落")+" 50 km 初篩 · "+verdict.times.map(t=>t.startsWith(date)?t.slice(11):"隔日 "+t.slice(11)).join("／")+"）":"");
+ tag.textContent=verdict.label+(probe?"（"+(probe.phase==="rise"?"日出":"日落")+" 50km初篩 · "+verdict.times.map(t=>t.startsWith(date)?t.slice(11):"隔日 "+t.slice(11)).join("／")+"）":"");
  if(tag.dataset)tag.dataset.color=verdict.color;
  rd("compactVisibility").textContent=visibilityKmText(valid?w.visibility?.[i]:null);
 }
