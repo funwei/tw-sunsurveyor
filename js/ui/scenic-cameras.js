@@ -255,9 +255,10 @@
   }
   function nearList() {
     if (!origin) return [];
-    const known = CAMS.filter(c => c.spot || c.area).map(c => ({cam:c, pos:c.spot || c.area, approximate:!c.spot}));
+    const includeRoads = byId("sceneIncludeRoads").checked;
+    const known = CAMS.filter(c => (c.spot || c.area) && (includeRoads || !c.image)).map(c => ({cam:c, pos:c.spot || c.area, approximate:!c.spot}));
     const urls = new Set(CAMS.filter(c => c.image).map(c => new URL(c.image).href));
-    for (const r of roadData || []) {
+    for (const r of includeRoads ? roadData || [] : []) {
       if (!Array.isArray(r) || !Number.isFinite(r[0]) || !Number.isFinite(r[1])) continue;
       let u; try { u = new URL(r[2]); } catch { continue; }
       if (u.protocol !== "https:" || !/^cctv-ss\d+\.thb\.gov\.tw$/.test(u.hostname) || !u.pathname.endsWith("/snapshot") || urls.has(u.href)) continue;
@@ -275,7 +276,7 @@
     const rank = c => faultAt(c) || c.fault || c.pause ? 2 : kind(c) === "page" ? 1 : 0;
     if (!nearby) found.sort((a,b) => rank(a)-rank(b));
     const down = found.filter(c => rank(c) === 2).length;
-    byId("sceneCount").textContent = found.length ? found.length + " 處，" + found.filter(c => rank(c) === 0).length + " 處可直接看" + (down ? "，" + down + " 處故障或暫停" : "") : nearby && roadLoad && !roadData ? "附近道路鏡頭載入中或暫時無法取得。" : "找不到符合的鏡頭，換個地名試試。";
+    byId("sceneCount").textContent = found.length ? found.length + " 處，" + found.filter(c => rank(c) === 0).length + " 處可直接看" + (down ? "，" + down + " 處故障或暫停" : "") : nearby && roadLoad && !roadData ? "附近道路鏡頭載入中或暫時無法取得。" : nearby ? "附近沒有符合的景觀鏡頭，可勾選包含道路快照。" : "找不到符合的鏡頭，換個地名試試。";
     list.replaceChildren(...found.map(row));
     list.scrollTop = 0;
   }
@@ -283,7 +284,12 @@
     byId("sceneSearch").value = "";
     nearby = true; origin = planner.spot ? [planner.spot.lat, planner.spot.lon] : null;
     openAll();
-    if (!roadLoad) roadLoad = fetch("./data/thb-cameras.json").then(r => { if (!r.ok) throw Error(); return r.json(); }).then(d => { roadData = Array.isArray(d) ? d : []; }).catch(() => { roadLoad = null; }).finally(() => { if (nearby && byId("sceneDialog").open) renderList(); });
+    byId("sceneIncludeRoads").checked = false;
+    renderList();
+  }
+  function loadNearbyRoads() {
+    if (!byId("sceneIncludeRoads").checked || roadLoad) return;
+    roadLoad = fetch("./data/thb-cameras.json").then(r => { if (!r.ok) throw Error(); return r.json(); }).then(d => { roadData = Array.isArray(d) ? d : []; }).catch(() => { roadLoad = null; }).finally(() => { if (nearby && byId("sceneDialog").open) renderList(); });
   }
   function useNearbyGPS() {
     const status = byId("sceneLocationStatus");
@@ -312,6 +318,7 @@
   }
   function mark() { byId("sceneRegions").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.region === region))); }
 
+  byId("sceneIncludeRoads").addEventListener("change", () => { loadNearbyRoads(); renderList(); });
   byId("sceneUseGPS").addEventListener("click", useNearbyGPS);
   byId("sceneSearch").addEventListener("input", renderList);
   byId("sceneClose").addEventListener("click", () => byId("sceneDialog").close());
