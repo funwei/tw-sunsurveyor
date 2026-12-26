@@ -193,3 +193,12 @@ test("IFS day coverage expires consistently across display, point and compare ca
   await run("loadCompareOpenMeteo({lat:25,lon:121})");
   assert.equal(calls,2,"still-valid caches must not cause repeated queries");
 });
+
+test("a hanging optional aerosol request does not delay the forecast",{timeout:5000},async()=>{
+  const {c,run}=harness();
+  c.isBrowserOnline=true;
+  c.fetch=url=>String(url).includes("air-quality")?new Promise(()=>{}):Promise.resolve(Response.json(f(25,121,"2026-12-26")));
+  const h=await run("fetchHourlyWithFallback(25,121,{force:true})");
+  assert.equal(h._source,"Open-Meteo");
+  assert.equal(h.temperature_2m[0],18);
+});

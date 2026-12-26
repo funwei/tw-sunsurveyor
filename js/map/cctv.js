@@ -338,9 +338,7 @@ function getNearbyTdxCameras() {
 function updateTdxStatus() {
   const status = document.getElementById(tdxLocalKeyAllowed()?"tdxStatus":"privateTdxStatus");
   if(!status)return;
-  let message = tdxMessage || (!tdxLocalKeyAllowed()?(privateTdxEnabled?"TDX 已選用，按手動載入更新。":"TDX 預設關閉，公路局鏡頭仍可使用。"):tdxCredentials.id && tdxCredentials.secret
-    ? "已設定 TDX 金鑰。開啟 CCTV 圖層即可載入。"
-    : "公路局省道影像免金鑰，直接點地圖 📹。");
+  let message = tdxMessage || (privateTdxEnabled ? "TDX 已選用，按手動載入更新。" : "TDX 預設關閉，公路局鏡頭仍可使用。");
   if (tdxState === "loading") message = "TDX 正在查詢國道、省道及附近縣市道路…";
   if (tdxState === "ready" && !tdxMessage) {
     const count=getNearbyTdxCameras().length;
