@@ -15,7 +15,7 @@
     try { const u = new URL(value); return u.protocol === "https:" && u.hostname.endsWith(".gov.tw") || u.hostname === "www.taiwan.net.tw" && u.protocol === "https:" ? u.href : ""; } catch { return ""; }
   }
   function kind(cam) {
-    if (cam.pause) return "page";
+    // 暫停中但已有影片網址者仍可點開：來源恢復播出就能直接看。
     if (/^[\w-]{11}$/.test(cam.video || "")) return "video";
     return /\.thb\.gov\.tw$/.test(cam.image ? new URL(cam.image).hostname : "") ? "image" : "page";
   }
@@ -61,7 +61,7 @@
       f.referrerPolicy = "strict-origin-when-cross-origin";
       f.src = "https://www.youtube.com/embed/" + cam.video + "?autoplay=1&mute=1&playsinline=1&rel=0";
       frame.append(f);
-      note.textContent = "直播可能中斷。沒有畫面時，請改開官方頁。";
+      note.textContent = (cam.pause ? cam.pause + "，可能沒有畫面。" : "直播可能中斷。") + "沒有畫面時，請改開官方頁。";
     } else {
       const img = make("img");
       img.alt = cam.name + "現場快照"; img.referrerPolicy = "no-referrer";
@@ -121,8 +121,8 @@
     const wrap = make("div", "scene-item"), line = make("div", "scene-row"), text = make("div", "scene-text");
     const stage = make("div", "scene-stage"); stage.hidden = true;
     text.append(make("b", "", cam.name), make("span", "", cam.county + "・" + cam.agency));
-    // 不能直接看的，一律說明原因。
-    if (kind(cam) === "page") text.append(make("span", "scene-pause", cam.pause || "官方頁未嵌入影片，請開官方頁"));
+    // 不能直接看或暫停中的，一律說明原因。
+    if (cam.pause || kind(cam) === "page") text.append(make("span", "scene-pause", cam.pause || "官方頁未嵌入影片，請開官方頁"));
     line.append(text, actions(cam, stage));
     wrap.append(line, stage);
     return wrap;
