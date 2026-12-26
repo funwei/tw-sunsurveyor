@@ -759,6 +759,52 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
     });
     console.log("PASS: compact cloud verdict and live score use the same actual-time risk");
     await p.click("[data-tab=weather]");
+    // Real DOM regression plus diagnostic timing on a throttled Chromium.
+    // Timing is reported, not enforced as an iPhone hardware benchmark.
+    const oldViewport=p.viewportSize();
+    await p.setViewportSize({width:390,height:844});
+    const profile=await p.context().newCDPSession(p);
+    try{
+      await profile.send("Emulation.setCPUThrottlingRate",{rate:4});
+      const metrics=await p.evaluate(()=>{
+        const oldDate=planner.date,oldMin=planner.minutes,oldData=currentWxData,oldFetch=window.fetch,oldRemote=remoteWxData;
+        const date=new Date(Date.now()+28800000).toISOString().slice(0,10);
+        const time=Array.from({length:168},(_,i)=>new Date(Date.parse(date+"T00:00Z")+i*3600000).toISOString().slice(0,16));
+        const sample={_source:"Open-Meteo",_received:Date.now(),time};
+        for(const [k,v] of Object.entries({temperature_2m:20,relative_humidity_2m:60,dew_point_2m:10,
+          precipitation_probability:15,precipitation:0,cloud_cover:60,cloud_cover_low:10,cloud_cover_mid:20,cloud_cover_high:50,
+          wind_speed_10m:5,wind_direction_10m:90,visibility:20000,weather_code:1,wind_gusts_10m:8}))
+          sample[k]=time.map(()=>v);
+        let requests=0;const samples=[];
+        const first=x=>rd(x).firstElementChild;
+        try{
+          currentWxData=sample;planner.selectTime(date,360);showReading(true);
+          const hourNode=first("hourRows"),weekNode=first("weekRows");
+          if(!hourNode||!weekNode)throw Error("reader fixture rows missing");
+          window.fetch=(...args)=>{requests++;return oldFetch(...args)};
+          for(let i=1;i<60;i++){
+            const begin=performance.now();
+            planner.selectTime(date,360+i);showReading(true);
+            rd("compactVerdict").getBoundingClientRect(); // Include synchronous layout work.
+            samples.push(performance.now()-begin);
+            if(first("hourRows")!==hourNode||first("weekRows")!==weekNode)throw Error("stable forecast DOM rebuilt during same-hour scrub");
+          }
+          if(rd("readTime").value!=="06:59")throw Error("minute display frozen");
+          planner.selectTime(date,420);showReading(true);
+          if(first("hourRows")===hourNode||first("weekRows")!==weekNode||rd("hourRows").querySelector('[aria-pressed=true]')?.dataset.hour!=="07:00")throw Error("hour boundary selection not updated");
+          if(requests)throw Error("cache-only reader scrub issued network requests");
+          samples.sort((a,b)=>a-b);
+          return {scenario:"59 minute changes, 390x844, 4x CPU slowdown; reader render + layout only",p50Ms:samples[Math.floor(samples.length*.5)],p95Ms:samples[Math.floor(samples.length*.95)],maxMs:samples.at(-1),requests,stableHourAndWeekNodes:true};
+        }finally{
+          window.fetch=oldFetch;currentWxData=oldData;remoteWxData=oldRemote;planner.selectTime(oldDate,oldMin);updateAll(true);
+        }
+      });
+      console.log("PASS: reader rendering budget",JSON.stringify(metrics));
+    }finally{
+      await profile.send("Emulation.setCPUThrottlingRate",{rate:1});await profile.detach();
+      if(oldViewport)await p.setViewportSize(oldViewport);
+    }
+
     await p.click("[data-tab=photo]", { timeout: 2000 });
     for (const i of ids) await p.evaluate((i) => inspectCompareSpot("builtin:" + i), i);
     const result = await p.evaluate(() =>

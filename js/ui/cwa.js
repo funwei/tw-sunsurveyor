@@ -140,7 +140,7 @@ function updateTownNow(date, clock, force = false) {
       if (!signal.aborted && entry && (force || entry !== prior)) spotWeekErrors.delete(key);
       if (!signal.aborted && node.isConnected && revision===townViewRevision) {
         node.innerHTML = renderTownForecastSources(date,clock,renderCwaPeriodSummary(spot, date, h * 60 + m));
-        renderSpotComparePanel();
+        if(typeof readerCompareVisible!=="function"||readerCompareVisible())renderSpotComparePanel();
       }
     })
     .catch((err) => {

@@ -30,6 +30,10 @@ function readTab(v){
 }
 
 let oldReadKey='',oldReadData,radarStamp='',radarTimer,radarSerial=0;
+let oldHourRowsKey='',oldHourRowsData,oldWeekRowsKey='',oldWeekRowsData;
+function readerCompareVisible(){
+ return document.body.dataset.view==="photo"||(typeof spotCompareMarkersVisible!=="undefined"&&spotCompareMarkersVisible);
+}
 function skyLabel(c,dark=false){
  if(!Number.isFinite(c))return '—';
  if(c===0)return dark?'🌙 晴朗':'☀️ 晴朗';
@@ -179,11 +183,11 @@ function renderCompactWeather(w,date,clock){
 function showReading(cacheOnly=false){
  const date=planner.date,clock=planner.clock,hour=clock.slice(0,2);
  if(!date||!document.body.dataset.view)return;
- renderSpotComparePanel();
+ if(readerCompareVisible())renderSpotComparePanel();
  renderMoonlessCalendar();
  const raw=currentWxData,fresh=freshForecast(raw),w=fresh?raw:null,now=new Date(Date.now()+28800000).toISOString().slice(0,10);
  const hourState=forecastHourState(raw,date+"T"+hour+":00");
- const key=[date,clock,fresh,hourState,planner.spot.label,now,planner.spot.lat,planner.spot.lon,Number.isFinite(planner.spot.elev)?planner.spot.elev:'unknown'].join('/');
+ const key=[date,clock,fresh,w?._received,hourState,planner.spot.label,now,planner.spot.lat,planner.spot.lon,Number.isFinite(planner.spot.elev)?planner.spot.elev:'unknown'].join('/');
  renderCompactWeather(raw,date,clock);
  renderAdvancedWeatherPanel();
  if(oldReadKey===key&&raw===oldReadData)return;
@@ -205,16 +209,28 @@ function showReading(cacheOnly=false){
  if(cacheOnly)renderCwaTownCache(date,clock);else updateTownNow(date,clock);
  renderTidePanel();
  renderMarinePanel();
- const slots=times.map((t,j)=>({t,j})).filter(x=>/^\d{4}-\d\d-\d\dT\d\d:00$/.test(x.t));
- const row=rd('hourRows');
- row.innerHTML=slots.filter(x=>x.t.startsWith(date)).map(({t,j})=>'<button class="readerBtn" aria-pressed="'+(j===i)+'" onclick="chooseHour(this.dataset.hour)" data-hour="'+t.slice(11)+'">'+t.slice(11)+'<br><b>'+value('temperature_2m',j,'°')+'</b><br>前1小時 '+value('precipitation',j,' mm')+'<br>'+(w?._source==='MET Norway'?'後1小時機率 ':'機率 ')+value('precipitation_probability',j,'%')+'</button>').join('')||'暫無逐時預報';
- row.scrollLeft=Math.max(0,(row.querySelector('[aria-pressed=true]')?.offsetLeft||0)-row.offsetLeft-60);
- rd('weekRows').innerHTML=Array.from({length:7},(_,n)=>{
- const d=new Date(Date.parse(now+'T00:00Z')+n*86400000),day=d.toISOString().slice(0,10);
- const weekDay=dayBrief(w,day);
- const a=weekDay.temperatures;
- return '<button aria-pressed="'+(day===date)+'" data-date="'+day+'" onclick="chooseDay(this.dataset.date)"><span>'+day.slice(5).replace('-','/')+' '+(n?'週'+'日一二三四五六'[d.getUTCDay()]:'今天')+'</span><b>'+(a.length===24?Math.round(Math.min(...a))+' ～ '+Math.round(Math.max(...a))+'°C':weekDay.temperaturePartial?'部分時段':'無資料')+'</b><span class="readMeta" style="flex-basis:100%;display:flex;justify-content:space-between;flex-wrap:wrap"><span>'+weekDay.sky+'</span><span>逐時最高降雨機率 '+weekDay.pop+'</span></span>'+(weekDay.peak?'<span class="readMeta" style="flex-basis:100%;text-align:right">'+weekDay.peak+'</span>':'')+'<span class="readMeta" style="flex-basis:100%;text-align:left">前一小時預估雨量 ≥0.1 mm/h：'+weekDay.rainTiming+'</span></button>'
- }).join('');
+ // Hourly/weekly forecasts are immutable snapshots replaced on refresh.
+ // Preserve the existing nodes (and touch/scroll state) for minute scrubs.
+ // Date, hour selection, acquisition, Taiwan midnight and expiry all invalidate
+ // the relevant panel. CWA and astronomical minute updates remain independent.
+ const hourRowsKey=[date,hour,w?._received].join('/');
+ if(oldHourRowsKey!==hourRowsKey||oldHourRowsData!==w){
+  const slots=times.map((t,j)=>({t,j})).filter(x=>/^\d{4}-\d\d-\d\dT\d\d:00$/.test(x.t));
+  const row=rd('hourRows');
+  row.innerHTML=slots.filter(x=>x.t.startsWith(date)).map(({t,j})=>'<button class="readerBtn" aria-pressed="'+(j===i)+'" onclick="chooseHour(this.dataset.hour)" data-hour="'+t.slice(11)+'">'+t.slice(11)+'<br><b>'+value('temperature_2m',j,'°')+'</b><br>前1小時 '+value('precipitation',j,' mm')+'<br>'+(w?._source==='MET Norway'?'後1小時機率 ':'機率 ')+value('precipitation_probability',j,'%')+'</button>').join('')||'暫無逐時預報';
+  row.scrollLeft=Math.max(0,(row.querySelector('[aria-pressed=true]')?.offsetLeft||0)-row.offsetLeft-60);
+  oldHourRowsKey=hourRowsKey;oldHourRowsData=w;
+ }
+ const weekRowsKey=[date,now,w?._received].join('/');
+ if(oldWeekRowsKey!==weekRowsKey||oldWeekRowsData!==w){
+  rd('weekRows').innerHTML=Array.from({length:7},(_,n)=>{
+  const d=new Date(Date.parse(now+'T00:00Z')+n*86400000),day=d.toISOString().slice(0,10);
+  const weekDay=day===date?dailyBrief:dayBrief(w,day);
+  const a=weekDay.temperatures;
+  return '<button aria-pressed="'+(day===date)+'" data-date="'+day+'" onclick="chooseDay(this.dataset.date)"><span>'+day.slice(5).replace('-','/')+' '+(n?'週'+'日一二三四五六'[d.getUTCDay()]:'今天')+'</span><b>'+(a.length===24?Math.round(Math.min(...a))+' ～ '+Math.round(Math.max(...a))+'°C':weekDay.temperaturePartial?'部分時段':'無資料')+'</b><span class="readMeta" style="flex-basis:100%;display:flex;justify-content:space-between;flex-wrap:wrap"><span>'+weekDay.sky+'</span><span>逐時最高降雨機率 '+weekDay.pop+'</span></span>'+(weekDay.peak?'<span class="readMeta" style="flex-basis:100%;text-align:right">'+weekDay.peak+'</span>':'')+'<span class="readMeta" style="flex-basis:100%;text-align:left">前一小時預估雨量 ≥0.1 mm/h：'+weekDay.rainTiming+'</span></button>'
+  }).join('');
+  oldWeekRowsKey=weekRowsKey;oldWeekRowsData=w;
+ }
  const m=getMoonPosition(planner.spot.lat,planner.spot.lon,new Date(date+'T'+clock+':00+08:00'));
  const f=m.illum/100,side=m.isWaxing?1:0,r=Math.abs(1-2*f)*38;
  const phase=f<.01?'近新月':f>.99?'近滿月':Math.abs(f-.5)<.03?(side?'上弦月':'下弦月'):side?(f<.5?'眉月':'盈凸月'):(f<.5?'殘月':'虧凸月');

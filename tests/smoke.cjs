@@ -241,3 +241,5 @@ assert.equal(run('compactCloudVerdict(lightData,"2026-12-26","06:00",lightData).
 assert.equal(run('compactCloudVerdict(lightData,"2026-12-26","06:39",lightData).code'),'promising');
 assert.equal(run('compactCloudVerdict(lightData,"2026-12-26","06:39",{...lightData,cloud_cover_mid:[20,90]}).code'),'blocked');
 console.log('PASS: actual solar minute and bracketing cloud forecast agree');
+
+require("node:child_process").execFileSync(process.execPath,["--test","tests/reader-performance.test.cjs"],{stdio:"inherit"});
