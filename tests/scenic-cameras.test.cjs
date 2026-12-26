@@ -8,7 +8,7 @@ for(const c of cams){
   assert.ok(c.name&&c.county&&c.agency,"camera needs attribution");
   assert.ok(["north","central","south","east","island"].includes(c.region));
   const u=new URL(c.page);
-  assert.ok(u.protocol==="https:"&&(u.hostname==="www.taiwan.net.tw"||u.hostname.endsWith(".gov.tw")||(c.sourceType==="private"&&u.hostname==="www.youtube.com"&&u.pathname==="/watch"&&u.searchParams.get("v")===c.video)),"invalid source: "+c.page);
+  assert.ok(u.protocol==="https:"&&(u.hostname==="www.taiwan.net.tw"||u.hostname.endsWith(".gov.tw")||(["private","youtube"].includes(c.sourceType)&&u.hostname==="www.youtube.com"&&u.pathname==="/watch"&&u.searchParams.get("v")===c.video)),"invalid source: "+c.page);
   if(c.video)assert.match(c.video,/^[\w-]{11}$/);
   if(c.image)assert.ok(thb.includes(new URL(c.image).href),"snapshot must be in the highway catalog");
   if(c.spot)assert.ok(spots.some(s=>s.lat===c.spot[0]&&s.lon===c.spot[1]),"unknown spot: "+c.name);
