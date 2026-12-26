@@ -37,3 +37,6 @@
 body.red-night #sceneDialog{filter:sepia(100%) hue-rotate(-50deg) saturate(350%) brightness(.68)}
 @media(max-width:640px){#sceneDialog{margin:auto 0 0;border-width:1px 0 0;border-radius:20px 20px 0 0}}
 @media(max-height:510px){.scene-top{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 10px;padding-block:6px}.scene-top .scene-head{grid-column:1/-1}.scene-top input{width:170px;margin:4px 0}#sceneCount{display:none}}
+
+#sceneDialog [hidden] { display: none !important; }
+#sceneNearbyControls { margin: .5rem 0; }
