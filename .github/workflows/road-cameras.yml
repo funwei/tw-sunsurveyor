@@ -18,6 +18,7 @@ jobs:
         run: |
           python3 scripts/refresh-local-cameras.py
           python3 scripts/refresh-tainan-cameras.py || test -s data/tainan-cameras.json
+          python3 scripts/refresh-keelung-cameras.py || test -s data/keelung-cameras.json
       - name: Refresh only public highway camera metadata
         run: |
           python3 - <<'PY'

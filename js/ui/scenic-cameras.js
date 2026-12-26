@@ -25,7 +25,7 @@
     // 暫停中但已有影片網址者仍可點開：來源恢復播出就能直接看。
     if (/^[\w-]{11}$/.test(cam.video || "")) return "video";
     const host = cam.image ? new URL(cam.image).hostname : "";
-    return /\.thb\.gov\.tw$/.test(host) || /^trafficvideo\d*\.tainan\.gov\.tw$/.test(host) ? "image" : "page";
+    return /\.thb\.gov\.tw$/.test(host) || (/^trafficvideo\d*\.tainan\.gov\.tw$/.test(host) || host === "cctv.klcg.gov.tw") ? "image" : "page";
   }
 
   // ---- 故障標示與自我修復 ----
@@ -172,13 +172,13 @@
       img.addEventListener("load", () => {
         if (!live() || session.failed) return;
         clearTimeout(session.timer); setFault(cam, false);
-        note.textContent = /^trafficvideo\d*\.tainan\.gov\.tw$/.test(new URL(cam.image).hostname) ? "道路即時影像，可能有延遲。" : "道路鏡頭快照，非連續影像；實際拍攝時間未確認。";
+        note.textContent = (new URL(cam.image).hostname === "cctv.klcg.gov.tw" || /^trafficvideo\d*\.tainan\.gov\.tw$/.test(new URL(cam.image).hostname)) ? "道路即時影像，可能有延遲。" : "道路鏡頭快照，非連續影像；實際拍攝時間未確認。";
       });
       img.addEventListener("error", () => broken("快照無法載入。"));
       session.timer = setTimeout(() => broken("快照無法載入。"), 10000);
       note.textContent = "快照載入中…";
       const u = new URL(cam.image);
-      if (!/^trafficvideo\d*\.tainan\.gov\.tw$/.test(u.hostname)) u.searchParams.set("t", Date.now());
+      if (u.hostname !== "cctv.klcg.gov.tw" && !/^trafficvideo\d*\.tainan\.gov\.tw$/.test(u.hostname)) u.searchParams.set("t", Date.now());
       img.src = u.href;
       frame.replaceChildren(img);
     }
@@ -289,11 +289,12 @@
       const snapshot = c.source === "thb" && /^cctv-ss\d+\.thb\.gov\.tw$/.test(u.hostname) && u.pathname.endsWith("/snapshot");
       const freeway = c.source === "freeway" && ((u.hostname === "cctvs.freeway.gov.tw" && u.pathname === "/live-view/mjpg/video.cgi") ||
         (["cctvn.freeway.gov.tw","cctvc.freeway.gov.tw","cctvn5.freeway.gov.tw"].includes(u.hostname) && u.pathname === "/abs2mjpg/bmjpg"));
+      const keelung = c.source === "keelung" && u.hostname === "cctv.klcg.gov.tw" && /^\/[a-fA-F0-9]+$/.test(u.pathname);
       const tainan = c.source === "tainan" && /^trafficvideo\d*\.tainan\.gov\.tw$/.test(u.hostname) && /^\/[a-fA-F0-9]+$/.test(u.pathname);
       const local = c.source === "local" && u.hostname === "motoretag.taichung.gov.tw" && u.pathname === "/ATIS_TCC/Device/Showcctv";
-      if (!snapshot && !freeway && !local && !tainan) return [];
-      return [{...base,name:String(c.name || "道路鏡頭").slice(0,120) + "（道路）", agency:local ? "臺中市政府交通局" : tainan ? "臺南市政府交通局" : freeway ? "交通部高速公路局" : "交通部公路局",
-        page:u.href, ...(snapshot || tainan ? {image:u.href} : {}), area:[c.lat,c.lon]}];
+      if (!snapshot && !freeway && !local && !tainan && !keelung) return [];
+      return [{...base,name:String(c.name || "道路鏡頭").slice(0,120) + "（道路）", agency:local ? "臺中市政府交通局" : tainan ? "臺南市政府交通局" : keelung ? "基隆市政府交通處" : freeway ? "交通部高速公路局" : "交通部公路局",
+        page:u.href, ...(snapshot || tainan || keelung ? {image:u.href} : {}), area:[c.lat,c.lon]}];
     });
   }
   function renderList() {

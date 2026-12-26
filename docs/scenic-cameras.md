@@ -91,3 +91,7 @@ https://raw.githack.com/funwei/tw-sunsurveyor/beta33-scenic-cameras/index.html
 ## 臺南市市區影像
 
 加入臺南市政府交通局公開目錄 https://data.gov.tw/dataset/166140 ，以官方 MJPEG 來源點選載入。來源目錄採政府資料開放授權條款第 1 版。單一來源已確認回傳 multipart JPEG，其他鏡頭仍需逐支驗證。每日目錄更新失敗時保留既有檔案。
+
+## 基隆市市區影像
+
+加入基隆市政府交通處 CCTV 靜態目錄 https://data.gov.tw/dataset/59458 。官方目錄更新日期較舊，單一來源已確認回傳 MJPEG，其餘畫面待驗證。
