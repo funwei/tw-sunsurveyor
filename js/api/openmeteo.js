@@ -45,7 +45,8 @@ async function loadCompareOpenMeteo(spot, force = false, signal) {
   const json = await safeOpenMeteoFetch(url, 10000, signal);
   signal?.throwIfAborted();
   const hourly=normalizeOpenMeteo(json,spot.lat,spot.lon);
-  await attachAerosolToHourly(hourly,spot.lat,spot.lon);
+  // Aerosol is optional and must not delay the forecast; refresh the view when it arrives.
+  attachAerosolToHourly(hourly,spot.lat,spot.lon).then(ok=>{if(ok&&typeof updateAll==="function")updateAll(false)});
   const result = {hourly,receivedAt:hourly._received,latitude:json.latitude,longitude:json.longitude,timezone:json.timezone};
   spotWeekCache.delete(key);
   spotWeekCache.set(key, result);
@@ -184,7 +185,8 @@ async function fetchHourlyWithFallback(lat, lon, {force=false,targetHour=null}={
         const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(3)}&longitude=${lon.toFixed(3)}&hourly=temperature_2m,relative_humidity_2m,dew_point_2m,precipitation_probability,cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,visibility,wind_speed_10m,wind_direction_10m,weather_code,wind_gusts_10m,precipitation&daily=weather_code&forecast_days=7&timezone=Asia%2FTaipei&models=ecmwf_ifs&temperature_unit=celsius&wind_speed_unit=kmh&precipitation_unit=mm`;
         const json = await safeOpenMeteoFetch(url, 7500);
         const hourly=normalizeOpenMeteo(json,lat,lon);
-        await attachAerosolToHourly(hourly,lat,lon);
+        // Optional and non-blocking: the forecast is cached now; aerosol fills in when it arrives.
+        attachAerosolToHourly(hourly,lat,lon).then(ok=>{if(ok&&typeof updateAll==="function")updateAll(false)});
         wxCache.set(cacheKey,hourly);
         savePersistentCache(STORAGE_KEY_WX_CACHE,wxCache,25);
         return hourly;
