@@ -260,7 +260,7 @@
     for (const r of roadData || []) {
       if (!Array.isArray(r) || !Number.isFinite(r[0]) || !Number.isFinite(r[1])) continue;
       let u; try { u = new URL(r[2]); } catch { continue; }
-      if (u.protocol !== "https:" || !/^cctv-ss\\d+\\.thb\\.gov\\.tw$/.test(u.hostname) || !u.pathname.endsWith("/snapshot") || urls.has(u.href)) continue;
+      if (u.protocol !== "https:" || !/^cctv-ss\d+\.thb\.gov\.tw$/.test(u.hostname) || !u.pathname.endsWith("/snapshot") || urls.has(u.href)) continue;
       urls.add(u.href);
       known.push({cam:{name:String(r[3] || "公路快照")+"（道路快照）",county:"",agency:"交通部公路局",page:u.href,image:u.href},pos:[r[0],r[1]]});
     }
