@@ -9,7 +9,7 @@ const shots=process.env.SHOTS;
   p.on("pageerror",e=>errors.push(e.message));
   let snapOk=true,yt="play",status=null;
   // Stand-in player speaking the same postMessage protocol as YouTube's embed.
-  const player=mode=>"<body style='margin:0;background:linear-gradient(#24476b,#e79a62)'><script>addEventListener('message',e=>{const d=JSON.parse(e.data),say=m=>e.source.postMessage(JSON.stringify(m),e.origin);if(d.event!=='listening')return;"+(mode==="play"?"say({event:'onStateChange',info:1})":mode==="error"?"say({event:'onError',info:150})":"")+"})</script>";
+  const player=mode=>"<body style='margin:0;background:linear-gradient(#24476b,#e79a62)'><script>addEventListener('message',e=>{const d=JSON.parse(e.data),say=m=>e.source.postMessage(JSON.stringify(m),e.origin);if(d.event!=='listening')return;"+(mode==="play"?"say({event:'onStateChange',info:1})":mode==="error"?"say({event:'onError',info:5})":mode==="blocked"?"say({event:'onError',info:150})":"")+"})</script>";
   await p.route("**/*",r=>{
    const u=new URL(r.request().url());
    if(status&&u.pathname.endsWith("scenic-camera-status.json"))return r.fulfill({json:status});
@@ -106,11 +106,18 @@ const shots=process.env.SHOTS;
   await p.reload();assert.equal(await why("多良車站"),"","old fault marks expire");
   yt="silent";await pick(23.4182,120.6698,"二延平步道隙頂");await p.click("#sceneCard .scene-play");await p.waitForTimeout(200);assert.match(await noteText(),/載入中/);await p.click("#sceneCard .scene-play");assert.equal(await why("二延平步道"),"","no signal is not a fault");
   // Site status file: maintenance ends, IDs change, videos vanish; bad files are ignored.
-  yt="play";status={version:1,updated:"2027-01-01T00:00:00Z",items:{"南投縣/金龍山":{state:"ok",video:"AAAAAAAAAAA"},"臺東縣/多良車站":{state:"ok",video:"BBBBBBBBBBB"},"嘉義縣/二延平步道":{state:"gone"},"臺東縣/三仙台":{state:"ok",video:"<bad>"}}};
+  yt="play";status={version:1,updated:new Date().toISOString(),items:{"南投縣/金龍山":{state:"ok",video:"AAAAAAAAAAA"},"臺東縣/多良車站":{state:"ok",video:"BBBBBBBBBBB"},"嘉義縣/二延平步道":{state:"gone"},"臺東縣/三仙台":{state:"ok",video:"<bad>"}}};
   await p.reload();await p.waitForTimeout(200);
   assert.equal(await why("金龍山"),"","maintenance note clears once the official page has a video");assert.match(await why("二延平步道"),/已失效/);
   await pick(22.3758,120.9083,"多良車站");await p.click("#sceneCard .scene-play");await says(/播放中/);assert.match(embeds.at(-1).url,/BBBBBBBBBBB/);await p.click("#sceneCard .scene-play");
   status={version:1,items:"broken"};await p.reload();await p.waitForTimeout(200);assert.match(await why("金龍山"),/維護中/);status=null;
+  yt="blocked";status=null;await pick(23.4182,120.6698,"二延平步道隙頂");
+  await p.click("#sceneCard .scene-play");await says(/來源不允許嵌入/);
+  const blockedCount=embeds.length;await p.waitForTimeout(500);assert.equal(embeds.length,blockedCount,"blocked errors do not retry");
+  await p.click("#sceneCard .scene-play");
+  status={version:1,updated:"2000-01-01T00:00:00Z",items:{"嘉義縣/二延平步道":{state:"ok",video:"BBBBBBBBBBB"}}};
+  await p.reload();await pick(23.4182,120.6698,"二延平步道隙頂");yt="play";await p.click("#sceneCard .scene-play");await says(/播放中/);
+  assert.doesNotMatch(embeds.at(-1).url,/BBBBBBBBBBB/,"stale status ignored");await p.click("#sceneCard .scene-play");
   assert.deepEqual(errors,[]);console.log("scenic camera UI ok ("+engine+")");
  }finally{await b.close()}
 })().catch(e=>{console.error(e);process.exit(1)});

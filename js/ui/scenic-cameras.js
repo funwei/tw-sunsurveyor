@@ -52,10 +52,12 @@
   }
   function applyStatus(data) {
     const items = data && data.version === 1 && data.items;
-    if (!items || typeof items !== "object") return;
+    const age = Date.now() - Date.parse(data?.updated);
+    if (!items || typeof items !== "object" || Array.isArray(items) ||
+        !Number.isFinite(age) || age < 0 || age > 7 * 86400000) return;
     for (const cam of CAMS) {
       const it = items[keyOf(cam)];
-      if (!it || cam.image) continue;
+      if (!it || typeof it !== "object" || Array.isArray(it) || cam.image || !["ok","gone","blocked","novideo"].includes(it.state)) continue;
       if (it.state === "ok" && /^[\w-]{11}$/.test(it.video || "")) {
         if (!cam.video) delete cam.pause; // 維護結束，官方頁已重新放上影片
         cam.video = it.video; delete cam.fault;
@@ -111,13 +113,13 @@
     const cam = session.cam, live = () => active === session;
     clearTimeout(session.timer);
     session.onMessage = null;
-    function broken(text) {
+    function broken(text, retry = true) {
       if (!live() || session.failed) return;
       session.failed = true; clearTimeout(session.timer); setFault(cam, true);
       frame.replaceChildren(); frame.hidden = true;
       const wait = Math.min(30 * 2 ** tries, 240);
-      note.textContent = text + (tries < 5 ? wait + " 秒後自動重試，或改開官方頁。" : "請稍後再試，或改開官方頁。");
-      if (tries < 5) session.timer = setTimeout(() => { if (live()) attempt(session, frame, note, tries + 1); }, wait * 1000);
+      note.textContent = text + (retry && tries < 5 ? wait + " 秒後自動重試，或改開官方頁。" : "請稍後再試，或改開官方頁。");
+      if (retry && tries < 5) session.timer = setTimeout(() => { if (live()) attempt(session, frame, note, tries + 1); }, wait * 1000);
     }
     session.failed = false; frame.hidden = false;
     if (kind(cam) === "video") {
@@ -136,10 +138,15 @@
       session.onMessage = e => {
         if (e.origin !== YT || e.source !== f.contentWindow) return;
         let d; try { d = JSON.parse(e.data); } catch { return; }
+        if (!d || typeof d !== "object") return;
         const state = d.event === "onStateChange" ? d.info : d.info?.playerState;
         if (d.event === "onError") {
           if (d.info === 153) { clearTimeout(session.timer); note.textContent = "瀏覽器沒有提供來源網域，YouTube 拒絕播放。請改開官方頁。"; }
-          else broken("影像故障。");
+          else if ([2, 100, 101, 150].includes(d.info)) {
+            const messages = {2:"影片參數無效。",100:"影片不存在或為私人影片。",101:"來源不允許嵌入。",150:"來源不允許嵌入。"};
+            broken(messages[d.info], false);
+          } else if (d.info === 5) broken("影像故障。");
+          else broken("播放器回報未知錯誤。", false);
         } else if (state === 1) {
           clearTimeout(session.timer); setFault(cam, false);
           note.textContent = "直播播放中，可能比現場慢幾十秒。";

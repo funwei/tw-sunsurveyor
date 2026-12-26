@@ -1,10 +1,7 @@
 name: Scan scenic camera links
-# 手動執行，或掃描程式變更時執行；沒有排程。結果寫回本分支，供網站更新影片網址與故障標示。
+# 手動執行；沒有排程。結果寫回本分支，供網站更新影片網址與故障標示。
 on:
   workflow_dispatch:
-  push:
-    branches: [beta33-scenic-cameras]
-    paths: ['scripts/scan-scenic-cameras.mjs']
 permissions:
   contents: write
 jobs:
