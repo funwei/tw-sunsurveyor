@@ -32,7 +32,7 @@
     </section>
     <div class="readTools split-date"><input type="date" aria-label="選擇日期" id="readDate" onchange="chooseDay(this.value)"><input type="time" aria-label="選擇時間" id="readTime" onchange="chooseHour(this.value)"></div>
     <div class="panel-header">
-      <div><h1>TW-SunSurveyor</h1><div id="appVersion" class="stat-label" style="font-size:14px;line-height:1.4;">v0.9.0-beta.35 · 測試版</div></div>
+      <div><h1>TW-SunSurveyor</h1><div id="appVersion" class="stat-label" style="font-size:14px;line-height:1.4;">v0.9.0-beta.36 · 測試版</div></div>
       <div style="display:flex;gap:5px;">
         <button class="btn-tool" id="btnLocateTop" onclick="smartLocateUser()">📍 定位</button>
         <button class="btn-tool" onclick="toggleRedNight()">🔴 紅光</button>
@@ -196,7 +196,7 @@
         <span id="legendGc">—</span><span class="astro-legend-state" id="legendGcState"></span>
       </button>
     </details>
-<div id="readMoon" class="readCard"></div><section class="readCard" id="winterSky"><h3 style="font-size:20px">冬季銀河</h3><p>太陽 ≤ −18°、月亮 ≤ −1°，銀河帶連續區段仰角 ≥ 20°。每 10 分鐘取樣，方位為代表點，未納入地形與光害。</p><p><a class="winter-map" target="_blank" rel="noopener noreferrer">查看此機位光害地圖 ↗</a> · Sky Brightness 模型，資料年 2025</p><label>機位光害（自行評估，僅儲存在此裝置） <select><option value="">未知</option><option value="1">Bortle 1</option><option value="2">Bortle 2</option><option value="3">Bortle 3</option><option value="4">Bortle 4</option><option value="5">Bortle 5</option><option value="6">Bortle 6</option><option value="7">Bortle 7</option><option value="8">Bortle 8</option><option value="9">Bortle 9</option></select></label><div class="winter-results"></div></section><section class="readCard" id="moonlessCalendar"><h3 style="font-size:20px">當月無月光銀河</h3><p style="font-size:15px;color:#cbd5e1">天文條件：太陽 ≤ −18°、月亮 ≤ −1°、銀心 ≥ 10°。每 5 分鐘取樣，按時段切換機位日期時間。有完整逐時預報才評 80 分門檻；未評估光害與地形，仍需現場確認。</p><div class="moonless-results"></div></section>    <div class="section-title">☀️🌙🌌 當日詳細天文時刻</div>
+<div id="readMoon" class="readCard"></div><section class="readCard" id="winterSky"><h3 style="font-size:20px">冬季銀河</h3><p>太陽 ≤ −18°、月亮 ≤ −1°，銀河帶連續區段仰角 ≥ 20°。每 10 分鐘取樣，方位為代表點，未納入地形與光害。點選時段可切換日期時間，地圖銀河線仍指向銀心。</p><p><a class="winter-map" target="_blank" rel="noopener noreferrer">查看此機位光害地圖 ↗</a> · Sky Brightness 模型，資料年 2025</p><label>機位光害（自行評估，僅儲存在此裝置） <select><option value="">未知</option><option value="1">Bortle 1</option><option value="2">Bortle 2</option><option value="3">Bortle 3</option><option value="4">Bortle 4</option><option value="5">Bortle 5</option><option value="6">Bortle 6</option><option value="7">Bortle 7</option><option value="8">Bortle 8</option><option value="9">Bortle 9</option></select></label><div class="winter-results"></div></section><section class="readCard" id="moonlessCalendar"><h3 style="font-size:20px">當月無月光銀河</h3><p style="font-size:15px;color:#cbd5e1">天文條件：太陽 ≤ −18°、月亮 ≤ −1°、銀心 ≥ 10°。每 5 分鐘取樣，按時段切換機位日期時間。有完整逐時預報才評 80 分門檻；未評估光害與地形，仍需現場確認。</p><div class="moonless-results"></div></section>    <div class="section-title">☀️🌙🌌 當日詳細天文時刻</div>
     <div class="grid-2">
       <div class="stat-card">
         <div class="stat-label">🌅 海平面日出 / 🌇 日落</div>
@@ -681,7 +681,7 @@
 <div id="settingsModal" class="modal-backdrop">
   <div class="modal-card">
     <div class="modal-title">⚙️ 進階設定與機位管理</div>
-    <div id="settingsAppVersion" class="stat-label" style="font-size:14px;line-height:1.4;margin-bottom:12px;">v0.9.0-beta.35 · 測試版</div>
+    <div id="settingsAppVersion" class="stat-label" style="font-size:14px;line-height:1.4;margin-bottom:12px;">v0.9.0-beta.36 · 測試版</div>
     <div id="privateApiInfo" hidden class="stat-label" style="margin-bottom:12px;">
       私人帳號模式：CWA、AI 與選用 TDX 由後端管理，不需輸入金鑰。
       <button id="privateStatusCheck" type="button" class="readerBtn" onclick="checkPrivateStatus()">檢查後端設定</button>
