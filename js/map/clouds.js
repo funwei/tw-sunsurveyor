@@ -407,6 +407,7 @@ function fireCloudSample(hourly, stamp) {
 function fireCloudVerdict(samples) {
   const valid=v=>Number.isFinite(v)&&v>=0&&v<=100;
   const low=FIRE_DISTANCES.map((_,i)=>samples?.[i]?.[0]);
+  const mid=FIRE_DISTANCES.map((_,i)=>samples?.[i]?.[1]);
   const high=FIRE_DISTANCES.slice(1).map((_,i)=>samples?.[i+1]?.[2]);
   const [localLow,nearLow,midLow,farLow]=low;
   // A known obstruction is worth flagging even when other points are missing;
@@ -415,10 +416,11 @@ function fireCloudVerdict(samples) {
     return "火燒雲潛勢偏低｜機位、30 或 80 km 低雲偏多";
   if(valid(farLow)&&farLow>=75)
     return "150 km 遠端低雲偏多｜可能影響光路，請複核衛星雲圖";
-  if(!low.every(valid)||!high.every(valid))return "近遠端雲量樣本不足，暫不判讀";
+  if(mid.some(v=>valid(v)&&v>=80))return "火燒雲潛勢偏低｜多點取樣中雲偏多，實際遮蔽待確認";
+  if(!low.every(valid)||!mid.every(valid)||!high.every(valid))return "近遠端雲量樣本不足，暫不判讀";
   if (localLow<=40&&nearLow<=45&&midLow<=55&&farLow<=60&&
       high.some(v=>v>=25&&v<=85)) {
-    return "條件較有利｜近遠端低雲較少、太陽方向有適量高雲";
+    return "條件較有利｜多點取樣低雲較少、有適量高雲（非 50 km 初篩）";
   }
   if (high.every(v=>v<20)) return "火燒雲潛勢偏低｜太陽方向高雲少";
   return "條件混合｜可搭配衛星雲圖判讀";

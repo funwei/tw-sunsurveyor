@@ -73,18 +73,18 @@ run(src('js/ui/reader.js'));
 
 // The weekly maximum is a single hourly value, not the daily probability.
 // Equal peaks report first time and number of samples, not rain duration.
-run('const rainDay={time:Array.from({length:24},(_,i)=>"2026-06-01T"+String(i).padStart(2,"0")+":00"),precipitation_probability:Array(24).fill(15),precipitation:Array(24).fill(0)};');
+run('const rainDay={time:Array.from({length:25},(_,i)=>i===24?"2026-06-02T00:00":"2026-06-01T"+String(i).padStart(2,"0")+":00"),precipitation_probability:Array(25).fill(15),precipitation:Array(25).fill(0)};');
 run('rainDay.precipitation_probability[18]=99');
 assert.equal(run('dayBrief(rainDay,"2026-06-01").pop'),'99%');
 assert.equal(run('dayBrief(rainDay,"2026-06-01").peak'),'最高值 18:00');
 run('rainDay.precipitation_probability[3]=99');
 assert.equal(run('dayBrief(rainDay,"2026-06-01").peak'),'首次最高值 03:00（共 2 筆整點）');
-assert.equal(run('dayBrief({...rainDay,precipitation_probability:Array(24).fill(0)},"2026-06-01").peak'),'');
+assert.equal(run('dayBrief({...rainDay,precipitation_probability:Array(25).fill(0)},"2026-06-01").peak'),'');
 for(const bad of ['null','NaN','-1','101']){
- assert.equal(run('dayBrief({...rainDay,precipitation_probability:[...rainDay.precipitation_probability.slice(0,23),'+bad+']},"2026-06-01").pop'),'—');
+ assert.equal(run('dayBrief({...rainDay,precipitation_probability:[...rainDay.precipitation_probability.slice(0,24),'+bad+']},"2026-06-01").pop'),'—');
 }
-assert.equal(run('dayBrief({...rainDay,time:[...rainDay.time.slice(0,23),rainDay.time[0]]},"2026-06-01").pop'),'—');
-assert.equal(run('dayBrief({...rainDay,time:rainDay.time.slice(1)},"2026-06-01").peak'),'');
+assert.equal(run('dayBrief({...rainDay,time:[...rainDay.time.slice(0,24),rainDay.time[23]]},"2026-06-01").pop'),'—');
+assert.equal(run('dayBrief({...rainDay,time:rainDay.time.slice(0,24)},"2026-06-01").peak'),'');
 assert.equal(run('dayBrief(null,"2026-06-01").pop'),'—');
 assert.equal(run('dayBrief(rainDay,"2026-06-01").sum'),'0.0 mm');
 console.log('PASS: weekly hourly rain peak, ties, missing or invalid data');
@@ -231,3 +231,13 @@ assert.equal(run('readerWeatherValue("temperature_2m",-5,"°C")'),"-5°C");
 console.log("PASS: detailed reader numeric ranges and missing values");
 
 require('node:child_process').execFileSync(process.execPath,['tests/target-hour.cjs'],{stdio:'inherit'});
+
+require("node:child_process").execFileSync(process.execPath,["--test","tests/cloud-verdict.test.cjs"],{stdio:"inherit"});
+
+// Actual astronomical position, not a mocked altitude, at a non-hour dawn.
+run(src('js/photo/cloud-verdict.js'));
+run('const planner={spot:{lat:25.03,lon:121.56}}; const lightData={_received:Date.now(),time:["2026-12-26T06:00","2026-12-26T07:00"],cloud_cover:[60,60],cloud_cover_low:[10,10],cloud_cover_mid:[20,20],cloud_cover_high:[50,50]};');
+assert.equal(run('compactCloudVerdict(lightData,"2026-12-26","06:00",lightData).code'),'watch');
+assert.equal(run('compactCloudVerdict(lightData,"2026-12-26","06:39",lightData).code'),'promising');
+assert.equal(run('compactCloudVerdict(lightData,"2026-12-26","06:39",{...lightData,cloud_cover_mid:[20,90]}).code'),'blocked');
+console.log('PASS: actual solar minute and bracketing cloud forecast agree');

@@ -45,17 +45,25 @@ function skyLabel(c,dark=false){
 function dayBrief(w,day){
  const ids=(w?.time||[]).map((t,j)=>typeof t==='string'&&t.startsWith(day+'T')?j:-1).filter(j=>j>=0);
  const expected=Array.from({length:24},(_,h)=>day+'T'+String(h).padStart(2,'0')+':00');
- const complete=ids.length===24&&expected.every(t=>ids.some(j=>w.time[j]===t));
- const series=(k,valid)=>complete?expected.map(t=>w[k]?.[w.time.indexOf(t)]).filter(valid):[];
- const prob=series('precipitation_probability',v=>Number.isFinite(v)&&v>=0&&v<=100);
- const rain=series('precipitation',v=>Number.isFinite(v)&&v>=0);
- const rainValues=complete?expected.map(t=>w.precipitation?.[w.time.indexOf(t)]):[];
+ const nextDay=new Date(Date.parse(day+'T00:00Z')+86400000).toISOString().slice(0,10);
+ // IFS precipitation and PoP belong to the preceding hour, so the final
+ // interval of this day ends at the following midnight. MET Norway PoP
+ // is forward-looking and uses the 00–23 stamps instead.
+ const rainTimes=[...expected.slice(1),nextDay+'T00:00'];
+ const probTimes=w?._source==='MET Norway'?expected:rainTimes;
+ const indices=times=>times.map(t=>w?.time?.indexOf(t)??-1);
+ const complete=times=>times.every(t=>w?.time?.indexOf(t)>=0&&w.time.indexOf(t)===w.time.lastIndexOf(t));
+ const series=(k,valid,times=expected)=>complete(times)?indices(times).map(j=>w[k]?.[j]).filter(valid):[];
+ const prob=series('precipitation_probability',v=>Number.isFinite(v)&&v>=0&&v<=100,probTimes);
+ const rain=series('precipitation',v=>Number.isFinite(v)&&v>=0,rainTimes);
+ const rainValues=indices(rainTimes).map((j,i)=>j>=0&&w.time.lastIndexOf(rainTimes[i])===j?w.precipitation?.[j]:null);
  const max=prob.length===24?Math.max(...prob):null;
- const peak=max>0?expected.filter((_,h)=>prob[h]===max):[];
+ const peak=max>0?probTimes.filter((_,h)=>prob[h]===max):[];
+ const peakLabel=t=>t.startsWith(day+'T')?t.slice(11):'隔日 '+t.slice(11);
  const ix=w?._daily?.time?.indexOf(day)??-1;
  const temperatures=series('temperature_2m',v=>Number.isFinite(v)&&v>=-100&&v<=70);
  const rainTiming=forecastRainTiming(day,rainValues);
- return {temperatures,temperaturePartial:ids.some(j=>Number.isFinite(w?.temperature_2m?.[j])),sky:skyLabel(w?._daily?.weather_code?.[ix]),pop:max===null?'—':max+'%',peak:peak.length?(peak.length>1?'首次最高值 ':'最高值 ')+peak[0].slice(11)+(peak.length>1?'（共 '+peak.length+' 筆整點）':''):'',sum:rain.length===24?rain.reduce((a,b)=>a+b,0).toFixed(1)+' mm':'—',rainTiming}
+ return {temperatures,temperaturePartial:ids.some(j=>Number.isFinite(w?.temperature_2m?.[j])),sky:skyLabel(w?._daily?.weather_code?.[ix]),pop:max===null?'—':max+'%',peak:peak.length?(peak.length>1?'首次最高值 ':'最高值 ')+peakLabel(peak[0])+(peak.length>1?'（共 '+peak.length+' 筆整點）':''):'',sum:rain.length===24?rain.reduce((a,b)=>a+b,0).toFixed(1)+' mm':'—',rainTiming}
 }
 function forecastRainTiming(day,values){
  if(values.length!==24)return '資料不完整，無法估時段';
@@ -74,7 +82,7 @@ function forecastRainTiming(day,values){
   return {date:d.slice(0,10),label:d.slice(11,16),monthDay:d.slice(5,10)};
  };
  const periods=ranges.map(([first,lastHour])=>{
-  const startTime=format(first-1),endTime=format(lastHour);
+  const startTime=format(first),endTime=format(lastHour+1);
   const startLabel=startTime.date===day?startTime.label:startTime.monthDay+' '+startTime.label;
   const endLabel=endTime.date===day?endTime.label:endTime.monthDay+' '+endTime.label;
   return startLabel+'–'+endLabel;
@@ -144,6 +152,10 @@ function forecastHourState(w,targetHour){
  if(hasForecastHour(w,targetHour))return source;
  return source+" · 該時段缺資料"+(!isBrowserOnline?"（離線）":Date.now()<openMeteoCooldownUntil?"（限流冷卻中）":"，可手動更新機位預報");
 }
+function compactCloudVerdict(w,date,clock,far){
+ const sunAlt=getSunPosition(planner.spot.lat,planner.spot.lon,new Date(date+"T"+clock+":00+08:00")).alt;
+ return CloudVerdict.window(freshForecast(w)?w:null,freshForecast(far)?far:null,date,clock,sunAlt);
+}
 function renderCompactWeather(w,date,clock){
  const hour=clock.slice(0,2)+":00",i=w?.time?.indexOf(date+"T"+hour)??-1;
  const fresh=freshForecast(w),valid=fresh&&i>=0;
@@ -157,13 +169,10 @@ function renderCompactWeather(w,date,clock){
  const local=valid?CloudVerdict.atTime(w,date+"T"+hour):null;
  const probe=getRemoteProbePoint(planner.spot.lat,planner.spot.lon,date,planner.minutes);
  const far=getRemoteProbeForecast(probe);
- const verdict=CloudVerdict.judge(local,freshForecast(far)?CloudVerdict.atTime(far,date+"T"+hour):null);
- // 火燒雲判定只在晨昏時段有效（太陽仰角約 −6° 到 +6°，經驗值），白天與深夜降為觀望。
- const sunAlt=getSunPosition(planner.spot.lat,planner.spot.lon,new Date(date+"T"+hour+"+08:00")).alt;
- if(verdict.code==='promising'&&!(sunAlt>=-6&&sunAlt<=6)){verdict.code='watch';verdict.label='局部有機會／觀望（非晨昏時段）';verdict.color='yellow';}
+ const verdict=compactCloudVerdict(w,date,clock,far);
  rd("compactTotal").textContent=CloudVerdict.pct(local?.cloud_cover);
  const tag=rd("compactVerdict");
- tag.textContent=verdict.label+(probe?"（"+(probe.phase==="rise"?"日出":"日落")+" 50 km 初篩）":"");
+ tag.textContent=verdict.label+(probe?"（"+(probe.phase==="rise"?"日出":"日落")+" 50 km 初篩 · "+verdict.times.map(t=>t.startsWith(date)?t.slice(11):"隔日 "+t.slice(11)).join("／")+"）":"");
  if(tag.dataset)tag.dataset.color=verdict.color;
  rd("compactVisibility").textContent=visibilityKmText(valid?w.visibility?.[i]:null);
 }
@@ -198,7 +207,7 @@ function showReading(cacheOnly=false){
  renderMarinePanel();
  const slots=times.map((t,j)=>({t,j})).filter(x=>/^\d{4}-\d\d-\d\dT\d\d:00$/.test(x.t));
  const row=rd('hourRows');
- row.innerHTML=slots.filter(x=>x.t.startsWith(date)).map(({t,j})=>'<button class="readerBtn" aria-pressed="'+(j===i)+'" onclick="chooseHour(this.dataset.hour)" data-hour="'+t.slice(11)+'">'+t.slice(11)+'<br><b>'+value('temperature_2m',j,'°')+'</b><br>前1小時 '+value('precipitation',j,' mm')+'<br>機率 '+value('precipitation_probability',j,'%')+'</button>').join('')||'暫無逐時預報';
+ row.innerHTML=slots.filter(x=>x.t.startsWith(date)).map(({t,j})=>'<button class="readerBtn" aria-pressed="'+(j===i)+'" onclick="chooseHour(this.dataset.hour)" data-hour="'+t.slice(11)+'">'+t.slice(11)+'<br><b>'+value('temperature_2m',j,'°')+'</b><br>前1小時 '+value('precipitation',j,' mm')+'<br>'+(w?._source==='MET Norway'?'後1小時機率 ':'機率 ')+value('precipitation_probability',j,'%')+'</button>').join('')||'暫無逐時預報';
  row.scrollLeft=Math.max(0,(row.querySelector('[aria-pressed=true]')?.offsetLeft||0)-row.offsetLeft-60);
  rd('weekRows').innerHTML=Array.from({length:7},(_,n)=>{
  const d=new Date(Date.parse(now+'T00:00Z')+n*86400000),day=d.toISOString().slice(0,10);
