@@ -189,6 +189,7 @@ function showReading(cacheOnly=false){
  const hourState=forecastHourState(raw,date+"T"+hour+":00");
  const key=[date,clock,fresh,w?._received,hourState,planner.spot.label,now,planner.spot.lat,planner.spot.lon,Number.isFinite(planner.spot.elev)?planner.spot.elev:'unknown'].join('/');
  renderCompactWeather(raw,date,clock);
+ window.syncScenicCameras?.();
  renderAdvancedWeatherPanel();
  if(oldReadKey===key&&raw===oldReadData)return;
  window.resetPhotoBrief?.();

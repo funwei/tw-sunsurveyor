@@ -243,3 +243,4 @@ assert.equal(run('compactCloudVerdict(lightData,"2026-12-26","06:39",{...lightDa
 console.log('PASS: actual solar minute and bracketing cloud forecast agree');
 
 require("node:child_process").execFileSync(process.execPath,["--test","tests/reader-performance.test.cjs"],{stdio:"inherit"});
+require('node:child_process').execFileSync(process.execPath,['tests/scenic-cameras.test.cjs'],{stdio:'inherit'});

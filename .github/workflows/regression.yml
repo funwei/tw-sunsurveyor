@@ -24,3 +24,4 @@ jobs:
       - run: npm install --no-save --ignore-scripts playwright-core@1.66.1 leaflet@1.9.4 taiwan-atlas@2021.9.20
       - run: ./node_modules/.bin/playwright-core install --with-deps chromium
       - run: node tests/regression.cjs
+      - run: node tests/scenic-cameras-ui.cjs

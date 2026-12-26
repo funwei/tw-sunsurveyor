@@ -1,0 +1,167 @@
+// 現場鏡頭：點選才載入，同時最多一個播放器。僅供現場參考，不影響評分與預報。
+(function () {
+  "use strict";
+  const REGIONS = [["all","全部"],["north","北部"],["central","中部"],["south","南部"],["east","東部"],["island","離島"]];
+  const byId = id => document.getElementById(id);
+  let active = null, shownSpot = "", region = "all";
+
+  function make(tag, cls, text) {
+    const el = document.createElement(tag);
+    if (cls) el.className = cls;
+    if (text) el.textContent = text;
+    return el;
+  }
+  function officialUrl(value) {
+    try { const u = new URL(value); return u.protocol === "https:" && u.hostname.endsWith(".gov.tw") || u.hostname === "www.taiwan.net.tw" && u.protocol === "https:" ? u.href : ""; } catch { return ""; }
+  }
+  function kind(cam) {
+    if (cam.pause) return "page";
+    if (/^[\w-]{11}$/.test(cam.video || "")) return "video";
+    return /\.thb\.gov\.tw$/.test(cam.image ? new URL(cam.image).hostname : "") ? "image" : "page";
+  }
+  function camerasForSpot(lat, lon) {
+    return SCENIC_CAMERAS.filter(c => c.spot && Math.abs(c.spot[0] - lat) < 0.002 && Math.abs(c.spot[1] - lon) < 0.002);
+  }
+
+  function label(button, cam, open) {
+    button.textContent = open ? "關閉" : "看現場";
+    button.setAttribute("aria-expanded", String(open));
+    button.setAttribute("aria-label", (open ? "關閉影像：" : "看現場：") + cam.name);
+  }
+  function stop() {
+    if (!active) return;
+    const { cam, stage, button, timer } = active;
+    active = null;
+    clearTimeout(timer);
+    stage.querySelectorAll("iframe,img").forEach(el => el.removeAttribute("src"));
+    stage.replaceChildren();
+    stage.hidden = true;
+    if (button) { label(button, cam, false); }
+  }
+  function play(cam, stage, button) {
+    const again = active && active.cam === cam && active.stage === stage;
+    stop();
+    if (again) return;
+    stage.hidden = false;
+    const session = active = { cam, stage, button, timer: 0 };
+    label(button, cam, true);
+    const frame = make("div", "scene-frame"), note = make("p", "scene-note");
+    note.setAttribute("role", "status");
+    stage.append(frame, note);
+    if (!navigator.onLine) {
+      frame.remove(); note.textContent = "目前離線，連線後再試。";
+      return;
+    }
+    if (kind(cam) === "video") {
+      const f = make("iframe");
+      f.title = cam.name + "即時影像";
+      f.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
+      f.allowFullscreen = true;
+      // YouTube 需要來源網域才允許嵌入。
+      f.referrerPolicy = "strict-origin-when-cross-origin";
+      f.src = "https://www.youtube.com/embed/" + cam.video + "?autoplay=1&mute=1&playsinline=1&rel=0";
+      frame.append(f);
+      note.textContent = "直播可能中斷。沒有畫面時，請改開官方頁。";
+    } else {
+      const img = make("img");
+      img.alt = cam.name + "現場快照"; img.referrerPolicy = "no-referrer";
+      const fail = () => {
+        if (active !== session) return;
+        clearTimeout(session.timer); img.removeAttribute("src"); frame.remove();
+        note.textContent = "快照暫時無法載入。請稍後再試，或改開官方頁。";
+      };
+      img.addEventListener("load", () => { if (active === session) { clearTimeout(session.timer); note.textContent = "道路鏡頭快照，非連續影像；實際拍攝時間未確認。"; } });
+      img.addEventListener("error", fail);
+      session.timer = setTimeout(fail, 10000);
+      note.textContent = "快照載入中…";
+      const u = new URL(cam.image); u.searchParams.set("t", Date.now());
+      img.src = u.href;
+      frame.append(img);
+    }
+  }
+
+  function actions(cam, stage) {
+    const box = make("div", "scene-actions");
+    if (kind(cam) !== "page") {
+      const b = make("button", "scene-play");
+      b.type = "button"; label(b, cam, false);
+      b.addEventListener("click", () => {
+        play(cam, stage, b);
+        if (active) stage.scrollIntoView({ block: "nearest" });
+      });
+      box.append(b);
+    }
+    const href = officialUrl(cam.page);
+    if (href) {
+      const a = make("a", "scene-link", kind(cam) === "page" ? "開啟官方頁" : "官方頁");
+      a.href = href; a.target = "_blank"; a.rel = "noopener noreferrer";
+      a.setAttribute("aria-label", "開啟官方頁：" + cam.name);
+      box.append(a);
+    }
+    return box;
+  }
+  function row(cam) {
+    const wrap = make("div", "scene-item"), line = make("div", "scene-row"), text = make("div", "scene-text");
+    const stage = make("div", "scene-stage"); stage.hidden = true;
+    text.append(make("b", "", cam.name), make("span", "", cam.county + "・" + cam.agency));
+    if (cam.pause) text.append(make("span", "scene-pause", cam.pause));
+    line.append(text, actions(cam, stage));
+    wrap.append(line, stage);
+    return wrap;
+  }
+
+  // 天氣頁卡片：換機位才重畫，分鐘更新不會中斷正在看的畫面。
+  function sync() {
+    const card = byId("sceneCard");
+    if (!card || !planner.spot) return;
+    if (document.body.dataset.view !== "weather" && active && card.contains(active.stage)) stop();
+    const key = planner.spot.lat + "/" + planner.spot.lon;
+    if (key === shownSpot) return;
+    if (active && card.contains(active.stage)) stop();
+    shownSpot = key;
+    const cams = camerasForSpot(planner.spot.lat, planner.spot.lon);
+    const head = make("div", "scene-head"), all = make("button", "scene-all", "全台鏡頭");
+    all.type = "button"; all.addEventListener("click", openAll);
+    head.append(make("h2", "", "現場鏡頭"), all);
+    card.replaceChildren(head);
+    if (cams.length) {
+      cams.forEach(cam => card.append(row(cam)));
+      card.append(make("p", "scene-note", "鏡頭位置與方向可能和機位不同。"));
+    } else card.append(make("p", "scene-note", "此機位沒有對應的景點鏡頭。"));
+  }
+
+  function renderList() {
+    const list = byId("sceneList"), q = byId("sceneSearch").value.trim().replace(/台/g, "臺").toLowerCase();
+    stop();
+    const found = SCENIC_CAMERAS.filter(c => (region === "all" || c.region === region) &&
+      (!q || (c.name + c.county + c.agency).replace(/台/g, "臺").toLowerCase().includes(q)));
+    // 可直接看的排前面，暫停的排最後。
+    const rank = c => c.pause ? 2 : kind(c) === "page" ? 1 : 0;
+    found.sort((a, b) => rank(a) - rank(b));
+    byId("sceneCount").textContent = found.length ? found.length + " 處，其中 " + found.filter(c => rank(c) === 0).length + " 處可直接看" : "找不到符合的鏡頭，換個地名試試。";
+    list.replaceChildren(...found.map(row));
+    list.scrollTop = 0;
+  }
+  function openAll() {
+    stop();
+    const dialog = byId("sceneDialog"), chips = byId("sceneRegions");
+    if (!chips.childElementCount) for (const [value, label] of REGIONS) {
+      const b = make("button", "", label);
+      b.type = "button"; b.dataset.region = value;
+      b.addEventListener("click", () => { region = value; mark(); renderList(); });
+      chips.append(b);
+    }
+    mark();
+    if (!dialog.open) dialog.showModal();
+    renderList();
+  }
+  function mark() { byId("sceneRegions").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.region === region))); }
+
+  byId("sceneSearch").addEventListener("input", renderList);
+  byId("sceneClose").addEventListener("click", () => byId("sceneDialog").close());
+  byId("sceneDialog").addEventListener("close", stop);
+  // 離開天氣頁或切到背景時停止，避免持續耗流量。
+  new MutationObserver(sync).observe(document.body, { attributes: true, attributeFilter: ["data-view"] });
+  document.addEventListener("visibilitychange", () => { if (document.hidden) stop(); });
+  window.syncScenicCameras = sync;
+})();
