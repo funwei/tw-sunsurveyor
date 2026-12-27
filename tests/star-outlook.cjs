@@ -47,6 +47,8 @@ assert.equal(ctx.assessStarNight(samples,()=>({sun:-20,moon:30,illum:5})).moon,"
   const {loadContext}=require("../scripts/photo-outlook.cjs");
   const spots=vm.runInContext("TAIWAN_SPOTS",loadContext());
   const selected=starCandidates(spots);
+  assert.equal(selected.length,spots.length);
+  assert.deepEqual(Array.from(selected,s=>s.lat+"_"+s.lon),Array.from(spots,s=>s.lat+"_"+s.lon));
   assert.ok(selected.some(s=>s.name.includes("二延平")));
   assert.ok(selected.some(s=>s.name.includes("阿里山祝山")));
   assert.ok(selected.some(s=>s.name.includes("合歡山")));
