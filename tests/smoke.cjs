@@ -17,6 +17,7 @@ run('const RAD=Math.PI/180, DEG=180/Math.PI; let astroThemeMode="night";');
 for(const p of ['js/data/spots.js','js/photo/scoring.js','js/map/cctv.js','js/map/astronomy.js','js/ui/moonless-calendar.js'])run(src(p));
 assert.ok(run('TAIWAN_SPOTS.length')>50);
 assert.equal(run('computePhotographyScore(null,"2026-06-01","03",750).score'),null);
+assert.equal(run('computePhotographyScore({_source:"Open-Meteo GFS",time:[]},"2026-06-01","03",750).dataValid'),false);
 assert.equal(run('computePhotographyScore({time:["2026-06-01T03:00"]},"2026-06-01","03",750).dataValid'),false);
 run('const w={time:["2026-06-01T03:00"],temperature_2m:[20],relative_humidity_2m:[60],dew_point_2m:[10],precipitation_probability:[0],cloud_cover_low:[0],cloud_cover_mid:[0],cloud_cover_high:[0],wind_speed_10m:[5],wind_direction_10m:[100]}');
 assert.equal(run('findHourlyIndex(w,"2026-06-01","04")'),-1);
@@ -45,6 +46,9 @@ run(src('js/ui/reader.js'));
  `,readerCtx);
  vm.runInContext(src('js/ui/common.js'),readerCtx);
  vm.runInContext(src('js/api/forecast-schema.js'),readerCtx);
+ assert.equal(vm.runInContext(`normalizeOpenMeteo({latitude:25,longitude:121,utc_offset_seconds:28800,
+   hourly:{time:[new Date(Date.now()+28800000).toISOString().slice(0,10)+"T00:00"],temperature_2m:[20]},
+   hourly_units:{temperature_2m:"°C"}},25,121,Date.now(),"NOAA GFS")._source`,readerCtx),"Open-Meteo GFS");
  vm.runInContext(src('js/api/openmeteo.js'),readerCtx);
  vm.runInContext('let openMeteoCooldownUntil=0;',readerCtx);
  vm.runInContext(src('js/photo/cloud-verdict.js'),readerCtx);
