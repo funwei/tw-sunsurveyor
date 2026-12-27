@@ -33,12 +33,13 @@ test("sky quality is optional and location-specific",()=>{
 });
 test("winter card stores per-location quality and selects a candidate time",()=>{
  const nodes=[];
- function el(tag){return {tag,children:[],style:{},append(x){this.children.push(x)},replaceChildren(){this.children=[]}}}
+ function el(tag){return {tag,children:[],style:{},append(...xs){this.children.push(...xs)},querySelector(){return null},replaceChildren(){this.children=[]}}}
  const list=el("list"),select=el("select"),head=el("h3"),root={querySelector:s=>({".winter-results":list,select,h3:head})[s]};
  const memory=new Map(),actions=[];
  const ctx=vm.createContext({document:{body:{dataset:{view:"astro"}},getElementById:()=>root,createElement:tag=>{const n=el(tag);nodes.push(n);return n}},
   localStorage:{getItem:k=>memory.get(k),setItem:(k,v)=>memory.set(k,v),removeItem:k=>memory.delete(k)},
   planner:{spot:{lat:25,lon:121},date:"2027-01-15"},
+  futureSkyRows:rows=>rows,
   winterMonthWindows:()=>[{date:"2027-01-15",windows:[{start:1200,end:1260}]}],
   winterBandWindow:()=>({representative:{az:90,alt:40}}),
   skyQualityKey,parseSkyQuality,skyMapUrl:()=>null,chooseDay:x=>actions.push(x),chooseHour:x=>actions.push(x),setAstroThemeMode:x=>actions.push(x)});
