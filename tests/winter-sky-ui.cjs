@@ -11,17 +11,64 @@ const pw=require("playwright-core"),assert=require("node:assert/strict"),fs=requ
     const f=u.pathname==="/"? "index.html":"."+u.pathname;
     return fs.existsSync(f)&&fs.statSync(f).isFile()?r.fulfill({path:path.resolve(f)}):r.fulfill({status:404});
    }
+   if(u.hostname==="www.lightpollutionmap.info")return r.fulfill({contentType:"text/html",body:"<p>Map fixture</p>"});
    if(/leaflet\.(js|css)$/.test(u.pathname))return r.fulfill({path:require.resolve("leaflet/dist/"+path.basename(u.pathname))});
    return r.abort();
   });
   await page.goto("https://test.invalid/");
+  await page.evaluate(()=>{
+    planner.selectSpot(25.04,121.56,10,"測試機位");planner.selectTime("2027-01-15",1200);
+    currentWxData={_received:Date.now(),_requestLat:25.04,_requestLon:121.56,
+      time:["2027-01-15T18:00"],cloud_cover:[35],cloud_cover_low:[10],cloud_cover_mid:[20],
+      cloud_cover_high:[40],precipitation_probability:[5]};
+    readTab("weather");renderObservationPreview();
+  });
+  const preview=page.locator("#observationPreview");
+  assert.ok(await preview.isVisible());
+  assert.equal(await preview.locator(".readerBtn[aria-label]").count(),12);
+  await preview.locator("button[aria-label]").first().click();
+  assert.match(await preview.locator('[role="status"]').textContent(),/總雲 35%.*10%.*20%.*40%/);
+  await page.evaluate(()=>{currentWxData={...currentWxData,_requestLon:120};renderObservationPreview()});
+  // A different point must never display the fixture forecast.
+  await preview.locator("button[aria-label]").first().click();
+  assert.match(await preview.locator('[role="status"]').textContent(),/總雲 —/);
+  await page.evaluate(()=>{currentWxData=null});
+
+  await page.evaluate(()=>{readTab("weather");toggleLayerPopover()});
+  const preset=page.locator("#astroLayerPreset");
+  await preset.evaluate(el=>{el.value="events";el.dispatchEvent(new Event("change"))});
+  assert.equal(await page.evaluate(()=>!!layerPrefs.moonEvents&&!!layerPrefs.sunrise&&!layerPrefs.milkyway),true);
+  await preset.evaluate(el=>{el.value="galaxy";el.dispatchEvent(new Event("change"))});
+  assert.equal(await page.evaluate(()=>!!layerPrefs.milkyway&&!layerPrefs.sun&&!layerPrefs.moonEvents),true);
+  await page.evaluate(()=>toggleLayerPopover());
+  await page.locator('.frame-open:visible').first().click();
+  await page.locator("#frame-aim button").first().click();
+  assert.match(await page.locator("#frame-info").textContent(),/對準差 方位/);
+  await page.evaluate(()=>document.querySelector("#frame").close());
   await page.evaluate(()=>{planner.selectSpot(25.04,121.56,10,"測試機位");planner.selectTime("2027-01-15",1200);readTab("astro");});
   const card=page.locator("#winterSky"),select=card.locator("select");
   assert.ok(await card.isVisible());
+  const night=page.locator("#astroNight");
+  assert.ok(await night.isVisible());
+  assert.match(await night.locator(".astro-night-summary").textContent(),/無月天文夜/);
+  assert.match(await night.locator(".astro-night-location").textContent(),/25\.0400°.*121\.5600°.*未知/);
+  await night.locator("summary").click();
+  await page.waitForFunction(()=>document.querySelectorAll("#astroNight .astro-night-list > div").length===31);
+  await night.locator("summary").click();
   const mapHref=await card.locator(".winter-map").getAttribute("href");
   assert.match(mapHref,/lat=25.0400&lon=121.5600/);
+  await card.locator(".winter-map").click();
+  assert.ok(await page.locator("#winterMapDialog").isVisible());
+  assert.match(await page.locator("#winterMapFrame").getAttribute("src"),/lat=25.0400/);
+  await page.locator("#winterMapClose").click();
+  assert.equal(await page.locator("#winterMapDialog").isVisible(),false);
+  await page.waitForFunction(()=>!document.querySelector("#winterMapFrame").hasAttribute("src"));
+  await card.locator(".winter-map").click();
+  await page.keyboard.press("Escape");
+  assert.equal(await page.locator("#winterMapDialog").isVisible(),false);
   assert.ok(await card.locator(".winter-results button").count()>0);
   await select.selectOption("3");
+  assert.match(await night.locator(".astro-night-location").textContent(),/Bortle 3/);
   assert.equal(await page.evaluate(()=>localStorage.getItem(skyQualityKey(25.04,121.56))),"3");
   await page.locator("#winterSky .winter-results button").first().click();
   assert.equal(await page.evaluate(()=>astroThemeMode),"night");

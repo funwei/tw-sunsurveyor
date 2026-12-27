@@ -110,6 +110,16 @@ function updateMapOverlays(sun, moon, gc, sunRS) {
       label: `${sunRS.set.time}`,
       dash: null,
     });
+  if(showSpotLines&&layerPrefs.moonEvents){
+    const events=ensureDailyAstroCache(planner.date).moonRS;
+    for(const [event,label] of [[events.rise,"月升"],[events.set,"月落"]]){
+      if(event)raysToDraw.push({type:"moon",az:event.az,color:"#7dd3fc",label:label+" "+event.time,dash:"4,5"});
+    }
+  }
+  const readout=document.getElementById("astroLayerReadout");
+  if(readout)readout.textContent=[["太陽",sun],["月亮",moon],["銀心",gc]]
+    .map(([name,p])=>Number.isFinite(p?.az)&&Number.isFinite(p?.alt)?
+      name+" "+p.az.toFixed(0)+"° / "+p.alt.toFixed(0)+"°":name+" —").join(" · ")+"（方位／仰角）";
   if (showSpotLines && (layerPrefs.sun || showCloudLightPath))
     raysToDraw.push({
       type: "sun",

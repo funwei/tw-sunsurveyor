@@ -157,6 +157,8 @@ function syncLayerCheckboxesUI() {
     const key = chk.getAttribute("data-layer-key");
     chk.checked = !!layerPrefs[key];
   });
+  const preset=document.getElementById("astroLayerPreset");
+  if(preset)preset.value=astroLayerPresetValue();
   const btnFov = document.getElementById("btnFabFov");
   const btnCctv = document.getElementById("btnFabCctv");
   if (btnFov) btnFov.classList.toggle("active", !!layerPrefs.fov);
@@ -167,6 +169,21 @@ function toggleLayerPopover(ev) {
   if (ev) ev.stopPropagation();
   const pop = document.getElementById("layerPopover");
   pop.classList.toggle("open");
+}
+
+// Presets affect only astronomical map overlays.
+const astroLayerGroups={
+  all:["sunrise","sunset","moonEvents","sun","moon","milkyway"],
+  events:["sunrise","sunset","moonEvents"],sun:["sun"],moon:["moon"],galaxy:["milkyway"],off:[]
+};
+function astroLayerPresetValue(){
+  const all=astroLayerGroups.all;
+  return Object.keys(astroLayerGroups).find(k=>all.every(x=>!!layerPrefs[x]===astroLayerGroups[k].includes(x)))||"custom";
+}
+function applyAstroLayerPreset(value){
+  if(!Object.prototype.hasOwnProperty.call(astroLayerGroups,value))return;
+  for(const key of astroLayerGroups.all)layerPrefs[key]=astroLayerGroups[value].includes(key);
+  saveLayerPrefs();syncLayerCheckboxesUI();updateAll(true);
 }
 
 function onLayerToggleChange(chk) {
