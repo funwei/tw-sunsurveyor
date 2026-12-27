@@ -45,8 +45,8 @@
       .map(t => new Date(t + 8 * 3600000).toISOString().slice(0, 16));
     const results = times.map(t => judge(atTime(local, t), atTime(remote, t)));
     const blocked = results.find(v => v.code === 'blocked');
-    let result = blocked || (results.some(v => v.code === 'nodata') ? judge(null, null)
-      : results.every(v => v.code === 'promising') ? results[0]
+    let result = results.some(v => v.code === 'nodata') ? judge(null, null)
+      : blocked || (results.every(v => v.code === 'promising') ? results[0]
       : { code: 'watch', label: '局部有機會／觀望', color: 'yellow' });
     if (result.code === 'promising' && !(sunAlt >= -6 && sunAlt <= 6))
       result = { code: 'watch', label: '局部有機會／觀望（非晨昏時段）', color: 'yellow' };
