@@ -1,0 +1,84 @@
+{
+  "source": "PyEphem 4.2.1; WGS84 Taipei, elevation 0 m, pressure 0, solar center -18°, lunar center 0°; evening to following dawn, rounded to nearest minute",
+  "days": [
+    {
+      "date": "2027-01-01",
+      "windows": [
+        {
+          "start": "18:37",
+          "end": "01:47",
+          "cross_midnight": true,
+          "duration_minutes": 430
+        }
+      ],
+      "minutes": 430
+    },
+    {
+      "date": "2027-01-08",
+      "windows": [
+        {
+          "start": "18:41",
+          "end": "05:20",
+          "cross_midnight": true,
+          "duration_minutes": 639
+        }
+      ],
+      "minutes": 639
+    },
+    {
+      "date": "2027-01-16",
+      "windows": [
+        {
+          "start": "00:53",
+          "end": "05:20",
+          "cross_midnight": false,
+          "duration_minutes": 267,
+          "next_day": true
+        }
+      ],
+      "minutes": 267
+    },
+    {
+      "date": "2027-01-20",
+      "windows": [
+        {
+          "start": "05:17",
+          "end": "05:20",
+          "cross_midnight": false,
+          "duration_minutes": 3,
+          "next_day": true
+        }
+      ],
+      "minutes": 3
+    },
+    {
+      "date": "2027-01-21",
+      "windows": [],
+      "minutes": 0
+    },
+    {
+      "date": "2027-01-24",
+      "windows": [
+        {
+          "start": "18:52",
+          "end": "19:39",
+          "cross_midnight": false,
+          "duration_minutes": 47
+        }
+      ],
+      "minutes": 47
+    },
+    {
+      "date": "2027-01-31",
+      "windows": [
+        {
+          "start": "18:56",
+          "end": "02:29",
+          "cross_midnight": true,
+          "duration_minutes": 453
+        }
+      ],
+      "minutes": 453
+    }
+  ]
+}

@@ -185,6 +185,8 @@ require("node:child_process").execFileSync(process.execPath,["--test","tests/pho
 // CWA observation fixtures: strict numeric fields, age, and source deduplication.
 require("node:child_process").execFileSync(process.execPath,["--test","tests/cwa-observation.test.cjs"],{stdio:"inherit"});
 
+require("node:child_process").execFileSync(process.execPath,["--test","tests/astro-night.test.cjs"],{stdio:"inherit"});
+
 // Winter sky geometry, local quality and card interaction.
 require("node:child_process").execFileSync(process.execPath,["--test","tests/winter-sky.test.cjs"],{stdio:"inherit"});
 

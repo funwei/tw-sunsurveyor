@@ -19,6 +19,12 @@ const pw=require("playwright-core"),assert=require("node:assert/strict"),fs=requ
   await page.evaluate(()=>{planner.selectSpot(25.04,121.56,10,"測試機位");planner.selectTime("2027-01-15",1200);readTab("astro");});
   const card=page.locator("#winterSky"),select=card.locator("select");
   assert.ok(await card.isVisible());
+  const night=page.locator("#astroNight");
+  assert.ok(await night.isVisible());
+  assert.match(await night.locator(".astro-night-summary").textContent(),/無月天文夜/);
+  await night.locator("summary").click();
+  await page.waitForFunction(()=>document.querySelectorAll("#astroNight .astro-night-list > div").length===31);
+  await night.locator("summary").click();
   const mapHref=await card.locator(".winter-map").getAttribute("href");
   assert.match(mapHref,/lat=25.0400&lon=121.5600/);
   await card.locator(".winter-map").click();
@@ -26,7 +32,7 @@ const pw=require("playwright-core"),assert=require("node:assert/strict"),fs=requ
   assert.match(await page.locator("#winterMapFrame").getAttribute("src"),/lat=25.0400/);
   await page.locator("#winterMapClose").click();
   assert.equal(await page.locator("#winterMapDialog").isVisible(),false);
-  assert.equal(await page.locator("#winterMapFrame").getAttribute("src"),null);
+  await page.waitForFunction(()=>!document.querySelector("#winterMapFrame").hasAttribute("src"));
   await card.locator(".winter-map").click();
   await page.keyboard.press("Escape");
   assert.equal(await page.locator("#winterMapDialog").isVisible(),false);
