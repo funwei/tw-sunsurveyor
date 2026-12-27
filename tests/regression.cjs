@@ -164,7 +164,7 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
         return r.fulfill({json:{latitude:+u.searchParams.get("latitude"),longitude:+u.searchParams.get("longitude"),utc_offset_seconds:28800,hourly_units:{temperature_2m:"°C",relative_humidity_2m:"%",precipitation:"mm",cloud_cover:"%",cloud_cover_low:"%",cloud_cover_mid:"%",cloud_cover_high:"%",wind_speed_10m:"km/h",wind_direction_10m:"°"},hourly:{time,...Object.fromEntries(u.searchParams.get("hourly").split(",").map(k=>[k,time.map(()=>weatherFixture[k])]))}}});
       }
       if (path.endsWith("/forecast")) {
-        if(u.searchParams.get("hourly")?.split(",").length===9)outlookBatchRequests.push(u);
+        if(u.searchParams.get("hourly") === "temperature_2m,relative_humidity_2m,dew_point_2m,precipitation_probability,cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,wind_speed_10m,wind_direction_10m")outlookBatchRequests.push(u);
         let a = u.searchParams
           .get("latitude")
           .split(",")
