@@ -1242,6 +1242,28 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
     assert.deepEqual(errors,[]);
     console.log("PASS: future date recovers exact missing hour and shows forecast source");
 
+    await p.evaluate(()=>{
+      const old=customSpots,raw=localStorage.getItem(STORAGE_KEY_CUSTOM_SPOTS),selection=rd("spotSelect").value;
+      const select=selectSpotFromDropdown,set=Storage.prototype.setItem;
+      try{
+        selectSpotFromDropdown=()=>{};
+        openSaveSpotModal();
+        if(document.activeElement!==rd("saveSpotNameInput"))throw Error("name input not focused");
+        rd("saveSpotNameInput").value="阿里山觀星測試";
+        Storage.prototype.setItem=function(k,v){if(k===STORAGE_KEY_CUSTOM_SPOTS)throw Error("quota");return set.call(this,k,v)};
+        confirmSaveCustomSpot();
+        if(rd("saveSpotError").hidden||rd("saveSpotNameInput").value!=="阿里山觀星測試")throw Error("save error must preserve name");
+        Storage.prototype.setItem=set;
+        confirmSaveCustomSpot();
+        if(JSON.parse(localStorage.getItem(STORAGE_KEY_CUSTOM_SPOTS))[0].name!=="阿里山觀星測試")throw Error("custom name not persisted");
+        if(restoreCustomSpotList(localStorage.getItem(STORAGE_KEY_CUSTOM_SPOTS)).spots[0].name!=="阿里山觀星測試")throw Error("custom name not restored");
+      }finally{
+        Storage.prototype.setItem=set;selectSpotFromDropdown=select;closeModal("saveModal");customSpots=old;
+        if(raw===null)localStorage.removeItem(STORAGE_KEY_CUSTOM_SPOTS);else localStorage.setItem(STORAGE_KEY_CUSTOM_SPOTS,raw);
+        rebuildSpotSelect(selection);
+      }
+    });
+    console.log("PASS: named custom spot save, failure feedback and restore");
     await p.evaluate(async()=>{
       const old=customSpots,oldRaw=localStorage.getItem(STORAGE_KEY_CUSTOM_SPOTS),oldSelection=rd("spotSelect").value;
       const a={name:"測試原收藏",lat:25,lon:121,elev:0,az:0,focal:"24"},b={name:"<img src=x>測試新收藏",lat:25.1,lon:121.1,elev:null,az:90,focal:"70"};
