@@ -99,15 +99,21 @@ function astroNightEnginePositions(A,lat,lon){
 // Use only an already-fetched, fresh same-point forecast. No network requests.
 function astroNightWeather(w,windows,lat,lon,now,isFresh){
   if(!w||w._requestLat!==lat||w._requestLon!==lon||!isFresh(w,now)||!Array.isArray(w.time))return null;
+  // Require every future whole-hour sample within the requested windows,
+  // including the following civil day. Partial coverage can hide a cloudy hour.
   const ranges=windows.map(x=>[Date.parse(x.start+":00+08:00"),Date.parse(x.end+":00+08:00")]);
+  if(ranges.some(([a,b])=>!Number.isFinite(a)||!Number.isFinite(b)||b<=a))return null;
+  const indices=new Map(w.time.map((stamp,i)=>[stamp,i]));
+  const hours=new Set();
+  for(const [start,end] of ranges){
+    for(let t=Math.ceil(Math.max(start,now)/3600000)*3600000;t<end;t+=3600000)hours.add(t);
+  }
   const rows=[];
-  for(let i=0;i<w.time.length;i++){
-    const stamp=w.time[i];
-    if(typeof stamp!=="string"||!/^\d{4}-\d\d-\d\dT\d\d:00$/.test(stamp))continue;
-    const t=Date.parse(stamp+":00+08:00");
-    if(t<now||!ranges.some(([a,b])=>t>=a&&t<b))continue;
+  for(const t of hours){
+    const stamp=new Date(t+28800000).toISOString().slice(0,16),i=indices.get(stamp);
+    if(i===undefined)return null;
     const values=["cloud_cover_low","cloud_cover_mid","cloud_cover_high","precipitation_probability"].map(k=>w[k]?.[i]);
-    if(!values.every(v=>Number.isFinite(v)&&v>=0&&v<=100))continue;
+    if(!values.every(v=>Number.isFinite(v)&&v>=0&&v<=100))return null;
     rows.push({low:values[0],mid:values[1],high:values[2],rain:values[3]});
   }
   if(!rows.length)return null;
