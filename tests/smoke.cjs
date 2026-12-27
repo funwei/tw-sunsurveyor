@@ -185,6 +185,9 @@ require("node:child_process").execFileSync(process.execPath,["--test","tests/pho
 // CWA observation fixtures: strict numeric fields, age, and source deduplication.
 require("node:child_process").execFileSync(process.execPath,["--test","tests/cwa-observation.test.cjs"],{stdio:"inherit"});
 
+// Winter sky geometry, local quality and card interaction.
+require("node:child_process").execFileSync(process.execPath,["--test","tests/winter-sky.test.cjs"],{stdio:"inherit"});
+
 // Cloud-sea evidence uses fixtures only; no CWA key or live calls.
 require("node:child_process").execFileSync(process.execPath,["--test","tests/cloud-sea.test.cjs"],{stdio:"inherit"});
 

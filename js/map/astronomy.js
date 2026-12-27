@@ -81,3 +81,23 @@ function findDailyCrossing(lat, lon, dateStr, bodyFn, targetAlt) {
   }
   return { rise, set };
 }
+
+// Annual catalogue dates are approximate peak dates. Compare civil dates in
+// UTC so the ±6 day window also includes the adjacent calendar year.
+function activeMeteorShower(date,showers){
+  if(typeof date!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Array.isArray(showers))return null;
+  const day=Date.parse(date+"T00:00:00Z");
+  if(!Number.isFinite(day)||new Date(day).toISOString().slice(0,10)!==date)return null;
+  const year=new Date(day).getUTCFullYear();
+  let best=null,distance=Infinity;
+  for(const shower of showers){
+    if(!Number.isInteger(shower?.m)||!Number.isInteger(shower?.d)||shower.m<1||shower.m>12||shower.d<1||shower.d>31)continue;
+    for(const y of [year-1,year,year+1]){
+      const peak=Date.UTC(y,shower.m-1,shower.d),p=new Date(peak);
+      if(p.getUTCMonth()!==shower.m-1||p.getUTCDate()!==shower.d)continue;
+      const delta=Math.abs(day-peak)/86400000;
+      if(delta<=6&&delta<distance){best=shower;distance=delta}
+    }
+  }
+  return best;
+}

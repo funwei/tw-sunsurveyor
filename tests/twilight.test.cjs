@@ -57,3 +57,16 @@ test("fresh forecast time refresh rechecks reader calendar without fetching",()=
  vm.runInContext(`let calls=[]; let planner={date:"2026-06-01",clock:"00:00"},spotWeekCache=new Map(),currentWxData={},remoteWxData=null; function freshForecast(){return true} function renderCwaNearestStations(){} function renderCwaTownCache(){} function renderMoonlessCalendar(){} renderCompactWeather=()=>{}; showReading=(cacheOnly)=>calls.push(cacheOnly); refreshReadingTime();`,c);
  assert.equal(vm.runInContext("calls.length",c),1);assert.equal(vm.runInContext("calls[0]",c),true);
 });
+
+test("meteor peak windows cross the year boundary in Taiwan civil dates",()=>{
+ const a=vm.createContext({});
+ vm.runInContext(fs.readFileSync("js/map/astronomy.js","utf8"),a);
+ const active=vm.runInContext("activeMeteorShower",a);
+ const showers=[{name:"Quadrantids",m:1,d:4},{name:"Geminids",m:12,d:14}];
+ for(const date of ["2026-12-29","2026-12-31","2027-01-04","2027-01-10"])
+   assert.equal(active(date,showers)?.name,"Quadrantids");
+ assert.equal(active("2026-12-28",showers),null);
+ assert.equal(active("2027-01-11",showers),null);
+ assert.equal(active("2026-12-14",showers)?.name,"Geminids");
+ assert.equal(active("2027-02-30",showers),null);
+});
