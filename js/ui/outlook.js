@@ -114,6 +114,17 @@
       p.textContent=r.win?"觀星候選 · 平均總雲量 "+r.win.cloud+"% · 降雨機率最高 "+r.win.rain+"% · "+(r.win.moon==="below"?"月亮在地平線下":"有弱月光風險")+" · "+
         r.win.start.replace("T"," ").slice(5)+"–"+r.win.end.replace("T"," ").slice(5)+"（逐時樣本）":r.reason;
       card.append(p);
+      if(r.win){
+        const t=new Date(r.win.start+"+08:00");
+        const moon=getMoonPosition(r.spot.lat,r.spot.lon,t);
+        const gc=getGalacticCenterPosition(r.spot.lat,r.spot.lon,t);
+        const separation=starMoonTargetSeparation(moon,gc);
+        if(separation!==null){
+          const note=document.createElement("small");
+          note.textContent="時段起點銀心與月亮角距 "+Math.round(separation)+"°（幾何參考）";
+          card.append(note);
+        }
+      }
       if(r.received){const t=document.createElement("small");t.textContent="預報取得 "+twStamp(r.received);card.append(t)}
       const b=document.createElement("button");b.textContent="帶到機位地圖";
       b.onclick=()=>{dialog.close();planner.selectTime(r.date,r.win?Number(r.win.start.slice(11,13))*60:1200);
