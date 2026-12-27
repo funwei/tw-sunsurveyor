@@ -3,7 +3,7 @@
   const lens=rd("focalSelect"), azimuth=rd("camAzSlider"), time=el("time");
   const names=["太陽","月亮","銀心","目標"], colors=["#ffbe5b","#a6d9ff","#deaaff","#68f5bd"];
   for(const option of lens.options)el("mm").add(new Option(option.value+" mm",option.value));
-  let az=0,pitch=0,date,job=0;
+  let az=0,pitch=0,date,job=0,aimIndex=null;
   function target(){
     if(!hasTarget||!Number.isFinite(targetElev)||!Number.isFinite(planner.spot.elev)||!el("height").checkValidity())return;
     const s=planner.spot;
@@ -49,14 +49,17 @@
     });
     el("title").textContent=date+"　"+fmtMinToHHMM(min)+" · "+planner.spot.label;
     el("read").textContent="視角 "+f.horizontal.toFixed(1)+"° × "+f.vertical.toFixed(1)+"° ｜ 朝向 "+az.toFixed(1)+"° · 仰角 "+pitch.toFixed(1)+"°";
-    el("info").textContent=lines.join("　");
+    const focus=aimIndex===null?null:data[aimIndex];
+    const signed=n=>(n>=0?"+":"")+n.toFixed(1)+"°";
+    const delta=focus?" · 對準差 方位 "+signed(((focus.az-az+540)%360)-180)+" / 仰角 "+signed(focus.alt-pitch):"";
+    el("info").textContent=lines.join("　")+delta;
     el("aim").lastElementChild.disabled=!data[3];
     el("find").disabled=!data[3];
     if(!data[3])el("info").textContent+="　請指定目標並確認兩點海拔及加高值。";
   }
   function aim(i){
     const body=bodies()[i];if(!body)return;
-    az=body.az;pitch=body.alt;draw();
+    aimIndex=i;az=body.az;pitch=body.alt;draw();
   }
   function clear(){job++;el("results").replaceChildren()}
   document.querySelectorAll(".frame-open").forEach(btn=>btn.onclick=()=>{
