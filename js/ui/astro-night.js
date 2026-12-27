@@ -4,6 +4,7 @@ function summaryUnavailable(root){
   root.querySelector(".astro-night-summary").textContent="星曆引擎未載入，暫不顯示窗口。";
 }
 function renderAstroNight(skyOverride){
+  if(document.body.dataset.view==="weather")renderObservationPreview();
   const root=document.getElementById("astroNight");
   if(!root||document.body.dataset.view!=="astro")return;
   const {spot,date}=planner,month=date.slice(0,7),key=[spot.lat,spot.lon,month].join("/");
@@ -80,3 +81,73 @@ function bindAstroNight(){
   if(details)details.addEventListener("toggle",()=>{if(document.body.dataset.view==="astro")renderAstroNight()});
 }
 document.addEventListener("DOMContentLoaded",bindAstroNight);
+
+// Compact home preview. All weather values come from the existing forecast.
+let observationKey="",observationWx,observationNight,observationPositions,observationSite="";
+function renderObservationPreview(){
+  const anchor=document.getElementById("readingNow");
+  if(!anchor||document.body.dataset.view!=="weather")return;
+  const {spot,date}=planner;
+  if(!spot||!date||![spot.lat,spot.lon].every(Number.isFinite))return;
+  let root=document.getElementById("observationPreview");
+  if(!root){
+    root=document.createElement("section");root.id="observationPreview";
+    root.className="readCard";root.setAttribute("aria-label","機位觀星摘要");
+    anchor.before(root);
+  }
+  const site=[spot.lat,spot.lon].join("/"),key=[site,date,spot.elev].join("/");
+  if(key===observationKey&&observationWx===currentWxData&&root.childElementCount)return;
+  if(site!==observationSite||!observationPositions){
+    observationPositions=astroNightEnginePositions(typeof Astronomy!=="undefined"?Astronomy:null,spot.lat,spot.lon);
+    observationSite=site;observationNight=null;
+  }
+  if(key!==observationKey||!observationNight){
+    observationNight=observationPositions?astroNightDay(date,observationPositions):null;
+  }
+  observationKey=key;observationWx=currentWxData;
+  root.replaceChildren();
+  const title=document.createElement("h3");title.textContent="觀星條件";root.append(title);
+  const meta=document.createElement("p");meta.className="readMeta";
+  let b=null;try{b=parseSkyQuality(localStorage.getItem(skyQualityKey(spot.lat,spot.lon)))}catch{}
+  meta.textContent=spot.label+" · "+date+" · UTC+8 · "+(b?"自評 Bortle "+b:"光害未知");
+  root.append(meta);
+  const moon=getMoonPosition(spot.lat,spot.lon,new Date(date+"T21:00:00+08:00"));
+  if(Number.isFinite(moon?.illum)){
+    const f=Math.max(0,Math.min(1,moon.illum/100)),side=moon.isWaxing?1:0,r=Math.abs(1-2*f)*38;
+    const row=document.createElement("div");row.style.cssText="display:flex;align-items:center;gap:12px";
+    const art=document.createElement("span");art.setAttribute("aria-hidden","true");art.style.cssText="width:52px;flex:none";
+    art.innerHTML='<svg viewBox="0 0 80 80"><circle cx="40" cy="40" r="38" fill="#070f1c" stroke="#56728f"/><path fill="#ffedc1" d="M40 2 A38 38 0 0 '+side+' 40 78 A'+r+' 38 0 0 '+(f>.5?side:1-side)+' 40 2"/></svg>';
+    const label=document.createElement("span");label.textContent="21:00 月面照明 "+moon.illum.toFixed(1)+"% · 仰角 "+(Number.isFinite(moon.alt)?moon.alt.toFixed(1)+"°":"未知");
+    row.append(art,label);root.append(row);
+  }
+  const night=document.createElement("p");
+  night.textContent=observationNight?"無月天文夜 "+observationNight.totalDarkMinutes+" 分鐘 · "+
+    (observationNight.coreWindows.length?"有銀心窗口":observationNight.winterWindows.length?"有冬季銀河帶窗口":"無符合門檻的銀河窗口"):"天文資料不足";
+  root.append(night);
+  const caption=document.createElement("p");caption.className="readMeta";caption.textContent="逐時總雲量 · 色深代表雲量較高，灰色為缺資料";root.append(caption);
+  const strip=document.createElement("div");strip.style.cssText="display:flex;gap:4px;overflow-x:auto;padding:4px 0";strip.setAttribute("aria-label","夜間逐時總雲量");root.append(strip);
+  const detail=document.createElement("p");detail.setAttribute("role","status");root.append(detail);
+  const w=currentWxData,valid=typeof freshForecast==="function"&&freshForecast(w)&&w?._requestLat===spot.lat&&w?._requestLon===spot.lon;
+  const base=Date.parse(date+"T18:00:00+08:00");
+  const buttons=[];
+  function show(i){
+    const stamp=new Date(base+i*3600000+28800000).toISOString().slice(0,16);
+    const j=valid?w.time?.indexOf(stamp)??-1:-1;
+    const val=k=>{const v=j>=0?w[k]?.[j]:null;return Number.isFinite(v)&&v>=0&&v<=100?v+"%":"—"};
+    detail.textContent=stamp.replace("T"," ")+" · 總雲 "+val("cloud_cover")+" · 低／中／高雲 "+val("cloud_cover_low")+"／"+val("cloud_cover_mid")+"／"+val("cloud_cover_high")+" · 降雨機率 "+val("precipitation_probability");
+    buttons.forEach((b,k)=>b.setAttribute("aria-pressed",String(k===i)));
+  }
+  for(let i=0;i<12;i++){
+    const stamp=new Date(base+i*3600000+28800000).toISOString().slice(0,16);
+    const j=valid?w.time?.indexOf(stamp)??-1:-1,v=j>=0?w.cloud_cover?.[j]:null;
+    const known=Number.isFinite(v)&&v>=0&&v<=100;
+    const button=document.createElement("button");button.type="button";button.className="readerBtn";
+    button.style.cssText="flex:0 0 44px;min-height:44px;padding:4px;color:#fff;background:"+
+      (known?"hsl(216 24% "+(22+v*.28)+"%)":"#394150")+";border:1px solid #64748b;border-radius:8px";
+    button.textContent=stamp.slice(11,13);button.setAttribute("aria-label",stamp+" 總雲量 "+(known?v+"%":"未知"));
+    button.onclick=()=>show(i);buttons.push(button);strip.append(button);
+  }
+  show(0);
+  const open=document.createElement("button");open.type="button";open.className="readerBtn";open.textContent="查看銀河窗口與機位分析";
+  open.onclick=()=>readTab("astro");root.append(open);
+}
