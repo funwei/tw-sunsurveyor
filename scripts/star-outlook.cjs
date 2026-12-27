@@ -1,9 +1,13 @@
 // Shared, bounded nationwide observing forecast. Public built-in locations only.
 const fs=require("node:fs"),path=require("node:path"),vm=require("node:vm");
 const {loadContext,fetchBatch,validateBatch}=require("./photo-outlook.cjs");
+// Include existing mountain destinations even when their names omit 星 or 銀河.
+function starCandidates(spots){
+  return spots.filter(s=>/銀河|星空|觀星|阿里山|二延平/.test(s.name));
+}
 async function build(){
   const ctx=loadContext(),spots=vm.runInContext("TAIWAN_SPOTS",ctx);
-  const candidates=spots.filter(s=>/銀河|星空|觀星/.test(s.name));
+  const candidates=starCandidates(spots);
   const result=ctx.newOutlook();
   for(let i=0;i<candidates.length;i+=20){
     const batch=candidates.slice(i,i+20);
@@ -18,4 +22,4 @@ async function build(){
   try{fs.writeFileSync(temp,JSON.stringify(result)+"\n");fs.renameSync(temp,dest)}finally{if(fs.existsSync(temp))fs.unlinkSync(temp)}
 }
 if(require.main===module)build().catch(e=>{console.error(e.message);process.exitCode=1});
-module.exports={build};
+module.exports={build,starCandidates};
