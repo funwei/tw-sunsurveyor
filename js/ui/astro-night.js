@@ -98,7 +98,7 @@ function renderObservationPreview(){
   let b=null;try{b=parseSkyQuality(localStorage.getItem(skyQualityKey(spot.lat,spot.lon)))}catch{}
   const fresh=typeof freshForecast==="function"&&freshForecast(currentWxData);
   const site=[spot.lat,spot.lon].join("/"),key=[site,date,spot.elev,b,fresh].join("/");
-  if(key===observationKey&&observationWx===currentWxData&&root.childElementCount)return;
+  if(key===observationKey&&observationWx===currentWxData&&root.childElementCount){renderObservationCwa();return;}
   if(site!==observationSite||!observationPositions){
     observationPositions=astroNightEnginePositions(typeof Astronomy!=="undefined"?Astronomy:null,spot.lat,spot.lon);
     observationSite=site;observationNight=null;
@@ -129,6 +129,8 @@ function renderObservationPreview(){
   night.textContent=observationNight?"無月天文夜 "+observationNight.totalDarkMinutes+" 分鐘 · "+
     (observationNight.coreWindows.length?"有銀心窗口":observationNight.winterWindows.length?"有冬季銀河帶窗口":"無符合門檻的銀河窗口"):"天文資料不足";
   root.append(night);
+  const official=document.createElement("div");official.id="observationCwa";official.className="readMeta";root.append(official);
+  renderObservationCwa();
   const caption=document.createElement("p");caption.className="readMeta";caption.textContent="逐時總雲量 · "+date+" 18:00 至 "+new Date(Date.parse(date+"T12:00:00+08:00")+86400000+28800000).toISOString().slice(0,10)+" 05:00 · 灰色為缺資料";root.append(caption);
   const strip=document.createElement("div");strip.style.cssText="display:flex;gap:4px;overflow-x:auto;padding:4px 0";strip.setAttribute("aria-label","夜間逐時總雲量");root.append(strip);
   const detail=document.createElement("p");detail.setAttribute("role","status");root.append(detail);
@@ -157,4 +159,16 @@ function renderObservationPreview(){
   show(0);
   const open=document.createElement("button");open.type="button";open.className="readerBtn";open.textContent="查看銀河窗口與機位分析";
   open.onclick=()=>readTab("astro");root.append(open);
+}
+
+// Reuse the selected town forecast cache. This panel never initiates a request.
+function renderObservationCwa(){
+  const node=document.getElementById("observationCwa");
+  if(!node||document.body.dataset.view!=="weather")return;
+  const heading=document.createElement("strong");heading.textContent="CWA 觀星參考 · 21:00";
+  const body=document.createElement("div");
+  if(typeof renderCwaPeriodSummary==="function"){
+    body.innerHTML=(isBrowserOnline?"":"離線 · ")+renderCwaPeriodSummary(planner.spot,planner.date,21*60);
+  }else body.textContent="CWA 鄉鎮預報暫無資料";
+  node.replaceChildren(heading,body);
 }
