@@ -52,12 +52,18 @@ function renderMoonlessCalendar(){
   const basis=key+"/"+Math.floor(Date.now()/60000);
   if(moonlessViewKey===basis&&moonlessWeatherRef===currentWxData)return;
   moonlessViewKey=basis;moonlessWeatherRef=currentWxData;
+  const wasOpen=!!body.querySelector("details")?.open;
   body.replaceChildren();
+  const rows=futureSkyRows(moonlessRows);
+  const details=document.createElement("details"),summary=document.createElement("summary"),items=document.createElement("div");
+  details.open=wasOpen;
+  summary.textContent="查看未來時段（"+rows.length+" 天）";
+  details.append(summary,items);
   const note=document.createElement("p");
-  note.textContent=moonlessRows.length?"本月 "+moonlessRows.length+" 天有天文拍攝時段":"本月沒有符合下列天文條件的時段";
-  body.append(note);
+  note.textContent=rows.length?"僅顯示尚未結束的時段":"本月剩餘日期沒有符合條件的時段";
+  body.append(note,details);
   const fmt=n=>n===1440?"24:00":fmtMinToHHMM(n);
-  for(const row of moonlessRows){
+  for(const row of rows){
     const wrap=document.createElement("div");
     wrap.style.cssText="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:9px 0;border-top:1px solid #334155";
     const day=document.createElement("b");day.textContent=row.date.slice(5).replace("-","/");wrap.append(day);
@@ -75,6 +81,6 @@ function renderMoonlessCalendar(){
       if(passing.length)btn.onclick=()=>{chooseDay(row.date);chooseHour(fmt(passing[0].min));setAstroThemeMode("night")};
       wrap.append(hint);
     }
-    body.append(wrap);
+    items.append(wrap);
   }
 }
