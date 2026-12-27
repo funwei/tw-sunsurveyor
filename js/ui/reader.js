@@ -237,7 +237,7 @@ function showReading(cacheOnly=false){
  const f=m.illum/100,side=m.isWaxing?1:0,r=Math.abs(1-2*f)*38;
  const phase=f<.01?'近新月':f>.99?'近滿月':Math.abs(f-.5)<.03?(side?'上弦月':'下弦月'):side?(f<.5?'眉月':'盈凸月'):(f<.5?'殘月':'虧凸月');
  const hero=rd('readingNow').firstElementChild;
- hero.insertAdjacentHTML('beforeend','<div class="readPair"><span>日出 '+(rs.rise?.time||'—')+'</span><span>日落 '+(rs.set?.time||'—')+'</span></div><div class="readPair"><span>月升 '+(ensureDailyAstroCache(date).moonRS.rise?.time||'未找到')+'</span><span>月落 '+(ensureDailyAstroCache(date).moonRS.set?.time||'未找到')+'</span></div><div class="readPair"><span>'+phase+'</span><span>照明 '+m.illum.toFixed(1)+'%</span></div><div class="readPair"><span>全日預估降水</span><span>'+dailyBrief.sum+'</span></div>');
+ hero.insertAdjacentHTML('beforeend','<div class="readPair"><span>日出 '+(rs.rise?.time||'—')+'</span><span>日落 '+(rs.set?.time||'—')+'</span></div><div class="readPair"><span>月升 '+(ensureDailyAstroCache(date).moonRS?.rise?.time||'未找到')+'</span><span>月落 '+(ensureDailyAstroCache(date).moonRS?.set?.time||'未找到')+'</span></div><div class="readPair"><span>'+phase+'</span><span>照明 '+m.illum.toFixed(1)+'%</span></div><div class="readPair"><span>全日預估降水</span><span>'+dailyBrief.sum+'</span></div>');
  rd('homeLight').innerHTML=lightBrief(w,date,rs);
 
  rd('readMoon').innerHTML='<svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="38" fill="#070f1c" stroke="#56728f"/><path fill="#ffedc1" d="M40 2 A38 38 0 0 '+side+' 40 78 A'+r+' 38 0 0 '+(f>.5?side:1-side)+' 40 2"/></svg><b>'+phase+'</b><br>月面照明 '+m.illum.toFixed(1)+'%<div class="readMeta">依所選時間推算 · 明暗示意</div>';
