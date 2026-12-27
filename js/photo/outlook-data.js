@@ -86,3 +86,8 @@ function assessStarNight(samples,positions){
   finish();
   return windows.sort((a,b)=>b.hours-a.hours||a.cloud-b.cloud||a.rain-b.rain)[0]??null;
 }
+
+function freshStarOutlook(data,now=Date.now()){
+  return !!data?.points&&Array.isArray(data.days)&&Number.isFinite(data.received)&&now>=data.received&&
+    now-data.received<4*3600000&&data.days.includes(new Date(now+28800000).toISOString().slice(0,10));
+}
