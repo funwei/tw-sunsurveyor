@@ -16,7 +16,20 @@ function renderAstroNight(skyOverride){
   const selected=astroNightRows.find(r=>r.date===date);
   const summary=root.querySelector(".astro-night-summary"),list=root.querySelector(".astro-night-list");
   const describe=ws=>ws.length?ws.map(w=>w.start.slice(5,10)+" "+w.start.slice(11)+"–"+(w.end.slice(0,10)!==w.start.slice(0,10)?w.end.slice(5,10)+" ":"")+w.end.slice(11)).join("、"):"無";
-  summary.textContent=selected?date+" · 無月天文夜 "+selected.totalDarkMinutes+" 分鐘。銀心 "+describe(selected.coreWindows)+"。冬季銀河帶 "+describe(selected.winterWindows)+"。":"資料不足";
+  summary.replaceChildren();
+  if(!selected)summary.textContent="資料不足";
+  else{
+    const heading=document.createElement("strong");
+    heading.textContent=date+" · 無月天文夜 "+selected.totalDarkMinutes+" 分鐘";
+    summary.append(heading);
+    for(const [label,windows] of [["銀心",selected.coreWindows],["冬季銀河帶",selected.winterWindows]]){
+      const line=document.createElement("span");line.style.cssText="display:block;margin-top:8px";
+      const best=windows.reduce((a,b)=>!a||b.peakAltitude>a.peakAltitude?b:a,null);
+      line.textContent=label+" · "+describe(windows)+(best&&Number.isFinite(best.peakAltitude)?
+        " · 最高 "+best.peakAltitude+"° / 方位 "+best.peakAzimuth+"°（"+best.peakTime.slice(11)+"）":"");
+      summary.append(line);
+    }
+  }
   let location=root.querySelector(".astro-night-location");
   if(!location){
     location=document.createElement("p");location.className="astro-night-location";
