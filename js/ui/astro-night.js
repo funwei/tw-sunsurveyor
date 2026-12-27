@@ -17,12 +17,27 @@ function renderAstroNight(){
   const summary=root.querySelector(".astro-night-summary"),list=root.querySelector(".astro-night-list");
   const describe=ws=>ws.length?ws.map(w=>w.start.slice(5,10)+" "+w.start.slice(11)+"–"+(w.end.slice(0,10)!==w.start.slice(0,10)?w.end.slice(5,10)+" ":"")+w.end.slice(11)).join("、"):"無";
   summary.textContent=selected?date+" · 無月天文夜 "+selected.totalDarkMinutes+" 分鐘。銀心 "+describe(selected.coreWindows)+"。冬季銀河帶 "+describe(selected.winterWindows)+"。":"資料不足";
+  let location=root.querySelector(".astro-night-location");
+  if(!location){
+    location=document.createElement("p");location.className="astro-night-location";
+    root.querySelector(".astro-night-summary").before(location);
+  }
+  let bortle=null;
+  try{bortle=parseSkyQuality(localStorage.getItem(skyQualityKey(spot.lat,spot.lon)))}catch{}
+  const elevation=Number.isFinite(spot.elev)?spot.elev+" m":"未知";
+  location.textContent="目前機位 "+spot.lat.toFixed(4)+"°, "+spot.lon.toFixed(4)+"° · 海拔 "+elevation+
+    " · 自評光害 "+(bortle?"Bortle "+bortle:"未知（可於下方設定）")+"。天文高度以海平面地平線估算。";
   const weather=root.querySelector(".astro-night-weather");
-  const forecast=selected&&typeof freshForecast==="function"?astroNightWeather(currentWxData,
-    [...selected.coreWindows,...selected.winterWindows],spot.lat,spot.lon,Date.now(),freshForecast):null;
-  weather.textContent=forecast?"現有逐時預報 "+forecast.hours+" 個整點樣本，最高低／中／高雲 "+
-    forecast.low+"／"+forecast.mid+"／"+forecast.high+"%，降雨機率最高 "+forecast.rain+"%。":
-    "此窗口無完整有效的未來逐時天氣資料，僅提供天文時段。";
+  weather.replaceChildren();
+  for(const [label,windows] of [["銀心",selected?.coreWindows],["冬季銀河帶",selected?.winterWindows]]){
+    const line=document.createElement("span");line.style.display="block";
+    if(!windows?.length){line.textContent=label+"：無符合天文條件的窗口。";weather.append(line);continue}
+    const forecast=typeof freshForecast==="function"?astroNightWeather(currentWxData,windows,spot.lat,spot.lon,Date.now(),freshForecast):null;
+    line.textContent=forecast?label+" · "+forecast.hours+" 個未來整點樣本，最高低／中／高雲 "+
+      forecast.low+"／"+forecast.mid+"／"+forecast.high+"%，降雨機率最高 "+forecast.rain+"%。":
+      label+" · 此窗口無有效未來逐時天氣資料。";
+    weather.append(line);
+  }
   const details=root.querySelector("details");
   if(!details.open||list.dataset.key===key)return;
   list.dataset.key=key;
@@ -47,6 +62,7 @@ function renderAstroNight(){
 }
 function bindAstroNight(){
   const root=document.getElementById("astroNight"),details=root?.querySelector("details");
+  document.querySelector("#winterSky select")?.addEventListener("change",()=>renderAstroNight());
   if(details)details.addEventListener("toggle",()=>{if(document.body.dataset.view==="astro")renderAstroNight()});
 }
 document.addEventListener("DOMContentLoaded",bindAstroNight);
