@@ -11,9 +11,16 @@
   const key = spot => compareSpotKey(spot);
   const home = () => overview.fitBounds([[21.83,119.96],[25.39,122.1]],{paddingTopLeft:[44,58],paddingBottomRight:[44,24],animate:false});
 
+  let starSnapshot=null;
+  const starCache=new Map();
   function periods() {
     const old = period.value;
     period.replaceChildren();
+    if(mode.value==="star"){
+      for(let i=0;i<7;i++)period.add(new Option(day(i).slice(5)+" 夜間",day(i)+"/night"));
+      if([...period.options].some(o=>o.value===old))period.value=old;
+      return;
+    }
     for(let i=0;i<7;i++)for(const part of ["dawn","dusk"]){
       const date=day(i);
       period.add(new Option(date.slice(5)+" "+(part==="dawn"?"晨光":"夕光"),date+"/"+part));
@@ -25,6 +32,22 @@
   }
 
   function row(spot,value=period.value) {
+    if(mode.value==="star"){
+      const date=value.split("/")[0],point=starSnapshot?.points?.[key(spot)];
+      const saved=local.get(key(spot));
+      const fresh=point&&freshStarOutlook(starSnapshot);
+      const cacheKey=key(spot)+"/"+date+"/"+(fresh?starSnapshot.received:0)+"/"+(saved?._received??0)+"/"+Math.floor(Date.now()/60000);
+      if(!starCache.has(cacheKey)){
+        const samples=fresh?point.nights?.[date]:null;
+        const filtered=Array.isArray(samples)?samples.filter(x=>Date.parse(x.stamp+"+08:00")>=Date.now()):null;
+        const win=assessStarNight(filtered,t=>{const m=getMoonPosition(spot.lat,spot.lon,t);return {sun:getSunPosition(spot.lat,spot.lon,t).alt,moon:m.alt,illum:m.illum}});
+        if(starCache.size>400)starCache.clear();
+        starCache.set(cacheKey,win);
+      }
+      const win=starCache.get(cacheKey);
+      return {spot,date,part:"night",elev:spot.elev??point?.elev??null,received:fresh?starSnapshot.received:null,
+        win,rank:win?win.hours*100+100-win.cloud:-1,reason:win?"":!fresh||!point.nights?"夜間預報尚未取得":"無符合條件的連續時段"};
+    }
     if(value==="best"){
       const all=[...period.options].slice(0,-1).map(o=>row(spot,o.value));
       const top=all.sort((a,b)=>b.rank-a.rank)[0];
@@ -52,6 +75,7 @@
   }
 
   function scores(r,both=false){
+    if(mode.value==="star")return r.win?r.win.cloud+"% 雲":"—";
     const fire='<span class="ol-fire">'+(r.fire??"—")+'</span>';
     const sea='<span class="ol-sea">'+(r.sea??"—")+'</span>';
     return both||mode.value==="both"?fire+" / "+sea:mode.value==="sea"?sea:fire;
@@ -84,6 +108,18 @@
     const card=el("card");
     card.replaceChildren();
     if(!r){ card.textContent="沒有相符機位";return; }
+    if(mode.value==="star"){
+      const title=document.createElement("strong");title.textContent=name(r.spot);card.append(title);
+      const p=document.createElement("p");
+      p.textContent=r.win?"觀星候選 · 平均總雲量 "+r.win.cloud+"% · 降雨機率最高 "+r.win.rain+"% · "+(r.win.moon==="below"?"月亮在地平線下":"有弱月光風險")+" · "+
+        r.win.start.replace("T"," ").slice(5)+"–"+r.win.end.replace("T"," ").slice(5)+"（逐時樣本）":r.reason;
+      card.append(p);
+      if(r.received){const t=document.createElement("small");t.textContent="預報取得 "+twStamp(r.received);card.append(t)}
+      const b=document.createElement("button");b.textContent="帶到機位地圖";
+      b.onclick=()=>{dialog.close();planner.selectTime(r.date,r.win?Number(r.win.start.slice(11,13))*60:1200);
+        aimMap();setLocation(r.spot.lat,r.spot.lon,r.elev,r.spot.az??null,r.spot.name,true)};
+      card.append(document.createElement("br"),b);return;
+    }
     const {spot,elev,min,received}=r;
     const height=elev==null?"海拔未知":(spot.elev==null?"模式估高 ":"海拔 ")+Math.round(elev)+" m";
     const meta=[height,r.min!=null?r.date.slice(5)+(r.part==="dawn"?" 晨光":" 夕光"):"",Number.isFinite(min)?fmtMinToHHMM(min):"",r.reason,
@@ -144,6 +180,7 @@
     el("list").replaceChildren(...visible.map(r=>{
       const btn=document.createElement("button");
       btn.innerHTML="<strong>"+scores(r)+"</strong>"+escapeHtmlStr(name(r.spot));
+      if(mode.value==="star"&&r.win)btn.append(document.createElement("br"),r.win.start.slice(11)+"–"+r.win.end.slice(11));
       if(period.value==="best"&&r.rank>=0)btn.append(document.createElement("br"),r.date.slice(5)+(r.part==="dawn"?" 晨光 ":" 夕光 ")+fmtMinToHHMM(r.min));
       if(r.reason||r.rank<0)btn.append(document.createElement("br"),r.reason||"海拔未達門檻或未知");
       btn.onclick=()=>pick(r,true);
@@ -218,6 +255,15 @@
     }
   }
 
+  window.addEventListener("star-outlook-loaded",e=>{
+    starSnapshot=e.detail;starCache.clear();
+    if(dialog.open&&mode.value==="star")render();
+  });
+  if(window.starOutlookSnapshot)starSnapshot=window.starOutlookSnapshot;
+  window.openStarOutlook=()=>{
+    document.querySelector(".outlook-open")?.click();
+    if(dialog.open){mode.value="star";selected=null;periods();render()}
+  };
   document.querySelectorAll(".outlook-open").forEach(btn=>btn.onclick=()=>{
     dialog.showModal();
     if(!overview){
@@ -254,7 +300,8 @@
   el("close").onclick=()=>dialog.close();
   el("home").onclick=()=>{search.value="";selected=null;home();render()};
   el("refresh").onclick=()=>refresh(true);
-  mode.onchange=period.onchange=()=>{selected=null;render();el("list").scrollTop=0};
+  mode.onchange=()=>{selected=null;periods();render();el("list").scrollTop=0};
+  period.onchange=()=>{selected=null;render();el("list").scrollTop=0};
   search.oninput=()=>{
     selected=null;
     render();

@@ -252,3 +252,5 @@ console.log('PASS: actual solar minute and bracketing cloud forecast agree');
 
 require("node:child_process").execFileSync(process.execPath,["--test","tests/reader-performance.test.cjs"],{stdio:"inherit"});
 require('node:child_process').execFileSync(process.execPath,['tests/scenic-cameras.test.cjs'],{stdio:'inherit'});
+
+require("node:child_process").execFileSync(process.execPath,["tests/star-outlook.cjs"],{stdio:"inherit"});

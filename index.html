@@ -30,6 +30,7 @@
         <div>雨率<b id="compactRain">—</b></div><div>風速<b id="compactWind">—</b></div><div>能見度<b id="compactVisibility">—</b></div>
       </div>
     </section>
+    <div id="starOutlookSummary" class="readMeta" role="status"></div>
     <div class="readTools split-date"><input type="date" aria-label="選擇日期" id="readDate" onchange="chooseDay(this.value)"><input type="time" aria-label="選擇時間" id="readTime" onchange="chooseHour(this.value)"></div>
     <div class="panel-header">
       <div><h1>TW-SunSurveyor</h1><div id="appVersion" class="stat-label" style="font-size:14px;line-height:1.4;">v0.9.0-beta.42 · 測試版</div></div>
@@ -853,7 +854,7 @@
 <dialog id="outlook" aria-label="全台拍攝條件地圖">
   <div class="ol-line"><strong>全台拍攝條件地圖</strong><button id="ol-close">關閉</button></div>
   <div class="ol-line">
-    <select id="ol-mode" aria-label="拍攝題材"><option value="both">雙圖層</option><option value="fire">火燒雲</option><option value="sea">雲海</option></select>
+    <select id="ol-mode" aria-label="拍攝題材"><option value="both">雙圖層</option><option value="fire">火燒雲</option><option value="sea">雲海</option><option value="star">觀星</option></select>
     <select id="ol-period" aria-label="拍攝時段"></select><button id="ol-home">全台</button>
   </div>
   <div class="ol-line"><small><span class="ol-fire">火燒雲</span> ／ <span class="ol-sea">雲海</span>　條件分・非機率</small><button id="ol-refresh" title="直接查詢全部預設機位，會使用多筆 API 額度">手動全台更新</button></div>
@@ -867,14 +868,15 @@
       <div id="ol-count"></div><div id="ol-list"></div>
     </div>
   </div>
-  <small>Open-Meteo · ECMWF IFS｜日出或日落前後一小時，尚未查光路。雲海限海拔 600 m 以上，請複核雲頂及能見度。縮小時只顯示部分機位，完整名單可搜尋。</small>
+  <small>觀星依夜間雲量、降雨與月光估算，光害及地形遮蔽未驗證。Open-Meteo · ECMWF IFS｜火燒雲與雲海使用日出或日落前後一小時，尚未查光路。雲海限海拔 600 m 以上，請複核雲頂及能見度。縮小時只顯示部分機位，完整名單可搜尋。</small>
 </dialog>
-<script src="./js/photo/outlook-data.js?v=20261219outlook2"></script>
+<script src="./js/photo/outlook-data.js?v=20261227star"></script>
 <script src="./js/data/outlines.js?v=20261219ui"></script>
-<script src="./js/ui/outlook.js?v=20261220calendarintegrity"></script>
+<script src="./js/ui/outlook.js?v=20261227star"></script>
 <script src="./js/app/main.js?v=20261226beta32"></script>
 <script src="./js/ui/framing.js?v=20261227align"></script>
 <script src="./js/photo/star-chart.js?v=1"></script>
 <script src="./js/ui/star-chart.js?v=1"></script>
+<script src="./js/ui/star-outlook-summary.js?v=1"></script>
 </body>
 </html>
