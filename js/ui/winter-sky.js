@@ -3,14 +3,18 @@ function winterPositions(lat,lon,t){
   const sun=getSunPosition(lat,lon,t).alt,moon=getMoonPosition(lat,lon,t).alt;
   return {sun,moon,band:sun<=-18&&moon<=-1?winterBandPosition(lat,lon,t,raDecToAltAz,toJulianDate):[]};
 }
-let winterKey="",winterRows=[];
+let winterKey="",winterViewKey="",winterRows=[];
 function renderWinterSky(){
   const root=document.getElementById("winterSky");
   if(!root||document.body.dataset.view!=="astro")return;
   const {spot,date}=planner,month=date.slice(0,7),key=[spot.lat,spot.lon,month].join("/");
-  if(key===winterKey)return;
-  winterKey=key;
-  winterRows=winterMonthWindows(spot.lat,spot.lon,month,winterPositions);
+  const now=Date.now(),viewKey=key+"/"+Math.floor(now/60000);
+  if(viewKey===winterViewKey)return;
+  winterViewKey=viewKey;
+  if(key!==winterKey){
+    winterKey=key;
+    winterRows=winterMonthWindows(spot.lat,spot.lon,month,winterPositions);
+  }
   const list=root.querySelector(".winter-results"),select=root.querySelector("select");
   const mapLink=root.querySelector(".winter-map"),mapUrl=skyMapUrl(spot.lat,spot.lon);
   if(mapLink){
@@ -36,13 +40,20 @@ function renderWinterSky(){
   select.onchange=()=>{
     try{const value=parseSkyQuality(select.value);if(value===null)localStorage.removeItem(storageKey);else localStorage.setItem(storageKey,String(value))}catch{}
   };
+  const wasOpen=!!list.querySelector("details")?.open;
   list.replaceChildren();
+  const rows=futureSkyRows(winterRows,now);
+  const details=document.createElement("details"),summary=document.createElement("summary"),items=document.createElement("div");
+  details.open=wasOpen;
+  summary.textContent="查看未來時段（"+rows.length+" 天）";
+  details.append(summary,items);
   const heading=root.querySelector("h3");heading.textContent=month+" · 冬季銀河帶時段";
   const note=document.createElement("p");
-  note.textContent=winterRows.length?"本月 "+winterRows.length+" 天符合幾何與無月光條件。":"本月沒有符合條件的時段。";
+  note.textContent=rows.length?"僅顯示尚未結束的時段。":"本月剩餘日期沒有符合條件的時段。";
   list.append(note);
+  list.append(details);
   const fmt=n=>String(Math.floor(n/60)).padStart(2,"0")+":"+String(n%60).padStart(2,"0");
-  for(const row of winterRows){
+  for(const row of rows){
     const line=document.createElement("div");line.style.cssText="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 0;border-top:1px solid #334155";
     const label=document.createElement("b");label.textContent=row.date.slice(5);line.append(label);
     for(const w of row.windows){
@@ -55,6 +66,6 @@ function renderWinterSky(){
       line.append(btn);
       if(hit){const info=document.createElement("small");info.textContent=btn.title;line.append(info)}
     }
-    list.append(line);
+    items.append(line);
   }
 }

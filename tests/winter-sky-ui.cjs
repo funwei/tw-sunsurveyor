@@ -72,6 +72,8 @@ const pw=require("playwright-core"),assert=require("node:assert/strict"),fs=requ
   await card.locator(".winter-map").click();
   await page.keyboard.press("Escape");
   assert.equal(await page.locator("#winterMapDialog").isVisible(),false);
+  assert.equal(await card.locator(".winter-results details").getAttribute("open"),null);
+  await card.locator(".winter-results summary").click();
   assert.ok(await card.locator(".winter-results button").count()>0);
   await select.selectOption("3");
   assert.match(await night.locator(".astro-night-location").textContent(),/Bortle 3/);

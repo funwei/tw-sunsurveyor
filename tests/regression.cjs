@@ -1,3 +1,4 @@
+require("./future-sky.cjs");
 const { chromium } = require("playwright-core"),
   fs = require("fs"),
   assert = require("assert"),

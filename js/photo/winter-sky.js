@@ -55,6 +55,16 @@ function winterMonthWindows(lat,lon,month,positions){
   }
   return rows;
 }
+// Calendar rows use Taiwan civil dates and minutes since midnight.
+function futureSkyRows(rows,now=Date.now()){
+  return rows.map(row=>{
+    const base=Date.parse(row.date+"T00:00:00+08:00");
+    if(!Number.isFinite(base))return null;
+    const earliest=Math.max(0,Math.ceil((now-base)/60000));
+    const windows=row.windows.filter(w=>w.end>earliest).map(w=>({...w,start:Math.max(w.start,earliest)}));
+    return windows.length?{...row,windows}:null;
+  }).filter(Boolean);
+}
 function skyMapUrl(lat,lon){
   if(!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180)return null;
   const url=new URL("https://www.lightpollutionmap.info/");
@@ -64,4 +74,4 @@ function skyMapUrl(lat,lon){
 }
 function skyQualityKey(lat,lon){return "twss:sky-quality:"+lat.toFixed(3)+","+lon.toFixed(3)}
 function parseSkyQuality(value){return /^[1-9]$/.test(String(value))?Number(value):null}
-if(typeof module==="object"&&module.exports)module.exports={winterPrecess,winterBandPosition,winterBandWindow,winterMonthWindows,skyMapUrl,skyQualityKey,parseSkyQuality};
+if(typeof module==="object"&&module.exports)module.exports={futureSkyRows,winterPrecess,winterBandPosition,winterBandWindow,winterMonthWindows,skyMapUrl,skyQualityKey,parseSkyQuality};
