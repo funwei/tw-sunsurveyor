@@ -13,14 +13,31 @@ function renderWinterSky(){
   winterRows=winterMonthWindows(spot.lat,spot.lon,month,winterPositions);
   const list=root.querySelector(".winter-results"),select=root.querySelector("select");
   const mapLink=root.querySelector(".winter-map"),mapUrl=skyMapUrl(spot.lat,spot.lon);
-  if(mapLink){if(mapUrl)mapLink.href=mapUrl;else mapLink.removeAttribute("href")}
+  if(mapLink){
+    if(mapUrl)mapLink.href=mapUrl;else mapLink.removeAttribute("href");
+    mapLink.onclick=event=>{
+      const dialog=document.getElementById("winterMapDialog");
+      if(!mapUrl||!dialog||typeof dialog.showModal!=="function")return;
+      const frame=document.getElementById("winterMapFrame"),external=document.getElementById("winterMapExternal");
+      const close=document.getElementById("winterMapClose");
+      if(!frame||!external||!close)return;
+      event.preventDefault();
+      if(dialog.open)return;
+      external.href=mapUrl;
+      frame.src=mapUrl;
+      close.onclick=()=>dialog.close();
+      dialog.onclose=()=>{frame.removeAttribute("src");mapLink.focus()};
+      dialog.showModal();
+      close.focus();
+    };
+  }
   const storageKey=skyQualityKey(spot.lat,spot.lon);
   try{select.value=parseSkyQuality(localStorage.getItem(storageKey))??""}catch{select.value=""}
   select.onchange=()=>{
     try{const value=parseSkyQuality(select.value);if(value===null)localStorage.removeItem(storageKey);else localStorage.setItem(storageKey,String(value))}catch{}
   };
   list.replaceChildren();
-  const heading=root.querySelector("h3");heading.textContent=month+" · 冬季銀河時段";
+  const heading=root.querySelector("h3");heading.textContent=month+" · 冬季銀河帶時段";
   const note=document.createElement("p");
   note.textContent=winterRows.length?"本月 "+winterRows.length+" 天符合幾何與無月光條件。":"本月沒有符合條件的時段。";
   list.append(note);

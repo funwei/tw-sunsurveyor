@@ -11,6 +11,7 @@ const pw=require("playwright-core"),assert=require("node:assert/strict"),fs=requ
     const f=u.pathname==="/"? "index.html":"."+u.pathname;
     return fs.existsSync(f)&&fs.statSync(f).isFile()?r.fulfill({path:path.resolve(f)}):r.fulfill({status:404});
    }
+   if(u.hostname==="www.lightpollutionmap.info")return r.fulfill({contentType:"text/html",body:"<p>Map fixture</p>"});
    if(/leaflet\.(js|css)$/.test(u.pathname))return r.fulfill({path:require.resolve("leaflet/dist/"+path.basename(u.pathname))});
    return r.abort();
   });
@@ -20,6 +21,15 @@ const pw=require("playwright-core"),assert=require("node:assert/strict"),fs=requ
   assert.ok(await card.isVisible());
   const mapHref=await card.locator(".winter-map").getAttribute("href");
   assert.match(mapHref,/lat=25.0400&lon=121.5600/);
+  await card.locator(".winter-map").click();
+  assert.ok(await page.locator("#winterMapDialog").isVisible());
+  assert.match(await page.locator("#winterMapFrame").getAttribute("src"),/lat=25.0400/);
+  await page.locator("#winterMapClose").click();
+  assert.equal(await page.locator("#winterMapDialog").isVisible(),false);
+  assert.equal(await page.locator("#winterMapFrame").getAttribute("src"),null);
+  await card.locator(".winter-map").click();
+  await page.keyboard.press("Escape");
+  assert.equal(await page.locator("#winterMapDialog").isVisible(),false);
   assert.ok(await card.locator(".winter-results button").count()>0);
   await select.selectOption("3");
   assert.equal(await page.evaluate(()=>localStorage.getItem(skyQualityKey(25.04,121.56))),"3");
