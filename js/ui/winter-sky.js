@@ -42,6 +42,11 @@ function renderWinterSky(){
   note.textContent=winterRows.length?"本月 "+winterRows.length+" 天符合幾何與無月光條件。":"本月沒有符合條件的時段。";
   list.append(note);
   const fmt=n=>String(Math.floor(n/60)).padStart(2,"0")+":"+String(n%60).padStart(2,"0");
+  const details=document.createElement("details");
+  const summary=document.createElement("summary");
+  summary.textContent="展開整月時段";
+  details.append(summary);
+  list.append(details);
   for(const row of winterRows){
     const line=document.createElement("div");line.style.cssText="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 0;border-top:1px solid #334155";
     const label=document.createElement("b");label.textContent=row.date.slice(5);line.append(label);
@@ -55,6 +60,6 @@ function renderWinterSky(){
       line.append(btn);
       if(hit){const info=document.createElement("small");info.textContent=btn.title;line.append(info)}
     }
-    list.append(line);
+    details.append(line);
   }
 }
