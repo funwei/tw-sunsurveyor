@@ -76,6 +76,7 @@ const pw=require("playwright-core"),assert=require("node:assert/strict"),fs=requ
   await select.selectOption("3");
   assert.match(await night.locator(".astro-night-location").textContent(),/Bortle 3/);
   assert.equal(await page.evaluate(()=>localStorage.getItem(skyQualityKey(25.04,121.56))),"3");
+  await page.locator("#winterSky .winter-results summary").click();
   await page.locator("#winterSky .winter-results button").first().click();
   assert.equal(await page.evaluate(()=>astroThemeMode),"night");
   await page.evaluate(()=>{planner.selectSpot(24.14,121.27,3200,"另一機位");renderWinterSky()});
