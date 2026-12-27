@@ -54,13 +54,13 @@ function hasUsableIfsDay(w,now=Date.now()){
   return Array.isArray(w?.time)&&w.time.some((t,i)=>typeof t==="string"&&t.startsWith(day+"T")&&
     Object.keys(FORECAST_FIELDS).some(k=>forecastValue(k,w[k]?.[i])!==null));
 }
-function normalizeOpenMeteo(json,lat,lon,now=Date.now()){
+function normalizeOpenMeteo(json,lat,lon,now=Date.now(),model="ECMWF IFS"){
   // Same conservative grid threshold as the existing scheduled outlook.
   if(!Number.isFinite(lat)||!Number.isFinite(lon)||!Number.isFinite(json?.latitude)||!Number.isFinite(json?.longitude)||
     Math.abs(json.latitude-lat)>=.25||Math.abs(json.longitude-lon)>=.25||json.utc_offset_seconds!==28800)throw Error("Open-Meteo 網格或時區不符");
   const w=forecastSeries(json.hourly,json.hourly_units,true);
   if(!hasUsableIfsDay(w,now))throw Error("Open-Meteo 未包含台灣今日有效預報");
-  return {...w,_source:"Open-Meteo",_model:"ECMWF IFS",_received:now,_forecastSchema:1,_requestLat:lat,_requestLon:lon,
+  return {...w,_source:model==="NOAA GFS"?"Open-Meteo GFS":"Open-Meteo",_model:model,_received:now,_forecastSchema:1,_requestLat:lat,_requestLon:lon,
     _gridLatitude:json.latitude,_gridLongitude:json.longitude,_daily:normalizedDaily(json.daily,json.daily_units)};
 }
 // MET may begin at the next forecast hour or use sparse native time steps.
@@ -74,7 +74,7 @@ function hasRecentMetForecast(times,now=Date.now()){
 }
 function validStoredWeather(key,w,now=Date.now()){
   if(w?._forecastSchema!==1||!freshForecast(w,now)||!Number.isFinite(w._requestLat)||!Number.isFinite(w._requestLon)||
-    key!==weatherPointKey(w._requestLat,w._requestLon)||!["Open-Meteo","MET Norway"].includes(w._source))return false;
+    key!==weatherPointKey(w._requestLat,w._requestLon)||!["Open-Meteo","Open-Meteo GFS","MET Norway"].includes(w._source))return false;
   try{
     const normalized=forecastSeries(w,null,false);
     if(w._source==="MET Norway"&&!hasRecentMetForecast(normalized.time,now))return false;
