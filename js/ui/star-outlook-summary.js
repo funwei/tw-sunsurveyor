@@ -22,10 +22,23 @@
     const b=document.createElement("button");b.type="button";b.className="readerBtn";b.textContent="查看全台觀星地圖";
     b.onclick=()=>window.openStarOutlook?.();root.append(b);
   }
-  fetch("./data/star-outlook.json").then(r=>r.ok?r.json():null).then(s=>{
-    snapshot=s;window.starOutlookSnapshot=s;
-    window.dispatchEvent(new CustomEvent("star-outlook-loaded",{detail:s}));render();
-  }).catch(()=>render());
+  let lastAttempt=0,inFlight=false;
+  async function refresh(){
+    if(document.hidden||inFlight||Date.now()-lastAttempt<15*60000)return;
+    lastAttempt=Date.now();inFlight=true;
+    try{
+      const response=await fetch("./data/star-outlook.json",{cache:"no-cache",signal:AbortSignal.timeout(12000)});
+      const data=response.ok?await response.json():null;
+      if(freshStarOutlook(data)){
+        snapshot=data;window.starOutlookSnapshot=data;
+        window.dispatchEvent(new CustomEvent("star-outlook-loaded",{detail:data}));
+      }
+    }catch{}finally{inFlight=false;render()}
+  }
+  // Re-evaluate expiry while the page is open, including after mobile sleep.
+  setInterval(()=>{if(!document.hidden){render();refresh()}},60000);
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden){render();refresh()}});
+  refresh();
   document.getElementById("readDate")?.addEventListener("change",render);
   render();
 })();
