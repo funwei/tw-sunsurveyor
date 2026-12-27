@@ -3,7 +3,7 @@ let astroNightKey="",astroNightRows=[];
 function summaryUnavailable(root){
   root.querySelector(".astro-night-summary").textContent="星曆引擎未載入，暫不顯示窗口。";
 }
-function renderAstroNight(){
+function renderAstroNight(skyOverride){
   const root=document.getElementById("astroNight");
   if(!root||document.body.dataset.view!=="astro")return;
   const {spot,date}=planner,month=date.slice(0,7),key=[spot.lat,spot.lon,month].join("/");
@@ -24,6 +24,7 @@ function renderAstroNight(){
   }
   let bortle=null;
   try{bortle=parseSkyQuality(localStorage.getItem(skyQualityKey(spot.lat,spot.lon)))}catch{}
+  if(skyOverride!==undefined)bortle=skyOverride;
   const elevation=Number.isFinite(spot.elev)?spot.elev+" m":"未知";
   location.textContent="目前機位 "+spot.lat.toFixed(4)+"°, "+spot.lon.toFixed(4)+"° · 海拔 "+elevation+
     " · 自評光害 "+(bortle?"Bortle "+bortle:"未知（可於下方設定）")+"。天文高度以海平面地平線估算。";
@@ -62,7 +63,7 @@ function renderAstroNight(){
 }
 function bindAstroNight(){
   const root=document.getElementById("astroNight"),details=root?.querySelector("details");
-  document.querySelector("#winterSky select")?.addEventListener("change",()=>renderAstroNight());
+  document.querySelector("#winterSky select")?.addEventListener("change",e=>renderAstroNight(parseSkyQuality(e.target.value)));
   if(details)details.addEventListener("toggle",()=>{if(document.body.dataset.view==="astro")renderAstroNight()});
 }
 document.addEventListener("DOMContentLoaded",bindAstroNight);
