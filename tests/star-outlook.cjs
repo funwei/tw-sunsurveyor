@@ -10,6 +10,11 @@ assert.equal(ctx.assessStarNight([samples[0],samples[2]],clear),null);
 assert.equal(ctx.assessStarNight(samples.map(x=>({...x,rain:80})),clear),null);
 console.log("PASS: star outlook requires complete consecutive dark moonless samples");
 
+const sep=ctx.starMoonTargetSeparation;
+assert.ok(Math.abs(sep({alt:0,az:359},{alt:0,az:1})-2)<1e-8);
+assert.ok(Math.abs(sep({alt:90,az:0},{alt:90,az:180}))<1e-5);
+assert.equal(sep({alt:-1,az:0},{alt:20,az:0}),null);
+assert.equal(sep({alt:20,az:null},{alt:20,az:0}),null);
 assert.equal(ctx.starMoonImpact(-1,95),"below");
 assert.equal(ctx.starMoonImpact(30,5),"weak");
 assert.equal(ctx.starMoonImpact(3,90),"weak");
