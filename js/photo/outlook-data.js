@@ -67,6 +67,15 @@ function starMoonImpact(alt,illum){
   if(alt<0)return "below";
   return illum<=10||alt<=5?"weak":"strong";
 }
+// Geometric separation only. This does not predict sky brightness.
+function starMoonTargetSeparation(moon,target){
+  if(!moon||!target||![moon.alt,moon.az,target.alt,target.az].every(Number.isFinite)||
+     moon.alt<0||target.alt<0||moon.alt>90||target.alt>90)return null;
+  const rad=Math.PI/180;
+  const dot=Math.sin(moon.alt*rad)*Math.sin(target.alt*rad)+
+    Math.cos(moon.alt*rad)*Math.cos(target.alt*rad)*Math.cos((moon.az-target.az)*rad);
+  return Math.acos(Math.max(-1,Math.min(1,dot)))/rad;
+}
 // Independent observing estimate. Require three consecutive hourly samples
 // with complete weather, astronomical darkness and the Moon below horizon.
 function assessStarNight(samples,positions){
