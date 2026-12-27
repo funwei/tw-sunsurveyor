@@ -95,7 +95,9 @@ function renderObservationPreview(){
     root.className="readCard";root.setAttribute("aria-label","機位觀星摘要");
     anchor.before(root);
   }
-  const site=[spot.lat,spot.lon].join("/"),key=[site,date,spot.elev].join("/");
+  let b=null;try{b=parseSkyQuality(localStorage.getItem(skyQualityKey(spot.lat,spot.lon)))}catch{}
+  const fresh=typeof freshForecast==="function"&&freshForecast(currentWxData);
+  const site=[spot.lat,spot.lon].join("/"),key=[site,date,spot.elev,b,fresh].join("/");
   if(key===observationKey&&observationWx===currentWxData&&root.childElementCount)return;
   if(site!==observationSite||!observationPositions){
     observationPositions=astroNightEnginePositions(typeof Astronomy!=="undefined"?Astronomy:null,spot.lat,spot.lon);
@@ -108,7 +110,6 @@ function renderObservationPreview(){
   root.replaceChildren();
   const title=document.createElement("h3");title.textContent="觀星條件";root.append(title);
   const meta=document.createElement("p");meta.className="readMeta";
-  let b=null;try{b=parseSkyQuality(localStorage.getItem(skyQualityKey(spot.lat,spot.lon)))}catch{}
   meta.textContent=spot.label+" · "+date+" · UTC+8 · "+(b?"自評 Bortle "+b:"光害未知");
   root.append(meta);
   const moon=getMoonPosition(spot.lat,spot.lon,new Date(date+"T21:00:00+08:00"));
