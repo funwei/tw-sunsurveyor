@@ -147,9 +147,12 @@ function lightBrief(w,date,rs,now=Date.now()){
 }
 function readerWeatherValue(k,v,u){
  if(k==="visibility")return visibilityKmText(v);
- const ranges={cloud_cover_low:[0,100],cloud_cover_mid:[0,100],cloud_cover_high:[0,100],precipitation_probability:[0,100],relative_humidity_2m:[0,100],temperature_2m:[-100,70],dew_point_2m:[-100,70],wind_speed_10m:[0,500],wind_gusts_10m:[0,500],precipitation:[0,Infinity]};
+ const ranges={cloud_cover:[0,100],cloud_cover_low:[0,100],cloud_cover_mid:[0,100],cloud_cover_high:[0,100],precipitation_probability:[0,100],relative_humidity_2m:[0,100],temperature_2m:[-100,70],dew_point_2m:[-100,70],wind_speed_10m:[0,500],wind_gusts_10m:[0,500],precipitation:[0,Infinity]};
  const range=ranges[k];
  return Number.isFinite(v)&&(!range||(v>=range[0]&&v<=range[1]))?Number(v.toFixed(1))+u:"—";
+}
+function forecastLayerNote(w){
+ return w?._source==="MET Norway"?"MET Norway 備援提供總雲量，缺少分層雲量與能見度；露點為溫濕度推估。":"";
 }
 function forecastHourState(w,targetHour){
  const source=w?._source==="MET Norway"?"MET Norway":"Open-Meteo · ECMWF IFS";
@@ -206,7 +209,7 @@ function showReading(cacheOnly=false){
  const dailyBrief=dayBrief(w,date);
  const sunBelow=getSunPosition(planner.spot.lat,planner.spot.lon,new Date(date+'T'+hour+':00:00+08:00')).alt<0;
  rd('readingNow').innerHTML='<div class="readHero"><div class="readMeta">📍 '+escapeHtmlStr(planner.spot.label)+' · '+planner.spot.lat.toFixed(4)+'°N, '+planner.spot.lon.toFixed(4)+'°E · 海拔 '+(Number.isFinite(planner.spot.elev)?planner.spot.elev+' m':'暫無資料')+'</div><div>'+date+'　'+hour+':00 預報</div><div style="margin-top:10px">'+skyLabel(w?.weather_code?.[i],sunBelow)+'</div><strong>'+value('temperature_2m',i,'°C')+'</strong><div>逐時降雨機率 '+value('precipitation_probability',i,'%')+'　濕度 '+value('relative_humidity_2m',i,'%')+'</div><div class="readMeta">'+(hourState+' · 台灣時間'+(w?._received?' · 取得於 '+new Date(w._received).toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false}):''))+'</div><div id="cwaObservationSummary" class="readMeta" role="status"></div><div class="readMeta"><div id="townWeekNow"></div>降雨機率為預報。鄰站累積雨量無法判斷此刻是否下雨。</div></div>'+
- '<div id="cloudSeaBadge" class="readCard cloud-sea-card" role="status" hidden></div><div id="homeLight"></div><div class="readCard">'+metric('低雲','cloud_cover_low','%')+metric('中雲','cloud_cover_mid','%')+metric('高雲','cloud_cover_high','%')+metric('風速','wind_speed_10m',' km/h')+metric('陣風','wind_gusts_10m',' km/h')+'<div class="readPair"><span>風向（來向）</span><b>'+windDirectionText(w?.wind_direction_10m?.[i],w?.wind_speed_10m?.[i])+'</b></div>'+metric('小時降水量','precipitation',' mm')+metric('能見度','visibility',' km')+metric('露點'+(w?._source==='MET Norway'?'（推估）':''),'dew_point_2m','°C')+'</div>';
+ '<div id="cloudSeaBadge" class="readCard cloud-sea-card" role="status" hidden></div><div id="homeLight"></div><div class="readCard">'+(forecastLayerNote(w)?'<p class="readMeta">'+forecastLayerNote(w)+'</p>':'')+metric('總雲量','cloud_cover','%')+metric('低雲','cloud_cover_low','%')+metric('中雲','cloud_cover_mid','%')+metric('高雲','cloud_cover_high','%')+metric('風速','wind_speed_10m',' km/h')+metric('陣風','wind_gusts_10m',' km/h')+'<div class="readPair"><span>風向（來向）</span><b>'+windDirectionText(w?.wind_direction_10m?.[i],w?.wind_speed_10m?.[i])+'</b></div>'+metric('小時降水量','precipitation',' mm')+metric('能見度','visibility',' km')+metric('露點'+(w?._source==='MET Norway'?'（推估）':''),'dew_point_2m','°C')+'</div>';
  updateCwaObservationSummary();
  if(cacheOnly)renderCwaTownCache(date,clock);else updateTownNow(date,clock);
  renderTidePanel();
