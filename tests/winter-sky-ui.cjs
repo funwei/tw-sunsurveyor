@@ -34,6 +34,17 @@ const pw=require("playwright-core"),assert=require("node:assert/strict"),fs=requ
   assert.match(await preview.locator('[role="status"]').textContent(),/總雲 —/);
   await page.evaluate(()=>{currentWxData=null});
 
+  await page.evaluate(()=>{readTab("weather");toggleLayerPopover()});
+  const preset=page.locator("#astroLayerPreset");
+  await preset.selectOption("events");
+  assert.equal(await page.evaluate(()=>!!layerPrefs.moonEvents&&!!layerPrefs.sunrise&&!layerPrefs.milkyway),true);
+  await preset.selectOption("galaxy");
+  assert.equal(await page.evaluate(()=>!!layerPrefs.milkyway&&!layerPrefs.sun&&!layerPrefs.moonEvents),true);
+  await page.evaluate(()=>toggleLayerPopover());
+  await page.locator('.frame-open:visible').first().click();
+  await page.locator("#frame-aim button").first().click();
+  assert.match(await page.locator("#frame-info").textContent(),/對準差 方位/);
+  await page.evaluate(()=>document.querySelector("#frame").close());
   await page.evaluate(()=>{planner.selectSpot(25.04,121.56,10,"測試機位");planner.selectTime("2027-01-15",1200);readTab("astro");});
   const card=page.locator("#winterSky"),select=card.locator("select");
   assert.ok(await card.isVisible());
