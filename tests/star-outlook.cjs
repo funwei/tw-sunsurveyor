@@ -16,3 +16,18 @@ assert.equal(ctx.starMoonImpact(3,90),"weak");
 assert.equal(ctx.starMoonImpact(30,90),"strong");
 assert.equal(ctx.starMoonImpact(30,null),null);
 assert.equal(ctx.assessStarNight(samples,()=>({sun:-20,moon:30,illum:5})).moon,"weak");
+
+(async()=>{
+  let now=Date.now(),calls=0,tick,visible,events=0;
+  class TestDate extends Date{static now(){return now}}
+  const root={replaceChildren(){},append(){}};
+  const document={hidden:false,getElementById:id=>id==="starOutlookSummary"?root:null,createElement:()=>({}),addEventListener:(e,f)=>visible=f};
+  const window={dispatchEvent:()=>events++};
+  const context={document,window,Date:TestDate,AbortSignal,CustomEvent:class{},planner:{date:"2027-01-01"},TAIWAN_SPOTS:[],freshStarOutlook:()=>true,setInterval:f=>tick=f,fetch:async()=>{calls++;return {ok:true,json:async()=>({points:{}})}}};
+  vm.runInNewContext(fs.readFileSync("js/ui/star-outlook-summary.js","utf8"),context);
+  await new Promise(setImmediate);
+  assert.equal(calls,1);assert.equal(events,1);
+  tick();await new Promise(setImmediate);assert.equal(calls,1);
+  document.hidden=true;now+=16*60000;tick();assert.equal(calls,1);
+  document.hidden=false;visible();await new Promise(setImmediate);assert.equal(calls,2);assert.equal(events,2);
+})().catch(e=>{console.error(e);process.exitCode=1});
