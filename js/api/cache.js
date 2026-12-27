@@ -17,7 +17,7 @@ function freshForecast(w, now=Date.now()) {
   if(!(Number.isFinite(w?._received)&&now>=w._received&&now-w._received<SPOT_WEEK_CACHE_TTL))return false;
   // Normalized IFS snapshots must also cover today's Taiwan calendar day.
   // Other sources and receipt-only metadata retain their existing age rules.
-  return w._forecastSchema!==1||w._source!=="Open-Meteo"||hasUsableIfsDay(w,now);
+  return w._forecastSchema!==1||!["Open-Meteo","Open-Meteo GFS"].includes(w._source)||hasUsableIfsDay(w,now);
 }
 const wxCache = new (class extends Map {
   set(k, v) {
