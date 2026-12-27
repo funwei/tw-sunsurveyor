@@ -27,11 +27,17 @@
     if(document.hidden||inFlight||Date.now()-lastAttempt<15*60000)return;
     lastAttempt=Date.now();inFlight=true;
     try{
-      const response=await fetch("./data/star-outlook.json",{cache:"no-cache",signal:AbortSignal.timeout(12000)});
-      const data=response.ok?await response.json():null;
-      if(freshStarOutlook(data)){
-        snapshot=data;window.starOutlookSnapshot=data;
-        window.dispatchEvent(new CustomEvent("star-outlook-loaded",{detail:data}));
+      // Actions commits made with GITHUB_TOKEN do not rebuild branch-based Pages.
+      // Read the public repository snapshot when the Pages copy is absent or stale.
+      for(const url of ["./data/star-outlook.json","https://raw.githubusercontent.com/funwei/tw-sunsurveyor/main/data/star-outlook.json"]){
+        try{
+          const response=await fetch(url,{cache:"no-cache",signal:AbortSignal.timeout(12000),referrerPolicy:"no-referrer"});
+          const data=response.ok?await response.json():null;
+          if(!freshStarOutlook(data))continue;
+          snapshot=data;window.starOutlookSnapshot=data;
+          window.dispatchEvent(new CustomEvent("star-outlook-loaded",{detail:data}));
+          break;
+        }catch{}
       }
     }catch{}finally{inFlight=false;render()}
   }
