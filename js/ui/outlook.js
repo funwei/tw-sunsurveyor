@@ -40,7 +40,7 @@
       if(!starCache.has(cacheKey)){
         const samples=fresh?point.nights?.[date]:null;
         const filtered=Array.isArray(samples)?samples.filter(x=>Date.parse(x.stamp+"+08:00")>=Date.now()):null;
-        const win=assessStarNight(filtered,t=>({sun:getSunPosition(spot.lat,spot.lon,t).alt,moon:getMoonPosition(spot.lat,spot.lon,t).alt}));
+        const win=assessStarNight(filtered,t=>{const m=getMoonPosition(spot.lat,spot.lon,t);return {sun:getSunPosition(spot.lat,spot.lon,t).alt,moon:m.alt,illum:m.illum}});
         if(starCache.size>400)starCache.clear();
         starCache.set(cacheKey,win);
       }
@@ -111,7 +111,7 @@
     if(mode.value==="star"){
       const title=document.createElement("strong");title.textContent=name(r.spot);card.append(title);
       const p=document.createElement("p");
-      p.textContent=r.win?"觀星候選 · 平均總雲量 "+r.win.cloud+"% · 降雨機率最高 "+r.win.rain+"% · "+
+      p.textContent=r.win?"觀星候選 · 平均總雲量 "+r.win.cloud+"% · 降雨機率最高 "+r.win.rain+"% · "+(r.win.moon==="below"?"月亮在地平線下":"有弱月光風險")+" · "+
         r.win.start.replace("T"," ").slice(5)+"–"+r.win.end.replace("T"," ").slice(5)+"（逐時樣本）":r.reason;
       card.append(p);
       if(r.received){const t=document.createElement("small");t.textContent="預報取得 "+twStamp(r.received);card.append(t)}
