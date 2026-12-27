@@ -1346,6 +1346,8 @@ function openSaveSpotModal() {
   document.getElementById("saveSpotNameInput").value = planner.spot.label.replace(/^📍\s*/, "");
   document.getElementById("saveSpotCoordPreview").textContent = `座標：${planner.spot.lat.toFixed(4)}°N, ${planner.spot.lon.toFixed(4)}°E ｜ ${formatSpotElevation(planner.spot.elev)}`;
   openModal("saveModal");
+  const input=rd("saveSpotNameInput");
+  input.focus();input.select();
 }
 
 function currentCustomSpotParams(spot,name){
