@@ -11,6 +11,7 @@
   const key = spot => compareSpotKey(spot);
   const home = () => overview.fitBounds([[21.83,119.96],[25.39,122.1]],{paddingTopLeft:[44,58],paddingBottomRight:[44,24],animate:false});
 
+  let starSnapshot=null;
   const starCache=new Map();
   function periods() {
     const old = period.value;
@@ -32,10 +33,10 @@
 
   function row(spot,value=period.value) {
     if(mode.value==="star"){
-      const date=value.split("/")[0],point=snapshot?.points?.[key(spot)];
+      const date=value.split("/")[0],point=starSnapshot?.points?.[key(spot)];
       const saved=local.get(key(spot));
-      const fresh=point&&freshForecast({_received:snapshot.received});
-      const cacheKey=key(spot)+"/"+date+"/"+(fresh?snapshot.received:0)+"/"+(saved?._received??0)+"/"+Math.floor(Date.now()/60000);
+      const fresh=point&&freshStarOutlook(starSnapshot);
+      const cacheKey=key(spot)+"/"+date+"/"+(fresh?starSnapshot.received:0)+"/"+(saved?._received??0)+"/"+Math.floor(Date.now()/60000);
       if(!starCache.has(cacheKey)){
         const samples=fresh?point.nights?.[date]:null;
         const filtered=Array.isArray(samples)?samples.filter(x=>Date.parse(x.stamp+"+08:00")>=Date.now()):null;
@@ -44,7 +45,7 @@
         starCache.set(cacheKey,win);
       }
       const win=starCache.get(cacheKey);
-      return {spot,date,part:"night",elev:spot.elev??point?.elev??null,received:fresh?snapshot.received:null,
+      return {spot,date,part:"night",elev:spot.elev??point?.elev??null,received:fresh?starSnapshot.received:null,
         win,rank:win?win.hours*100+100-win.cloud:-1,reason:win?"":!fresh||!point.nights?"夜間預報尚未取得":"無符合條件的連續時段"};
     }
     if(value==="best"){
@@ -254,6 +255,11 @@
     }
   }
 
+  window.addEventListener("star-outlook-loaded",e=>{
+    starSnapshot=e.detail;starCache.clear();
+    if(dialog.open&&mode.value==="star")render();
+  });
+  if(window.starOutlookSnapshot)starSnapshot=window.starOutlookSnapshot;
   window.openStarOutlook=()=>{
     document.querySelector(".outlook-open")?.click();
     if(dialog.open){mode.value="star";selected=null;periods();render()}
