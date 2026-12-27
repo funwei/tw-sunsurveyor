@@ -162,7 +162,7 @@ function forecastHourState(w,targetHour){
 }
 function compactCloudVerdict(w,date,clock,far){
  const sunAlt=getSunPosition(planner.spot.lat,planner.spot.lon,new Date(date+"T"+clock+":00+08:00")).alt;
- return CloudVerdict.window(freshForecast(w)?w:null,freshForecast(far)?far:null,date,clock,sunAlt);
+ return {...CloudVerdict.window(freshForecast(w)?w:null,freshForecast(far)?far:null,date,clock,sunAlt),sunAlt};
 }
 function renderCompactWeather(w,date,clock){
  const hour=clock.slice(0,2)+":00",i=w?.time?.indexOf(date+"T"+hour)??-1;
@@ -180,8 +180,9 @@ function renderCompactWeather(w,date,clock){
  const verdict=compactCloudVerdict(w,date,clock,far);
  rd("compactTotal").textContent=CloudVerdict.pct(local?.cloud_cover);
  const tag=rd("compactVerdict");
- tag.textContent=verdict.label+(probe?"（"+(probe.phase==="rise"?"日出":"日落")+" 50km初篩 · "+verdict.times.map(t=>t.startsWith(date)?t.slice(11):"隔日 "+t.slice(11)).join("／")+"）":"");
- if(tag.dataset)tag.dataset.color=verdict.color;
+ const display=CloudVerdict.compactLabel(verdict,local,verdict.sunAlt,probe,date);
+ tag.textContent=display.label;
+ if(tag.dataset)tag.dataset.color=display.color;
  rd("compactVisibility").textContent=visibilityKmText(valid?w.visibility?.[i]:null);
 }
 function showReading(cacheOnly=false){
