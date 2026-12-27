@@ -75,7 +75,7 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
     await p.route("**/*", async (r) => {
       const u = new URL(r.request().url()),
         path = u.pathname;
-      if (u.hostname === "test.invalid" && /^\/(js|css)\/[a-z0-9/-]+\.(js|css)$/.test(path))
+      if (u.hostname === "test.invalid" && /^\/(js|css)\/[a-z0-9/-]+(?:\.[a-z0-9-]+)*\.(js|css)$/.test(path))
         return r.fulfill({ path: path.slice(1) });
       if(path==="/data/thb-cameras.json")return r.fulfill({json:cameraFixture});
       if(u.hostname==="camera-fixture.thb.gov.tw"){
