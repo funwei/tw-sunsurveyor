@@ -372,7 +372,7 @@ function getDailyTracksCached(dateStr) {
 function mapGuideFraction() {
   const zoom = map?.getZoom() ?? 11;
   // Keep rays short at close range and extend them on regional views.
-  return Math.max(0.18, Math.min(0.8, 0.2 + (12 - zoom) * 0.1));
+  return Math.max(0.55, Math.min(0.8, 0.55 + (12 - zoom) * 0.05));
 }
 
 function mapGuideDistance(azimuth = 90, visibleFraction = mapGuideFraction()) {
