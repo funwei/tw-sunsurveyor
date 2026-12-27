@@ -33,7 +33,7 @@
     <div id="starOutlookSummary" class="readMeta" role="status"></div>
     <div class="readTools split-date"><input type="date" aria-label="選擇日期" id="readDate" onchange="chooseDay(this.value)"><input type="time" aria-label="選擇時間" id="readTime" onchange="chooseHour(this.value)"></div>
     <div class="panel-header">
-      <div><h1>TW-SunSurveyor</h1><div id="appVersion" class="stat-label" style="font-size:14px;line-height:1.4;">v0.9.0-beta.42 · 測試版</div></div>
+      <div><h1>TW-SunSurveyor</h1><div id="appVersion" class="stat-label" style="font-size:14px;line-height:1.4;">v0.9.0-beta.43 · 測試版</div></div>
       <div style="display:flex;gap:5px;">
         <button class="btn-tool" id="btnLocateTop" onclick="smartLocateUser()">📍 定位</button>
         <button class="btn-tool" onclick="toggleRedNight()">🔴 紅光</button>
@@ -695,7 +695,7 @@
 <div id="settingsModal" class="modal-backdrop">
   <div class="modal-card">
     <div class="modal-title">⚙️ 進階設定與機位管理</div>
-    <div id="settingsAppVersion" class="stat-label" style="font-size:14px;line-height:1.4;margin-bottom:12px;">v0.9.0-beta.42 · 測試版</div>
+    <div id="settingsAppVersion" class="stat-label" style="font-size:14px;line-height:1.4;margin-bottom:12px;">v0.9.0-beta.43 · 測試版</div>
     <div id="privateApiInfo" hidden class="stat-label" style="margin-bottom:12px;">
       私人帳號模式：CWA、AI 與選用 TDX 由後端管理，不需輸入金鑰。
       <button id="privateStatusCheck" type="button" class="readerBtn" onclick="checkPrivateStatus()">檢查後端設定</button>
@@ -870,9 +870,9 @@
   </div>
   <small>觀星依夜間雲量、降雨與月光估算，光害及地形遮蔽未驗證。Open-Meteo · ECMWF IFS｜火燒雲與雲海使用日出或日落前後一小時，尚未查光路。雲海限海拔 600 m 以上，請複核雲頂及能見度。縮小時只顯示部分機位，完整名單可搜尋。</small>
 </dialog>
-<script src="./js/photo/outlook-data.js?v=20261227star"></script>
+<script src="./js/photo/outlook-data.js?v=20261227moon"></script>
 <script src="./js/data/outlines.js?v=20261219ui"></script>
-<script src="./js/ui/outlook.js?v=20261227star"></script>
+<script src="./js/ui/outlook.js?v=20261227moon"></script>
 <script src="./js/app/main.js?v=20261226beta32"></script>
 <script src="./js/ui/framing.js?v=20261227align"></script>
 <script src="./js/photo/star-chart.js?v=1"></script>
