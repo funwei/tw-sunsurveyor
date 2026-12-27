@@ -488,7 +488,7 @@
     <!-- 可收合、可記憶的獨立圖層開關抽屜 -->
     <div class="layer-popover" id="layerPopover" onclick="event.stopPropagation()">
       <div class="layer-popover-title">
-        <span>🗺️ 底圖切換</span>
+        <span>地圖圖層</span>
         <span style="font-size:11px;color:#38bdf8;cursor:pointer;" onclick="toggleLayerPopover()">✕</span>
       </div>
       <div id="baseMapRadioList" style="margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid var(--border-color);">
@@ -500,6 +500,14 @@
         <label class="layer-chk-row"><input type="radio" name="baseMapRadio" value="cartoDark" onchange="switchBaseMap(this.value)">🌑 CartoDB 暗房圖</label>
       </div>
 
+      <label class="layer-chk-row">天文圖線
+        <select id="astroLayerPreset" aria-label="天文圖線篩選" onchange="applyAstroLayerPreset(this.value)">
+          <option value="custom">自訂</option><option value="all">全部</option>
+          <option value="events">日月升落</option><option value="sun">太陽</option>
+          <option value="moon">月亮</option><option value="galaxy">銀心</option><option value="off">關閉</option>
+        </select>
+      </label>
+      <div id="astroLayerReadout" class="readMeta" role="status"></div>
       <div class="layer-popover-title">
         <span>🔭 天體與輔助圖層</span>
       </div>
@@ -509,6 +517,7 @@
       <label class="layer-chk-row"><input type="checkbox" data-layer-key="sunset" checked onchange="onLayerToggleChange(this)"><span class="layer-dot" style="background:#f43f5e"></span>日落方位線</label>
       <label class="layer-chk-row"><input type="checkbox" data-layer-key="sun" checked onchange="onLayerToggleChange(this)"><span class="layer-dot" style="background:#fb923c"></span>即時太陽方位</label>
       <label class="layer-chk-row"><input type="checkbox" data-layer-key="moon" checked onchange="onLayerToggleChange(this)"><span class="layer-dot" style="background:#38bdf8"></span>即時月亮方位與月相</label>
+      <label class="layer-chk-row"><input type="checkbox" data-layer-key="moonEvents" onchange="onLayerToggleChange(this)"><span class="layer-dot" style="background:#7dd3fc"></span>月升／月落方位線</label>
       <label class="layer-chk-row"><input type="checkbox" data-layer-key="milkyway" onchange="onLayerToggleChange(this)"><span class="layer-dot" style="background:#c084fc"></span>銀河核心方位</label>
       <label class="layer-chk-row"><input type="checkbox" data-layer-key="spots" checked onchange="onLayerToggleChange(this)"><span class="layer-dot" style="background:#f59e0b"></span>機位條件分數標記</label>
       <label class="layer-chk-row"><input type="checkbox" data-layer-key="cctv" onchange="onLayerToggleChange(this)"><span class="layer-dot" style="background:#60a5fa"></span>📹 即時監視器 (CCTV)</label>
@@ -776,7 +785,7 @@
 <script src="./js/data/spots.js?v=20261220mountains"></script>
 <script src="./js/app/custom-spots.js?v=20261220spotguard"></script>
 <script src="./js/app/config.js?v=20261220spotguard"></script>
-<script src="./js/ui/common.js?v=20261225v1"></script>
+<script src="./js/ui/common.js?v=20261227layers"></script>
 <script src="./js/state.js?v=20261222targethour"></script>
 <script src="./js/api/forecast-schema.js?v=20261221ifsday"></script>
 <script src="./js/api/cache.js?v=20261221ifsday"></script>
@@ -792,7 +801,7 @@
 <script src="./js/ui/marine.js?v=20261220marine"></script>
 <script src="./js/map/core.js?v=20261222mapcenter"></script>
 <script src="./js/photo/framing.js?v=20261219ui"></script>
-<script src="./js/map/light.js?v=20261219ui"></script>
+<script src="./js/map/light.js?v=20261227layers"></script>
 <script src="./js/map/clouds.js?v=20261226beta32"></script>
 <script src="./js/map/wind.js?v=20261220weaknet"></script>
 <script src="./js/map/astronomy.js?v=20261219ui"></script>
@@ -864,6 +873,6 @@
 <script src="./js/data/outlines.js?v=20261219ui"></script>
 <script src="./js/ui/outlook.js?v=20261220calendarintegrity"></script>
 <script src="./js/app/main.js?v=20261226beta32"></script>
-<script src="./js/ui/framing.js?v=20261219ui"></script>
+<script src="./js/ui/framing.js?v=20261227align"></script>
 </body>
 </html>
