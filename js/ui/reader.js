@@ -155,7 +155,7 @@ function forecastLayerNote(w){
  return w?._source==="MET Norway"?"MET Norway 備援提供總雲量，缺少分層雲量與能見度；露點為溫濕度推估。":"";
 }
 function forecastHourState(w,targetHour){
- const source=w?._source==="MET Norway"?"MET Norway":"Open-Meteo · ECMWF IFS";
+ const source=w?._source==="MET Norway"?"MET Norway":w?._source==="Open-Meteo GFS"?"Open-Meteo · NOAA GFS 備援":"Open-Meteo · ECMWF IFS";
  if(!freshForecast(w))return w?"預報資料過期，已隱藏舊數值":"尚未取得預報";
  if(hasForecastHour(w,targetHour))return source;
  return source+" · 該時段缺資料"+(!isBrowserOnline?"（離線）":Date.now()<openMeteoCooldownUntil?"（限流冷卻中）":"，可手動更新機位預報");

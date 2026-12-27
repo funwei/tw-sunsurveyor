@@ -199,6 +199,17 @@ async function fetchHourlyWithFallback(lat, lon, {force=false,targetHour=null}={
         if (previous?._source === "Open-Meteo")
           throw Error("Open-Meteo 更新失敗，保留原有效預報");
       }
+      // GFS is a separate model, never spliced into the IFS series. Respect
+      // the shared Open-Meteo cooldown (in particular after HTTP 429).
+      if (Date.now() >= openMeteoCooldownUntil) {
+        try {
+          const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(3)}&longitude=${lon.toFixed(3)}&hourly=temperature_2m,relative_humidity_2m,dew_point_2m,precipitation_probability,cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,visibility,wind_speed_10m,wind_direction_10m,weather_code,wind_gusts_10m,precipitation&daily=weather_code&forecast_days=7&timezone=Asia%2FTaipei&models=gfs_seamless&temperature_unit=celsius&wind_speed_unit=kmh&precipitation_unit=mm`;
+          const gfs = normalizeOpenMeteo(await safeOpenMeteoFetch(url, 7500),lat,lon,Date.now(),"NOAA GFS");
+          wxCache.set(cacheKey,gfs);
+          savePersistentCache(STORAGE_KEY_WX_CACHE,wxCache,25);
+          return gfs;
+        } catch { /* Continue to the existing MET Norway fallback. */ }
+      }
       const metHourly = await fetchMetNorwayHourly(lat, lon);
       wxCache.set(cacheKey, metHourly);
       savePersistentCache(STORAGE_KEY_WX_CACHE, wxCache, 25);

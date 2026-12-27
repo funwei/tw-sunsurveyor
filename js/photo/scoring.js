@@ -17,6 +17,7 @@ function computePhotographyScore(hourlyData, dateStr, hh, elev, remLow = null, s
     score: null, fireScore: null, seaScore: null, astroScore: null,
     tag, verdict, color: "#94a3b8", isFog: false, dataValid: false
   });
+  if (hourlyData?._source === "Open-Meteo GFS") return noData("GFS 備援預報", "GFS 僅供旁路參考，尚未納入原評分基準。");
   if (!hourlyData || !Array.isArray(hourlyData.time)) {
     return noData("⏳ 氣象資料不足", "尚未取得可用的逐時氣象資料；不計分，也不列入機位排名。");
   }
