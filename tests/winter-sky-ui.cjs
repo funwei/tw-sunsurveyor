@@ -25,6 +25,11 @@ const pw=require("playwright-core"),assert=require("node:assert/strict"),fs=requ
   });
   const preview=page.locator("#observationPreview");
   assert.ok(await preview.isVisible());
+  const lunar=await page.evaluate(()=>{
+    const rs=ensureDailyAstroCache(planner.date).moonRS;
+    return "所選日期 · 月升 "+(rs?.rise?.time||"當日未找到")+" · 月落 "+(rs?.set?.time||"當日未找到");
+  });
+  assert.ok((await preview.textContent()).includes(lunar));
   assert.equal(await preview.locator(".readerBtn[aria-label]").count(),12);
   await preview.locator("button[aria-label]").first().click();
   assert.match(await preview.locator('[role="status"]').textContent(),/總雲 35%.*10%.*20%.*40%/);

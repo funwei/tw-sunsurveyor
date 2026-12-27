@@ -121,11 +121,15 @@ function renderObservationPreview(){
     const label=document.createElement("span");label.textContent="21:00 月面照明 "+moon.illum.toFixed(1)+"% · 仰角 "+(Number.isFinite(moon.alt)?moon.alt.toFixed(1)+"°":"未知");
     row.append(art,label);root.append(row);
   }
+  const events=typeof ensureDailyAstroCache==="function"?ensureDailyAstroCache(date)?.moonRS:null;
+  const lunarEvents=document.createElement("p");lunarEvents.className="readMeta";
+  lunarEvents.textContent="所選日期 · 月升 "+(events?.rise?.time||"當日未找到")+" · 月落 "+(events?.set?.time||"當日未找到");
+  root.append(lunarEvents);
   const night=document.createElement("p");
   night.textContent=observationNight?"無月天文夜 "+observationNight.totalDarkMinutes+" 分鐘 · "+
     (observationNight.coreWindows.length?"有銀心窗口":observationNight.winterWindows.length?"有冬季銀河帶窗口":"無符合門檻的銀河窗口"):"天文資料不足";
   root.append(night);
-  const caption=document.createElement("p");caption.className="readMeta";caption.textContent="逐時總雲量 · 色深代表雲量較高，灰色為缺資料";root.append(caption);
+  const caption=document.createElement("p");caption.className="readMeta";caption.textContent="逐時總雲量 · "+date+" 18:00 至 "+new Date(Date.parse(date+"T12:00:00+08:00")+86400000+28800000).toISOString().slice(0,10)+" 05:00 · 灰色為缺資料";root.append(caption);
   const strip=document.createElement("div");strip.style.cssText="display:flex;gap:4px;overflow-x:auto;padding:4px 0";strip.setAttribute("aria-label","夜間逐時總雲量");root.append(strip);
   const detail=document.createElement("p");detail.setAttribute("role","status");root.append(detail);
   const w=currentWxData,valid=typeof freshForecast==="function"&&freshForecast(w)&&w?._requestLat===spot.lat&&w?._requestLon===spot.lon;
@@ -136,16 +140,18 @@ function renderObservationPreview(){
     const j=valid?w.time?.indexOf(stamp)??-1:-1;
     const val=k=>{const v=j>=0?w[k]?.[j]:null;return Number.isFinite(v)&&v>=0&&v<=100?v+"%":"—"};
     detail.textContent=stamp.replace("T"," ")+" · 總雲 "+val("cloud_cover")+" · 低／中／高雲 "+val("cloud_cover_low")+"／"+val("cloud_cover_mid")+"／"+val("cloud_cover_high")+" · 降雨機率 "+val("precipitation_probability");
-    buttons.forEach((b,k)=>b.setAttribute("aria-pressed",String(k===i)));
+    buttons.forEach((b,k)=>{b.setAttribute("aria-pressed",String(k===i));b.style.outline=k===i?"2px solid #fbbf24":"none";b.style.outlineOffset="-3px"});
   }
   for(let i=0;i<12;i++){
     const stamp=new Date(base+i*3600000+28800000).toISOString().slice(0,16);
     const j=valid?w.time?.indexOf(stamp)??-1:-1,v=j>=0?w.cloud_cover?.[j]:null;
     const known=Number.isFinite(v)&&v>=0&&v<=100;
     const button=document.createElement("button");button.type="button";button.className="readerBtn";
-    button.style.cssText="flex:0 0 44px;min-height:44px;padding:4px;color:#fff;background:"+
+    button.style.cssText="flex:0 0 64px;min-height:44px;padding:4px;color:#fff;background:"+
       (known?"hsl(216 24% "+(22+v*.28)+"%)":"#394150")+";border:1px solid #64748b;border-radius:8px";
-    button.textContent=stamp.slice(11,13);button.setAttribute("aria-label",stamp+" 總雲量 "+(known?v+"%":"未知"));
+    button.textContent=stamp.slice(11);
+    if(i===0||stamp.slice(11)==="00:00"){const day=document.createElement("small");day.style.display="block";day.textContent=stamp.slice(5,10);button.prepend(day)}
+    button.setAttribute("aria-label",stamp+" 總雲量 "+(known?v+"%":"未知"));
     button.onclick=()=>show(i);buttons.push(button);strip.append(button);
   }
   show(0);
