@@ -758,10 +758,11 @@
 <!-- 收藏機位彈窗 -->
 <div id="saveModal" class="modal-backdrop">
   <div class="modal-card">
-    <div class="modal-title">⭐ 收藏 / 新增自訂機位</div>
+    <div class="modal-title">收藏自訂機位</div>
+    <label for="saveSpotNameInput" style="display:block;margin-bottom:6px;">機位名稱（可自行輸入）</label>
     <div style="display:flex;gap:6px;margin-bottom:6px;">
-      <input type="text" id="saveSpotNameInput" maxlength="120" placeholder="輸入地點或機位名稱..." style="margin-bottom:0;flex:1;" onkeydown="if(event.key==='Enter') lookupPlaceInSaveModal()" />
-      <button class="btn-tool" style="min-height:42px;" onclick="lookupPlaceInSaveModal()">🔍 查座標</button>
+      <input type="text" id="saveSpotNameInput" maxlength="120" placeholder="例如：阿里山觀星點" style="margin-bottom:0;flex:1;" onkeydown="if(event.key==='Enter') lookupPlaceInSaveModal()" />
+      <button class="btn-tool" style="min-height:42px;" onclick="lookupPlaceInSaveModal()">查地名</button>
     </div>
     <div id="saveModalSearchResults" class="search-results-dropdown" style="margin-bottom:8px;"></div>
     <div id="saveSpotError" role="alert" hidden style="color:#fca5a5;margin-bottom:8px;"></div>
