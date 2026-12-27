@@ -16,6 +16,24 @@ const pw=require("playwright-core"),assert=require("node:assert/strict"),fs=requ
    return r.abort();
   });
   await page.goto("https://test.invalid/");
+  await page.evaluate(()=>{
+    planner.selectSpot(25.04,121.56,10,"測試機位");planner.selectTime("2027-01-15",1200);
+    currentWxData={_received:Date.now(),_requestLat:25.04,_requestLon:121.56,
+      time:["2027-01-15T18:00"],cloud_cover:[35],cloud_cover_low:[10],cloud_cover_mid:[20],
+      cloud_cover_high:[40],precipitation_probability:[5]};
+    readTab("weather");renderObservationPreview();
+  });
+  const preview=page.locator("#observationPreview");
+  assert.ok(await preview.isVisible());
+  assert.equal(await preview.locator(".readerBtn[aria-label]").count(),12);
+  await preview.locator("button[aria-label]").first().click();
+  assert.match(await preview.locator('[role="status"]').textContent(),/總雲 35%.*10%.*20%.*40%/);
+  await page.evaluate(()=>{currentWxData={...currentWxData,_requestLon:120};renderObservationPreview()});
+  // A different point must never display the fixture forecast.
+  await preview.locator("button[aria-label]").first().click();
+  assert.match(await preview.locator('[role="status"]').textContent(),/總雲 —/);
+  await page.evaluate(()=>{currentWxData=null});
+
   await page.evaluate(()=>{planner.selectSpot(25.04,121.56,10,"測試機位");planner.selectTime("2027-01-15",1200);readTab("astro");});
   const card=page.locator("#winterSky"),select=card.locator("select");
   assert.ok(await card.isVisible());
