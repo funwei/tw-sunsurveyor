@@ -43,8 +43,20 @@ test("weather uses only fresh same-location complete future hourly samples",()=>
  const w={_requestLat:25,_requestLon:121,time:["2027-01-08T20:00","2027-01-08T21:00"],
   cloud_cover_low:[10,null],cloud_cover_mid:[20,30],cloud_cover_high:[40,50],precipitation_probability:[0,10]};
  const windows=[{start:"2027-01-08T19:00",end:"2027-01-08T22:00"}],now=Date.parse("2027-01-08T19:00:00+08:00");
- assert.deepEqual(astroNightWeather(w,windows,25,121,now,()=>true),{hours:1,low:10,mid:20,high:40,rain:0});
+ assert.equal(astroNightWeather(w,windows,25,121,now,()=>true),null);
  assert.equal(astroNightWeather(w,windows,25,121,now,()=>false),null);
  assert.equal(astroNightWeather(w,windows,24,121,now,()=>true),null);
  assert.equal(astroNightWeather(w,windows,25,121,now+7200000,()=>true),null);
+});
+
+test("cross-midnight forecast requires every future hour, including the next day",()=>{
+ const {astroNightWeather}=require("../js/photo/astro-night.js");
+ const w={_requestLat:25,_requestLon:121,time:["2027-01-08T23:00","2027-01-09T00:00","2027-01-09T01:00"],
+   cloud_cover_low:[10,20,30],cloud_cover_mid:[20,30,40],cloud_cover_high:[40,50,60],precipitation_probability:[0,10,20]};
+ const windows=[{start:"2027-01-08T23:00",end:"2027-01-09T02:00"}],now=Date.parse("2027-01-08T22:30:00+08:00");
+ assert.deepEqual(astroNightWeather(w,windows,25,121,now,()=>true),{hours:3,low:30,mid:40,high:60,rain:20});
+ assert.equal(astroNightWeather({...w,time:w.time.slice(0,2)},windows,25,121,now,()=>true),null);
+ assert.equal(astroNightWeather({...w,cloud_cover_mid:[20,null,40]},windows,25,121,now,()=>true),null);
+ assert.deepEqual(astroNightWeather(w,windows,25,121,Date.parse("2027-01-09T00:30:00+08:00"),()=>true),
+   {hours:1,low:30,mid:40,high:60,rain:20});
 });

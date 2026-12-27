@@ -180,6 +180,14 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
       return r.abort();
     });
     await p.goto("https://test.invalid/");
+    await p.waitForFunction(()=>document.querySelector("#readingNow .readHero")?.textContent.includes("月升"));
+    const moonEvents=await p.evaluate(()=>{
+      const rs=ensureDailyAstroCache(planner.date).moonRS;
+      const text=document.querySelector("#readingNow .readHero").textContent;
+      return {rise:text.includes("月升 "+(rs.rise?.time||"未找到")),
+        set:text.includes("月落 "+(rs.set?.time||"未找到"))};
+    });
+    assert.deepEqual(moonEvents,{rise:true,set:true},"daily moon events must match selected date");
     // A visible release label is shared by both header and settings (including mobile).
     const displayedVersion=await p.locator("#appVersion").textContent();
     assert.match(displayedVersion,/^v\d+\.\d+\.\d+(?:-beta\.\d+)? · (測試版|正式版)$/);
