@@ -6,7 +6,7 @@
   function render(){
     root.replaceChildren();
     const date=planner.date,now=Date.now();
-    const valid=snapshot&&freshForecast({_received:snapshot.received});
+    const valid=snapshot&&freshStarOutlook(snapshot);
     const rows=[];
     if(valid)for(const spot of TAIWAN_SPOTS){
       const p=snapshot.points?.[compareSpotKey(spot)];
@@ -22,7 +22,10 @@
     const b=document.createElement("button");b.type="button";b.className="readerBtn";b.textContent="查看全台觀星地圖";
     b.onclick=()=>window.openStarOutlook?.();root.append(b);
   }
-  fetch("./data/photo-outlook.json").then(r=>r.ok?r.json():null).then(s=>{snapshot=s;render()}).catch(()=>render());
+  fetch("./data/star-outlook.json").then(r=>r.ok?r.json():null).then(s=>{
+    snapshot=s;window.starOutlookSnapshot=s;
+    window.dispatchEvent(new CustomEvent("star-outlook-loaded",{detail:s}));render();
+  }).catch(()=>render());
   document.getElementById("readDate")?.addEventListener("change",render);
   render();
 })();
