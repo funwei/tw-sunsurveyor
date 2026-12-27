@@ -22,6 +22,7 @@ const pw=require("playwright-core"),assert=require("node:assert/strict"),fs=requ
   const night=page.locator("#astroNight");
   assert.ok(await night.isVisible());
   assert.match(await night.locator(".astro-night-summary").textContent(),/無月天文夜/);
+  assert.match(await night.locator(".astro-night-location").textContent(),/25\.0400°.*121\.5600°.*未知/);
   await night.locator("summary").click();
   await page.waitForFunction(()=>document.querySelectorAll("#astroNight .astro-night-list > div").length===31);
   await night.locator("summary").click();
@@ -38,6 +39,7 @@ const pw=require("playwright-core"),assert=require("node:assert/strict"),fs=requ
   assert.equal(await page.locator("#winterMapDialog").isVisible(),false);
   assert.ok(await card.locator(".winter-results button").count()>0);
   await select.selectOption("3");
+  assert.match(await night.locator(".astro-night-location").textContent(),/Bortle 3/);
   assert.equal(await page.evaluate(()=>localStorage.getItem(skyQualityKey(25.04,121.56))),"3");
   await page.locator("#winterSky .winter-results button").first().click();
   assert.equal(await page.evaluate(()=>astroThemeMode),"night");
