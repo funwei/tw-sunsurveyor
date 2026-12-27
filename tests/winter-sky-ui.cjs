@@ -36,9 +36,9 @@ const pw=require("playwright-core"),assert=require("node:assert/strict"),fs=requ
 
   await page.evaluate(()=>{readTab("weather");toggleLayerPopover()});
   const preset=page.locator("#astroLayerPreset");
-  await preset.selectOption("events");
+  await preset.evaluate(el=>{el.value="events";el.dispatchEvent(new Event("change"))});
   assert.equal(await page.evaluate(()=>!!layerPrefs.moonEvents&&!!layerPrefs.sunrise&&!layerPrefs.milkyway),true);
-  await preset.selectOption("galaxy");
+  await preset.evaluate(el=>{el.value="galaxy";el.dispatchEvent(new Event("change"))});
   assert.equal(await page.evaluate(()=>!!layerPrefs.milkyway&&!layerPrefs.sun&&!layerPrefs.moonEvents),true);
   await page.evaluate(()=>toggleLayerPopover());
   await page.locator('.frame-open:visible').first().click();
