@@ -1,9 +1,9 @@
 // Shared, bounded nationwide observing forecast. Public built-in locations only.
 const fs=require("node:fs"),path=require("node:path"),vm=require("node:vm");
 const {loadContext,fetchBatch,validateBatch}=require("./photo-outlook.cjs");
-// Include existing mountain destinations even when their names omit 星 or 銀河.
+// Evaluate every built-in public location. Names do not establish sky quality.
 function starCandidates(spots){
-  return spots.filter(s=>/銀河|星空|觀星|阿里山|二延平/.test(s.name));
+  return spots.slice();
 }
 async function build(){
   const ctx=loadContext(),spots=vm.runInContext("TAIWAN_SPOTS",ctx);
