@@ -107,6 +107,7 @@ function renderTownForecastSources(date,clock,cwaHtml){
 let townViewTask, townViewRevision=0;
 // Timer/visibility/network changes only repaint already acquired data.
 function renderCwaTownCache(date=planner.date,clock=planner.clock){
+  if(typeof renderObservationCwa==="function")renderObservationCwa();
   const node=document.getElementById("townWeekNow");
   if(!node)return;
   const [h,m]=clock.split(":").map(Number);
@@ -137,6 +138,7 @@ function updateTownNow(date, clock, force = false) {
     ?"更新中 · "+renderCwaPeriodSummary(spot,date,h*60+m):"CWA 鄉鎮預報載入中…");
   return loadCwaWeekForecast(spot, signal, force)
     .then(entry => {
+      if(!signal.aborted&&typeof renderObservationCwa==="function")renderObservationCwa();
       if (!signal.aborted && entry && (force || entry !== prior)) spotWeekErrors.delete(key);
       if (!signal.aborted && node.isConnected && revision===townViewRevision) {
         node.innerHTML = renderTownForecastSources(date,clock,renderCwaPeriodSummary(spot, date, h * 60 + m));
@@ -146,6 +148,7 @@ function updateTownNow(date, clock, force = false) {
     .catch((err) => {
       if (!signal.aborted && revision===townViewRevision) {
         spotWeekErrors.set(key, err.message);
+        if(typeof renderObservationCwa==="function")renderObservationCwa();
         if(node.isConnected) node.innerHTML = renderTownForecastSources(date,clock,renderCwaPeriodSummary(spot,date,h*60+m));
       }
     });
