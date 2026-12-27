@@ -19,3 +19,11 @@ test("edge pins retain room for labels", () => {
   assert.equal(p.x,44);
   assert.equal(p.y,16);
 });
+
+test("close zoom bearings occupy at least 55% of available screen distance", () => {
+  const fragment = source.slice(source.indexOf("function mapGuideFraction()"), source.indexOf("function mapGuideDistance("));
+  for (const zoom of [12, 16, 20]) {
+    const fraction = vm.runInNewContext(fragment + "; mapGuideFraction()", {map:{getZoom:()=>zoom}});
+    assert.ok(fraction >= 0.55 && fraction <= 0.94);
+  }
+});
