@@ -2,7 +2,7 @@
 function outlookQuery(batch) {
   return "https://api.open-meteo.com/v1/forecast?"+new URLSearchParams({
     latitude:batch.map(s=>s.lat).join(","), longitude:batch.map(s=>s.lon).join(","),
-    hourly:"temperature_2m,relative_humidity_2m,dew_point_2m,precipitation_probability,cloud_cover_low,cloud_cover_mid,cloud_cover_high,wind_speed_10m,wind_direction_10m",
+    hourly:"temperature_2m,relative_humidity_2m,dew_point_2m,precipitation_probability,cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,wind_speed_10m,wind_direction_10m",
     forecast_days:"7",timezone:"Asia/Taipei",models:"ecmwf_ifs",temperature_unit:"celsius",wind_speed_unit:"kmh"
   });
 }
@@ -24,7 +24,19 @@ function addOutlookBatch(result,batch,data) {
       const e=evaluateSpotCompare({...spot,elev},hourly,date,period);
       return {min:e.eventMin,fire:e.fireScore,sea:e.seaScore,warning:e.warning||""};
     }));
-    result.points[spot.lat+"_"+spot.lon]={elev,periods};
+    const nights={};
+    for(const date of result.days){
+      const start=Date.parse(date+"T18:00:00+08:00");
+      const samples=[];
+      for(let h=0;h<12;h++){
+        const stamp=new Date(start+h*3600000+28800000).toISOString().slice(0,16);
+        const i=hourly.time.indexOf(stamp);
+        const pct=k=>{const v=hourly[k]?.[i];return Number.isFinite(v)&&v>=0&&v<=100?v:null};
+        if(i>=0)samples.push({stamp,cloud:pct("cloud_cover"),rain:pct("precipitation_probability")});
+      }
+      nights[date]=samples;
+    }
+    result.points[spot.lat+"_"+spot.lon]={elev,periods,nights};
   });
 }
 
@@ -47,4 +59,30 @@ function assessOutlookPeriod(sample,date,now=Date.now()) {
   if(sample.fire==null)return unavailable("逐時資料不足",min);
   if(!validScore(sample.fire)||min===null)return unavailable("預報資料異常",min);
   return {min,fire:sample.fire,sea:validScore(sample.sea)?sample.sea:null,reason:""};
+}
+
+// Independent observing estimate. Require three consecutive hourly samples
+// with complete weather, astronomical darkness and the Moon below horizon.
+function assessStarNight(samples,positions){
+  const windows=[];
+  let run=[];
+  const finish=()=>{
+    if(run.length>=3){
+      const cloud=Math.round(run.reduce((a,x)=>a+x.cloud,0)/run.length);
+      const rain=Math.max(...run.map(x=>x.rain));
+      windows.push({start:run[0].stamp,end:run.at(-1).stamp,cloud,rain,hours:run.length});
+    }
+    run=[];
+  };
+  for(const s of Array.isArray(samples)?samples:[]){
+    const ms=Date.parse(s.stamp+"+08:00");
+    if(!Number.isFinite(ms)||!Number.isFinite(s.cloud)||s.cloud<0||s.cloud>20||
+       !Number.isFinite(s.rain)||s.rain<0||s.rain>20){finish();continue}
+    const p=positions(new Date(ms));
+    if(!Number.isFinite(p?.sun)||!Number.isFinite(p?.moon)||p.sun> -18||p.moon>=0){finish();continue}
+    if(run.length&&ms-Date.parse(run.at(-1).stamp+"+08:00")!==3600000)finish();
+    run.push(s);
+  }
+  finish();
+  return windows.sort((a,b)=>b.hours-a.hours||a.cloud-b.cloud||a.rain-b.rain)[0]??null;
 }
