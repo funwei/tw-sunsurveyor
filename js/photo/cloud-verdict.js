@@ -64,7 +64,16 @@
       tag: '霞光暫不評分',
       verdict: verdict.label + '；光路初篩未通過，不顯示原霞光指數。雲量不是實測雲高或光路遮蔽。' };
   }
-  const api = { judge, atTime, layers, pct, window, liveScore };
+  // Outside the霞光 evaluation window, show local cloud coverage only.
+  function compactLabel(verdict, local, sunAlt, probe, date) {
+    if (!Number.isFinite(sunAlt)) return {label:'太陽位置未取得',color:'gray'};
+    if (sunAlt < -12 || sunAlt > 6) {
+      const total=local?.cloud_cover;
+      return {label:valid(total)?'非晨昏霞光時段 · 總雲量 '+pct(total):'非晨昏霞光時段 · 雲量資料不足',color:'gray'};
+    }
+    return {label:verdict.label+(probe?'（'+(probe.phase==='rise'?'日出':'日落')+' 50km初篩 · '+verdict.times.map(t=>t.startsWith(date)?t.slice(11):'隔日 '+t.slice(11)).join('／')+'）':''),color:verdict.color};
+  }
+  const api = { judge, atTime, layers, pct, window, liveScore, compactLabel };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.CloudVerdict = api;
 })(globalThis);
