@@ -35,3 +35,14 @@ assert.equal(ctx.assessStarNight(samples,()=>({sun:-20,moon:30,illum:5})).moon,"
   visible();await new Promise(setImmediate);
   assert.equal(urls.length,2);assert.match(urls[1],/^https:\/\/raw\.githubusercontent\.com\//);assert.equal(events,3);
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+// Built-in destinations must not be excluded solely by their display labels.
+{
+  const {starCandidates}=require("../scripts/star-outlook.cjs");
+  const {loadContext}=require("../scripts/photo-outlook.cjs");
+  const spots=vm.runInContext("TAIWAN_SPOTS",loadContext());
+  const selected=starCandidates(spots);
+  assert.ok(selected.some(s=>s.name.includes("二延平")));
+  assert.ok(selected.some(s=>s.name.includes("阿里山祝山")));
+  assert.ok(selected.some(s=>s.name.includes("合歡山")));
+}
