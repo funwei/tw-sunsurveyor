@@ -25,7 +25,8 @@ function readTab(v){
  document.querySelector('.control-panel').scrollTop=0;
  switchMobileTab(v==='map'?'map':'data');
  if(v==='map'||!readerMapFolded)requestAnimationFrame(invalidateVisibleMapSize);
-  if(v==='astro')renderMoonlessCalendar();
+  if(v==='weather')renderObservationPreview();
+ if(v==='astro')renderMoonlessCalendar();
  if(v==='photo'){renderSpotComparePanel();renderFireCloudPanel()}
 }
 
