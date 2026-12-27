@@ -76,3 +76,9 @@ test('高霞光分數不得覆蓋共同光路風險；雲海及星空維持原�
   }
   assert.equal(liveScore(score,{code:'promising'},false,-3),score);
 });
+
+test('前後整點有缺值時即使另一整點受阻也標示資料不足', () => {
+  const {window:assess}=require('../js/photo/cloud-verdict.js');
+  const w={time:['2026-12-26T23:00','2026-12-27T00:00'],cloud_cover:[60,60],cloud_cover_low:[10,10],cloud_cover_mid:[90,null],cloud_cover_high:[50,50]};
+  assert.equal(assess(w,w,'2026-12-26','23:59',-3).code,'nodata');
+});
