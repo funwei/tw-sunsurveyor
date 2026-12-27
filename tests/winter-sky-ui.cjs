@@ -25,6 +25,7 @@ const pw=require("playwright-core"),assert=require("node:assert/strict"),fs=requ
   });
   const preview=page.locator("#observationPreview");
   assert.ok(await preview.isVisible());
+  assert.match(await preview.locator("#observationCwa").textContent(),/CWA 觀星參考 · 21:00/);
   const lunar=await page.evaluate(()=>{
     const rs=ensureDailyAstroCache(planner.date).moonRS;
     return "所選日期 · 月升 "+(rs?.rise?.time||"當日未找到")+" · 月落 "+(rs?.set?.time||"當日未找到");
