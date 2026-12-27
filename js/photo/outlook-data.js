@@ -61,6 +61,12 @@ function assessOutlookPeriod(sample,date,now=Date.now()) {
   return {min,fire:sample.fire,sea:validScore(sample.sea)?sample.sea:null,reason:""};
 }
 
+// Conservative visual moonlight categories, not a measured sky brightness.
+function starMoonImpact(alt,illum){
+  if(!Number.isFinite(alt)||!Number.isFinite(illum)||illum<0||illum>100)return null;
+  if(alt<0)return "below";
+  return illum<=10||alt<=5?"weak":"strong";
+}
 // Independent observing estimate. Require three consecutive hourly samples
 // with complete weather, astronomical darkness and the Moon below horizon.
 function assessStarNight(samples,positions){
@@ -70,16 +76,19 @@ function assessStarNight(samples,positions){
     if(run.length>=3){
       const cloud=Math.round(run.reduce((a,x)=>a+x.cloud,0)/run.length);
       const rain=Math.max(...run.map(x=>x.rain));
-      windows.push({start:run[0].stamp,end:run.at(-1).stamp,cloud,rain,hours:run.length});
+      windows.push({start:run[0].stamp,end:run.at(-1).stamp,cloud,rain,hours:run.length,
+        moon:run.some(x=>x.impact==="weak")?"weak":"below"});
     }
     run=[];
   };
-  for(const s of Array.isArray(samples)?samples:[]){
+  for(let s of Array.isArray(samples)?samples:[]){
     const ms=Date.parse(s.stamp+"+08:00");
     if(!Number.isFinite(ms)||!Number.isFinite(s.cloud)||s.cloud<0||s.cloud>20||
        !Number.isFinite(s.rain)||s.rain<0||s.rain>20){finish();continue}
     const p=positions(new Date(ms));
-    if(!Number.isFinite(p?.sun)||!Number.isFinite(p?.moon)||p.sun> -18||p.moon>=0){finish();continue}
+    const impact=starMoonImpact(p?.moon,p?.illum);
+    if(!Number.isFinite(p?.sun)||p.sun> -18||!impact||impact==="strong"){finish();continue}
+    s={...s,impact};
     if(run.length&&ms-Date.parse(run.at(-1).stamp+"+08:00")!==3600000)finish();
     run.push(s);
   }
