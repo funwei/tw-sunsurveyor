@@ -121,6 +121,10 @@ function renderObservationPreview(){
     const label=document.createElement("span");label.textContent="21:00 月面照明 "+moon.illum.toFixed(1)+"% · 仰角 "+(Number.isFinite(moon.alt)?moon.alt.toFixed(1)+"°":"未知");
     row.append(art,label);root.append(row);
   }
+  const events=typeof ensureDailyAstroCache==="function"?ensureDailyAstroCache(date)?.moonRS:null;
+  const lunarEvents=document.createElement("p");lunarEvents.className="readMeta";
+  lunarEvents.textContent="所選日期 · 月升 "+(events?.rise?.time||"當日未找到")+" · 月落 "+(events?.set?.time||"當日未找到");
+  root.append(lunarEvents);
   const night=document.createElement("p");
   night.textContent=observationNight?"無月天文夜 "+observationNight.totalDarkMinutes+" 分鐘 · "+
     (observationNight.coreWindows.length?"有銀心窗口":observationNight.winterWindows.length?"有冬季銀河帶窗口":"無符合門檻的銀河窗口"):"天文資料不足";
@@ -136,7 +140,7 @@ function renderObservationPreview(){
     const j=valid?w.time?.indexOf(stamp)??-1:-1;
     const val=k=>{const v=j>=0?w[k]?.[j]:null;return Number.isFinite(v)&&v>=0&&v<=100?v+"%":"—"};
     detail.textContent=stamp.replace("T"," ")+" · 總雲 "+val("cloud_cover")+" · 低／中／高雲 "+val("cloud_cover_low")+"／"+val("cloud_cover_mid")+"／"+val("cloud_cover_high")+" · 降雨機率 "+val("precipitation_probability");
-    buttons.forEach((b,k)=>b.setAttribute("aria-pressed",String(k===i)));
+    buttons.forEach((b,k)=>{b.setAttribute("aria-pressed",String(k===i));b.style.outline=k===i?"2px solid #fbbf24":"none";b.style.outlineOffset="-3px"});
   }
   for(let i=0;i<12;i++){
     const stamp=new Date(base+i*3600000+28800000).toISOString().slice(0,16);
