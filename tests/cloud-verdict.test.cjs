@@ -82,3 +82,12 @@ test('前後整點有缺值時即使另一整點受阻也標示資料不足', ()
   const w={time:['2026-12-26T23:00','2026-12-27T00:00'],cloud_cover:[60,60],cloud_cover_low:[10,10],cloud_cover_mid:[90,null],cloud_cover_high:[50,50]};
   assert.equal(assess(w,w,'2026-12-26','23:59',-3).code,'nodata');
 });
+
+test('非晨昏首頁不顯示霞光或遠端判定，缺值不當零', () => {
+  const {compactLabel}=require('../js/photo/cloud-verdict.js');
+  const v={label:'霞光機會低',color:'red',times:['2026-12-27T22:00']};
+  assert.match(compactLabel(v,{cloud_cover:100},-40,{phase:'set'}).label,/總雲量 100%/);
+  assert.doesNotMatch(compactLabel(v,{cloud_cover:100},-40,{phase:'set'}).label,/日落|霞光機會低/);
+  assert.match(compactLabel(v,null,30,null).label,/資料不足/);
+  assert.equal(compactLabel(v,null,-3,null).label,v.label);
+});
