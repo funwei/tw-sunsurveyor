@@ -145,6 +145,7 @@ function updateMapOverlays(sun, moon, gc, sunRS) {
       dash: "6,6",
     });
 
+  const occupiedPins = [];
   raysToDraw.forEach((ray, i) => {
     let crowdedTier = 0;
     for (let j = 0; j < i; j++) {
@@ -168,8 +169,18 @@ function updateMapOverlays(sun, moon, gc, sunRS) {
       interactive: false,
     }).addTo(overlayGroup);
 
+    // Place the visual pin in screen space. The ray endpoint remains on its true bearing.
+    const anchor = map.latLngToContainerPoint(endPt);
+    const pin = placeAstroPin(anchor, occupiedPins, map.getSize());
+    occupiedPins.push(pin);
+    const pinPt = map.containerPointToLatLng([pin.x, pin.y]);
+    if (Math.hypot(pin.x - anchor.x, pin.y - anchor.y) > 2) {
+      L.polyline([endPt, pinPt], {
+        color: ray.color, weight: 1.5, dashArray: "3,3", interactive: false,
+      }).addTo(overlayGroup);
+    }
     const svgHtml = getProAstroSvg(ray.type, moon.illum, moon.isWaxing);
-    L.marker(endPt, {
+    L.marker(pinPt, {
       icon: L.divIcon({
         className: "",
         html: `<div class="astro-pin" style="--accent:${ray.color};">${svgHtml}<span class="astro-tag" style="color:${ray.color};">${ray.label}</span></div>`,
@@ -207,6 +218,32 @@ function updateMapOverlays(sun, moon, gc, sunRS) {
   }
 
   renderCctvMarkers();
+}
+
+// Pin bounds include the time/angle label below the 32px icon.
+function placeAstroPin(anchor, occupied, size) {
+  const width = 88, height = 54, gap = 4;
+  const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
+  const candidates = [[0, 0]];
+  for (let radius = 36; radius <= 180; radius += 36) {
+    for (let step = 0; step < 8; step++) {
+      const angle = step * Math.PI / 4;
+      candidates.push([Math.cos(angle) * radius, Math.sin(angle) * radius]);
+    }
+  }
+  let best = null, bestOverlap = Infinity;
+  for (const [dx, dy] of candidates) {
+    const x = clamp(anchor.x + dx, width / 2, size.x - width / 2);
+    const y = clamp(anchor.y + dy, 16, size.y - 38);
+    let overlap = 0;
+    for (const p of occupied) {
+      overlap += Math.max(0, width + gap - Math.abs(x - p.x)) *
+        Math.max(0, height + gap - Math.abs(y - p.y));
+    }
+    if (overlap < bestOverlap) { best = { x, y }; bestOverlap = overlap; }
+    if (overlap === 0) break;
+  }
+  return best;
 }
 
 function ensureDailyAstroCache(dateStr) {
