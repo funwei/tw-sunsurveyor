@@ -129,8 +129,19 @@ function renderObservationPreview(){
   lunarEvents.textContent="所選日期 · 月升 "+(events?.rise?.time||"當日未找到")+" · 月落 "+(events?.set?.time||"當日未找到");
   details.append(lunarEvents);
   const night=document.createElement("p");
-  night.textContent=observationNight?"無月天文夜 "+observationNight.totalDarkMinutes+" 分鐘 · "+
-    (observationNight.coreWindows.length?"有銀心窗口":observationNight.winterWindows.length?"有冬季銀河帶窗口":"無符合門檻的銀河窗口"):"天文資料不足";
+  const now=Date.now();
+  const nextWindow=windows=>(windows||[]).find(w=>Date.parse(w.end+":00+08:00")>now);
+  const core=nextWindow(observationNight?.coreWindows);
+  const winter=nextWindow(observationNight?.winterWindows);
+  const window=core||winter;
+  if(window){
+    const label=core?"銀心":"冬季銀河帶";
+    const weather=typeof freshForecast==="function"?
+      astroNightWeather(currentWxData,[window],spot.lat,spot.lon,now,freshForecast):null;
+    night.textContent=label+"天文窗口 "+window.start.slice(11)+"–"+
+      (window.end.slice(0,10)!==window.start.slice(0,10)?"隔日 ":"")+window.end.slice(11)+
+      (weather?" · 雨率最高 "+weather.rain+"%":" · 天氣未確認");
+  }else night.textContent=observationNight?"所選日期無未來銀河窗口":"天文資料不足";
   root.insertBefore(night,details);
   const official=document.createElement("div");official.id="observationCwa";official.className="readMeta";details.append(official);
   renderObservationCwa();
