@@ -83,3 +83,9 @@
 #railNoticeResults{display:grid;gap:5px;min-width:0;overflow-wrap:anywhere;font-size:var(--read,18px)}
 #railNoticeResults .readerBtn{width:100%;min-height:44px}
 #railNoticePanel .readMeta{overflow-wrap:anywhere}
+
+#outlook .ol-modes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:8px 0}
+#outlook .ol-modes button{padding:5px 2px}
+#outlook .ol-modes button[aria-pressed=true]{background:#18635e;border-color:#69dcca;color:#d4fff5}
+#outlook #ol-mode[hidden]{display:none}
+#starOutlookSummary p,#photoStarOutlookSummary p{margin:5px 0}
