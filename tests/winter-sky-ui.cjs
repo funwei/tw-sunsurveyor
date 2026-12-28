@@ -25,6 +25,14 @@ const pw=require("playwright-core"),assert=require("node:assert/strict"),fs=requ
   });
   const preview=page.locator("#observationPreview");
   assert.ok(await preview.isVisible());
+  const mapToggle=page.locator("#readerMapToggle");
+  assert.equal(await mapToggle.getAttribute("aria-expanded"),"false");
+  await mapToggle.click();
+  assert.equal(await mapToggle.getAttribute("aria-expanded"),"true");
+  assert.equal(await page.evaluate(()=>localStorage.getItem("tw_reader_map_folded")),"0");
+  await mapToggle.click();
+  assert.equal(await mapToggle.getAttribute("aria-expanded"),"false");
+  assert.equal(await page.evaluate(()=>localStorage.getItem("tw_reader_map_folded")),"1");
   await preview.locator("details > summary").click();
   assert.match(await preview.locator("#observationCwa").textContent(),/CWA 觀星參考 · 21:00/);
   const lunar=await page.evaluate(()=>{
@@ -37,6 +45,7 @@ const pw=require("playwright-core"),assert=require("node:assert/strict"),fs=requ
   assert.match(await preview.locator('[role="status"]').textContent(),/總雲 35%.*10%.*20%.*40%/);
   await page.evaluate(()=>{currentWxData={...currentWxData,_requestLon:120};renderObservationPreview()});
   // A different point must never display the fixture forecast.
+  assert.equal(await preview.locator("details").evaluate(el=>el.open),true);
   await preview.locator("button[aria-label]").first().click();
   assert.match(await preview.locator('[role="status"]').textContent(),/總雲 —/);
   await page.evaluate(()=>{currentWxData=null});
@@ -57,11 +66,16 @@ const pw=require("playwright-core"),assert=require("node:assert/strict"),fs=requ
   assert.ok(await card.isVisible());
   const night=page.locator("#astroNight");
   assert.ok(await night.isVisible());
-  assert.match(await night.locator(".astro-night-summary").textContent(),/無月天文夜/);
-  assert.match(await night.locator(".astro-night-location").textContent(),/25\.0400°.*121\.5600°.*未知/);
-  await night.locator("summary").click();
-  await page.waitForFunction(()=>document.querySelectorAll("#astroNight .astro-night-list > div").length===31);
-  await night.locator("summary").click();
+  assert.match(await night.locator(".astro-night-summary").textContent(),/銀河拍攝窗口/);
+  assert.equal(await night.locator("details").first().evaluate(el=>el.open),false);
+  assert.equal(await night.locator("details.astro-night-month").evaluate(el=>el.open),false);
+  assert.ok(await night.locator(".astro-night-summary button").count()>0);
+  await night.locator(".astro-night-summary button").first().click();
+  assert.equal(await page.evaluate(()=>astroThemeMode),"night");
+  assert.match(await page.locator("#readTime").inputValue(),/^\d{2}:\d{2}$/);
+  await night.locator("details.astro-night-month > summary").click();
+  await page.waitForFunction(()=>document.querySelectorAll("#astroNight .astro-night-list > div").length>0);
+  await night.locator("details.astro-night-month > summary").click();
   const mapHref=await card.locator(".winter-map").getAttribute("href");
   assert.match(mapHref,/lat=25.0400&lon=121.5600/);
   await card.locator(".winter-map").click();
@@ -77,7 +91,6 @@ const pw=require("playwright-core"),assert=require("node:assert/strict"),fs=requ
   await card.locator(".winter-results summary").click();
   assert.ok(await card.locator(".winter-results button").count()>0);
   await select.selectOption("3");
-  assert.match(await night.locator(".astro-night-location").textContent(),/Bortle 3/);
   assert.equal(await page.evaluate(()=>localStorage.getItem(skyQualityKey(25.04,121.56))),"3");
   await page.locator("#winterSky .winter-results button").first().click();
   assert.equal(await page.evaluate(()=>astroThemeMode),"night");
@@ -87,6 +100,8 @@ const pw=require("playwright-core"),assert=require("node:assert/strict"),fs=requ
   assert.equal(await select.inputValue(),"3");
   await select.selectOption("");
   assert.equal(await page.evaluate(()=>localStorage.getItem(skyQualityKey(25.04,121.56))),null);
+  await page.evaluate(()=>{planner.selectSpot(25.04,121.56,10,"測試機位");planner.selectTime("2026-12-29",1200);readTab("astro")});
+  assert.equal(await page.locator("#moonlessCalendar").isVisible(),false);
   assert.deepEqual(errors,[]);
   console.log("winter sky UI ok",engine);
  }finally{await browser.close()}

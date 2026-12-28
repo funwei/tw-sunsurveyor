@@ -32,6 +32,7 @@ assert.equal(ctx.assessStarNight(samples,()=>({sun:-20,moon:30,illum:5})).moon,"
   vm.runInNewContext(fs.readFileSync("js/ui/star-outlook-summary.js","utf8"),context);
   await new Promise(setImmediate);
   assert.equal(calls,1);assert.equal(events,1);
+  assert.equal(root.hidden,true);
   tick();await new Promise(setImmediate);assert.equal(calls,1);
   document.hidden=true;now+=16*60000;tick();assert.equal(calls,1);
   document.hidden=false;visible();await new Promise(setImmediate);assert.equal(calls,2);assert.equal(events,2);
@@ -39,6 +40,32 @@ assert.equal(ctx.assessStarNight(samples,()=>({sun:-20,moon:30,illum:5})).moon,"
   context.fetch=async url=>{if(url.includes("photo-outlook.json"))return {ok:false};urls.push(url);return url.startsWith("./")?{ok:false}:{ok:true,json:async()=>({points:{},received:now})}};
   visible();await new Promise(setImmediate);
   assert.equal(urls.length,2);assert.match(urls[1],/^https:\/\/raw\.githubusercontent\.com\//);assert.equal(events,3);
+})().catch(e=>{console.error(e);process.exitCode=1});
+
+// Useful recommendations are tappable and carry the selected spot and time.
+(async()=>{
+  const now=Date.parse("2026-12-28T12:00:00+08:00"),spot={lat:25,lon:121,name:"測試機位",elev:400};
+  const today="2026-12-28",tomorrow="2026-12-29",actions=[];
+  const root={hidden:false,children:[],replaceChildren(...xs){this.children=xs},append(...xs){this.children.push(...xs)},querySelector(){return null}};
+  const element=()=>({children:[],dataset:{},append(...xs){this.children.push(...xs)},setAttribute(){},textContent:"",onclick:null});
+  const document={hidden:false,getElementById:id=>id==="starOutlookSummary"?root:null,createElement:element,addEventListener(){}};
+  const data={received:now-60000,days:[today,tomorrow,"2026-12-30","2026-12-31","2027-01-01","2027-01-02","2027-01-03"],points:{
+    "25_121":{periods:[{min:390,fire:20,sea:20},{min:1020,fire:20,sea:20},{min:390,fire:90,sea:85},{min:1020,fire:80,sea:75}],nights:{}}
+  }};
+  const context={document,window:{dispatchEvent(){}},Date:class extends Date{static now(){return now}},AbortSignal,CustomEvent:class{},
+    planner:{date:today,selectTime:(date,min)=>actions.push(["time",date,min])},TAIWAN_SPOTS:[spot],
+    freshStarOutlook:(d,t=now)=>ctx.freshStarOutlook(d,t),assessOutlookPeriod:ctx.assessOutlookPeriod,
+    findStarRecommendations:()=>[{spot,win:{start:tomorrow+"T20:00",end:tomorrow+"T23:00",cloud:12,rain:3,moon:"below"},date:tomorrow}],
+    fmtMinToHHMM:min=>String(min),readTab:v=>actions.push(["tab",v]),aimMap:()=>actions.push(["aim"]),
+    setLocation:(...args)=>actions.push(["spot",...args]),setInterval(){},fetch:async()=>({ok:true,json:async()=>data})};
+  vm.runInNewContext(fs.readFileSync("js/ui/star-outlook-summary.js","utf8"),context);
+  await new Promise(setImmediate);
+  assert.equal(root.hidden,false);
+  const fire=root.children.find(x=>x.textContent.startsWith("火燒雲"));
+  assert.ok(fire);fire.onclick();
+  assert.deepEqual(actions[0],["tab","map"]);
+  assert.deepEqual(actions[1],["time",tomorrow,390]);
+  assert.deepEqual(actions[3],["spot",25,121,400,null,"測試機位",true]);
 })().catch(e=>{console.error(e);process.exitCode=1});
 
 // Built-in destinations must not be excluded solely by their display labels.
