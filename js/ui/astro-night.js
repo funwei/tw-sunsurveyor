@@ -76,7 +76,7 @@ function renderAstroNight(skyOverride){
   }
 }
 function bindAstroNight(){
-  const root=document.getElementById("astroNight"),details=root?.querySelector("details");
+  const root=document.getElementById("astroNight"),details=root?.querySelector("details.astro-night-month");
   document.querySelector("#winterSky select")?.addEventListener("change",e=>renderAstroNight(parseSkyQuality(e.target.value)));
   if(details)details.addEventListener("toggle",()=>{if(document.body.dataset.view==="astro")renderAstroNight()});
 }
