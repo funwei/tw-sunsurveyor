@@ -108,13 +108,13 @@ function renderObservationPreview(){
   }
   observationKey=key;observationWx=currentWxData;
   root.replaceChildren();
-  const title=document.createElement("h3");title.textContent="觀星條件";root.append(title);
+  const title=document.createElement("h3");title.textContent="觀星";root.append(title);
   const meta=document.createElement("p");meta.className="readMeta";
   meta.textContent=spot.label+" · "+date+" · UTC+8 · "+(b?"自評 Bortle "+b:"光害未知");
-  root.append(meta);
+
   const details=document.createElement("details");
   const summary=document.createElement("summary");summary.textContent="月亮、雲量與資料來源";
-  details.append(summary);root.append(details);
+  details.append(summary,meta);root.append(details);
   const moon=getMoonPosition(spot.lat,spot.lon,new Date(date+"T21:00:00+08:00"));
   if(Number.isFinite(moon?.illum)){
     const f=Math.max(0,Math.min(1,moon.illum/100)),side=moon.isWaxing?1:0,r=Math.abs(1-2*f)*38;
