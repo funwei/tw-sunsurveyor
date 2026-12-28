@@ -4,8 +4,8 @@ function readSize(n){
  document.documentElement.style.setProperty('--read',n+'px');rd('readSize').value=n;
  try{localStorage.setItem('tw_read_size',n)}catch{}
 }
-let readerMapFolded=false;
-try{readerMapFolded=localStorage.getItem('tw_reader_map_folded')==='1'}catch{}
+let readerMapFolded=window.innerWidth <= 820;
+try{const saved=localStorage.getItem('tw_reader_map_folded');if(saved==='1'||saved==='0')readerMapFolded=saved==='1'}catch{}
 function syncReaderMap(){
  document.body.classList.toggle('reader-map-folded',readerMapFolded);
  const b=rd('readerMapToggle');b.setAttribute('aria-expanded',String(!readerMapFolded));b.textContent=readerMapFolded?'展開地圖 ▼':'收起地圖 ▲';
