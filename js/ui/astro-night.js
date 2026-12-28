@@ -21,15 +21,25 @@ function renderAstroNight(skyOverride){
   if(!selected)summary.textContent="資料不足";
   else{
     const heading=document.createElement("strong");
-    heading.textContent=date+" · 無月天文夜 "+selected.totalDarkMinutes+" 分鐘";
+    heading.textContent=date+" · 拍攝窗口";
     summary.append(heading);
-    for(const [label,windows] of [["銀心",selected.coreWindows],["冬季銀河帶",selected.winterWindows]]){
+    for(const [label,field] of [["銀心","coreWindows"],["冬季銀河帶","winterWindows"]]){
+      let windows=selected[field];
+      // Offer the next available window when the selected day has none.
+      if(!windows.length){
+        const next=astroNightRows.find(row=>row.date>date&&row[field].length);
+        windows=next?.[field]??[];
+      }
       if(!windows.length)continue;
-      const line=document.createElement("span");line.style.cssText="display:block;margin-top:8px";
       const best=windows.reduce((a,b)=>!a||b.peakAltitude>a.peakAltitude?b:a,null);
-      line.textContent=label+" · "+describe(windows)+(best&&Number.isFinite(best.peakAltitude)?
-        " · 最高 "+best.peakAltitude+"° / 方位 "+best.peakAzimuth+"°（"+best.peakTime.slice(11)+"）":"");
-      summary.append(line);
+      const btn=document.createElement("button");btn.type="button";btn.className="readerBtn";
+      btn.textContent=label+" · "+best.start.slice(5,10)+" "+best.start.slice(11)+"–"+
+        (best.end.slice(0,10)!==best.start.slice(0,10)?best.end.slice(5,10)+" ":"")+best.end.slice(11);
+      btn.onclick=()=>{const t=best.peakTime||best.start;chooseDay(t.slice(0,10));chooseHour(t.slice(11));setAstroThemeMode("night")};
+      summary.append(btn);
+    }
+    if(!summary.querySelector("button")) {
+      const msg=document.createElement("span");msg.textContent=" 本月剩餘無適合窗口";summary.append(msg);
     }
   }
   // Keep the summary actionable. Weather details only appear when available.
