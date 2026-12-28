@@ -17,7 +17,7 @@
       rankSnapshot=snapshot;rankKey=key;
     }
     const rows=rankRows;
-    const roots=[root,document.getElementById("photoStarOutlookSummary")].filter(Boolean);
+    const roots=[root];
     for(const panel of roots){
       if(panel!==root)panel.replaceChildren();
       const heading=document.createElement("strong");heading.textContent="全台近期觀星建議";panel.append(heading);
