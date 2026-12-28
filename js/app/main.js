@@ -1341,10 +1341,13 @@ async function selectSpotFromDropdown() {
 
 let saveDraft;
 function openSaveSpotModal() {
+  const error=rd("saveSpotError");error.hidden=true;error.textContent="";
   saveDraft=planner.spot;
   document.getElementById("saveSpotNameInput").value = planner.spot.label.replace(/^📍\s*/, "");
   document.getElementById("saveSpotCoordPreview").textContent = `座標：${planner.spot.lat.toFixed(4)}°N, ${planner.spot.lon.toFixed(4)}°E ｜ ${formatSpotElevation(planner.spot.elev)}`;
   openModal("saveModal");
+  const input=rd("saveSpotNameInput");
+  input.focus();input.select();
 }
 
 function currentCustomSpotParams(spot,name){
@@ -1363,7 +1366,11 @@ function confirmSaveCustomSpot(){
     const row=currentCustomSpotParams(saveDraft,name);
     commitCustomSpots([row,...customSpots]);
     rebuildSpotSelect("custom:0");selectSpotFromDropdown();closeModal("saveModal");showToast("⭐ 已收藏「"+row.name+"」");
-  }catch(e){spotStorageFailure(e)}
+  }catch(e){
+    const error=rd("saveSpotError");
+    error.textContent="無法儲存："+(e?.message||"請重試")+"。輸入內容已保留。";
+    error.hidden=false;
+  }
 }
 function updateSelectedCustomSpot(){
   const index=selectedCustomIndex();if(index<0)return;
