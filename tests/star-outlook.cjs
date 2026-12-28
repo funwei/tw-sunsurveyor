@@ -28,7 +28,7 @@ assert.equal(ctx.assessStarNight(samples,()=>({sun:-20,moon:30,illum:5})).moon,"
   const root={replaceChildren(){},append(){}};
   const document={hidden:false,getElementById:id=>id==="starOutlookSummary"?root:null,createElement:()=>({}),addEventListener:(e,f)=>visible=f};
   const window={dispatchEvent:()=>events++};
-  const context={document,window,Date:TestDate,AbortSignal,CustomEvent:class{},planner:{date:"2027-01-01"},TAIWAN_SPOTS:[],freshStarOutlook:data=>!!data?.points,findStarRecommendation:()=>null,setInterval:f=>tick=f,fetch:async()=>{calls++;return {ok:true,json:async()=>({points:{},received:now})}}};
+  const context={document,window,Date:TestDate,AbortSignal,CustomEvent:class{},planner:{date:"2027-01-01"},TAIWAN_SPOTS:[],freshStarOutlook:data=>!!data?.points,findStarRecommendations:()=>[],setInterval:f=>tick=f,fetch:async()=>{calls++;return {ok:true,json:async()=>({points:{},received:now})}}};
   vm.runInNewContext(fs.readFileSync("js/ui/star-outlook-summary.js","utf8"),context);
   await new Promise(setImmediate);
   assert.equal(calls,1);assert.equal(events,1);
@@ -61,6 +61,6 @@ assert.equal(ctx.assessStarNight(samples,()=>({sun:-20,moon:30,illum:5})).moon,"
   const data={received:now-6*3600000,days:["2026-12-28","2026-12-30"],points:{"25_121":{nights:{"2026-12-30":samples}}}};
   assert.equal(ctx.freshStarOutlook(data,now),true);
   assert.equal(ctx.freshStarOutlook({...data,received:now-12*3600000},now),false);
-  assert.equal(ctx.findStarRecommendation([spot],data,"2026-12-28",now,clear).date,"2026-12-30");
-  assert.equal(ctx.findStarRecommendation([spot],data,"2026-12-28",now,()=>({sun:-20,moon:30,illum:90})),null);
+  assert.equal(ctx.findStarRecommendations([spot],data,"2026-12-28",now,clear)[0].date,"2026-12-30");
+  assert.equal(ctx.findStarRecommendations([spot],data,"2026-12-28",now,()=>({sun:-20,moon:30,illum:90})).length,0);
 }
