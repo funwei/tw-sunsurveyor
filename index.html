@@ -69,7 +69,7 @@
       <div class="stat-sub" id="dataModeBanner" style="color:#38bdf8;">🌐 資料模式：線上即時預報與 DEM 查詢</div>
     </div></details>
 <section data-page="weather"><button type="button" class="outlook-open">全台拍攝條件地圖　火燒雲・雲海 ↗</button>
-<button type="button" class="readerBtn frame-open">取景構圖・搜尋懸日月</button><details id="aimPanel">
+<details id="aimPanel">
 <summary class="readSummary" id="aimTitle">🎯 指定拍攝目標 ▾</summary>
 <form class="search-place-row" onsubmit="event.preventDefault();findAim()">
 <input type="search" id="aimQuery" aria-label="拍攝目標" placeholder="目標地名或緯度,經度" oninput="cancelAimSearch()" style="min-width:0;flex:1">
@@ -114,7 +114,7 @@
   <p class="readMeta">僅查所選機位，7 天逐時、7 個欄位；30 分鐘共用快取。不影響既有評分。模式 100 m 是離地高度、非海拔或實際雲層；CAPE、整層水氣及邊界層不等於雲頂高度、雷雨機率或現場條件。未提供欄位顯示無資料。</p>
 </details>
 <h2 class="readTitle">逐時預報</h2><div id="hourRows" class="readScroll"></div>
-<h2 class="readTitle">未來七天</h2><div class="readMeta">點日期看逐時預報 · 圖示取當日最劇烈天氣；最高降雨機率是單一整點的最大值，不代表全天降雨機率或下雨時長。</div><div id="weekRows"></div>
+<details class="readCard" id="weekForecast"><summary>未來七天</summary><div id="weekRows"></div></details>
 <button class="readerBtn" onclick="forceReloadWeather()">更新機位預報</button>
     <div class="section-title">
       <span>📡 中央氣象署 (CWA) 鄰近測站實測</span>
@@ -197,11 +197,7 @@
         <span id="legendGc">—</span><span class="astro-legend-state" id="legendGcState"></span>
       </button>
     </details>
-<div id="readMoon" class="readCard"></div><section class="readCard" id="astroNight"><h3 style="font-size:20px">銀河拍攝窗口</h3><details><summary>計算方式</summary><p>以當日傍晚至翌日清晨計算，太陽 ≤ −18°、月球中心低於地平線。銀心仰角 ≥ 10°；冬季銀河帶取代表區段仰角 ≥ 20°。月球視差以海拔 0 公尺估算，未計大氣折射、光害、天氣與地形。</p></details><p class="astro-night-summary" role="status"></p><p class="astro-night-weather"></p><details class="astro-night-month"><summary>本月其他窗口</summary><div class="astro-night-list"></div></details></section><section class="readCard" id="winterSky"><h3 style="font-size:20px">冬季銀河帶</h3><details><summary>計算方式</summary><p>依太陽 ≤ −18°、月亮 ≤ −1°及銀河帶連續區段仰角 ≥ 20°，每 10 分鐘取樣。方位為代表點，未納入地形與光害。銀河線仍指向銀心。</p></details><p><a class="winter-map" target="_blank" rel="noopener noreferrer">光害地圖</a> · Sky Brightness 2025</p><label>機位光害 <select><option value="">未知</option><option value="1">Bortle 1</option><option value="2">Bortle 2</option><option value="3">Bortle 3</option><option value="4">Bortle 4</option><option value="5">Bortle 5</option><option value="6">Bortle 6</option><option value="7">Bortle 7</option><option value="8">Bortle 8</option><option value="9">Bortle 9</option></select></label><div class="winter-results"></div></section><dialog id="winterMapDialog" aria-labelledby="winterMapTitle" style="width:min(1000px,96vw);height:88vh;height:88dvh;max-width:96vw;max-height:94vh;padding:12px;background:#101c2d;color:#e2e8f0;border:1px solid #475569;border-radius:14px;box-sizing:border-box">
-<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px"><strong id="winterMapTitle">機位光害地圖</strong><button type="button" id="winterMapClose" class="btn-tool" style="min-height:44px">關閉</button></div>
-<p style="margin:4px 0 8px;font-size:14px">外部地圖若無法載入，可 <a id="winterMapExternal" target="_blank" rel="noopener noreferrer">另開分頁</a>。</p>
-<iframe id="winterMapFrame" title="Light Pollution Map 光害地圖" style="width:100%;height:calc(100% - 92px);border:0;border-radius:8px" referrerpolicy="no-referrer"></iframe>
-</dialog><section class="readCard" id="moonlessCalendar" hidden><h3 style="font-size:20px">當月無月光銀河</h3><div class="moonless-results"></div></section>    <div class="section-title">☀️🌙🌌 當日詳細天文時刻</div>
+<div id="readMoon" class="readCard"></div><section class="readCard" id="astroNight"><h3 style="font-size:20px">銀河拍攝窗口</h3><details><summary>計算方式</summary><p>以當日傍晚至翌日清晨計算，太陽 ≤ −18°、月球中心低於地平線。銀心仰角 ≥ 10°；冬季銀河帶取代表區段仰角 ≥ 20°。月球視差以海拔 0 公尺估算，未計大氣折射、光害、天氣與地形。</p></details><p class="astro-night-summary" role="status"></p><p class="astro-night-weather"></p><details class="astro-night-month"><summary>本月其他窗口</summary><div class="astro-night-list"></div></details></section><section class="readCard" id="moonlessCalendar" hidden><h3 style="font-size:20px">當月無月光銀河</h3><div class="moonless-results"></div></section>    <div class="section-title">☀️🌙🌌 當日詳細天文時刻</div>
     <div class="grid-2">
       <div class="stat-card">
         <div class="stat-label">🌅 海平面日出 / 🌇 日落</div>
@@ -267,7 +263,7 @@
         <div>依機位、30、80、150 km 低雲與遠端高雲初篩；任一必要樣本缺失，不判為有利。分層雲量是模式格點預報，門檻未經命中率校準，實際效果還取決於雲高、地形與光路。</div>
       </div>
     </details>
-    <button type="button" class="readerBtn frame-open">取景構圖・搜尋懸日月</button><div class="atmos-score-card">
+          <div class="atmos-score-card">
       <div class="score-top-row" onclick="toggleScoreDetails()">
         <div class="score-ring" id="atmosScoreRing" style="--score: 0; --ring-color: #38bdf8;">
           <span class="score-num" id="atmosScoreNum">--</span>
@@ -304,9 +300,9 @@
         </div>
       </div>
     </div>
-<div id="readRank" class="readMeta"></div>    <div class="section-title"><span>🗺️ 台灣一週追景比較</span></div>
-    <div class="radar-finder-card">
-      <div class="spot-compare-legend">地圖列出所有內建與收藏機位。點選機位才會載入該點預報；載入後可逐點累積比較，避免背景批次掃描。</div>
+<div id="readRank" class="readMeta"></div><div class="section-title" hidden><span>🗺️ 台灣一週追景比較</span></div>
+    <div class="radar-finder-card" hidden>
+      <div class="spot-compare-legend">地圖列出所有內建與收藏機位。點選機位才會載入該點預報；載入後可逐點累積比較。</div>
       <label style="display:flex;align-items:center;gap:9px;min-height:44px;font-size:16px;cursor:pointer"><input type="checkbox" id="compareNearby" style="width:20px;height:20px" onchange="renderSpotComparePanel()">清單與排名只看目前機位 80 公里內</label>
       <div class="spot-compare-controls">
         <input id="spotCompareSearch" type="search" placeholder="搜尋縣市、機位名稱" aria-label="搜尋比較機位" oninput="renderSpotComparePanel()">
@@ -324,10 +320,7 @@
       </div>
       <div id="spotCompareMeta" class="spot-compare-legend">尚未查詢機位資料。</div>
       <div id="spotCompareSpotList" class="spot-compare-list" aria-label="台灣攝影機位"></div>
-      <div id="topSpotsListContainer" class="spot-compare-results">
-        <div style="font-size:12px;color:#94a3b8;padding:7px 0;">選擇日期與晨／昏，再點一個機位開始查詢。</div>
-      </div>
-      <div class="spot-compare-legend">分數是規則型拍攝條件指標，非發生機率且未經實拍回測。Open‑Meteo ECMWF 為模式預報；CWA 鄉鎮預報為逐 12 小時，兩者分欄呈現、不互相補值。代表點與地形差異、遠期模式不確定性仍存在。</div>
+      <div id="topSpotsListContainer" class="spot-compare-results"></div>
     </div>
 <details><summary class="readSummary">鏡頭、目標與煙火風向</summary>    <div class="section-title">
       <span>📷 鏡頭焦段與朝向</span>
@@ -440,7 +433,6 @@
         <div class="map-tools-body">
           <button type="button" class="readerBtn" onclick="openSaveSpotModal()">收藏目前機位</button>
           <button type="button" id="spotAstro" class="readerBtn" onclick="readTab('astro'); rd('mapAstroLegend').open=true">天體方位與仰角 ↗</button>
-          <button type="button" class="readerBtn frame-open">取景構圖・搜尋懸日月</button>
           <div class="map-tool-row" aria-label="拍攝題材與視圖">
             <span class="map-tool-caption">題材</span>
             <div class="mode-switch-group">
@@ -804,7 +796,6 @@
 <script src="./js/ui/tide.js?v=20261220tidemoon"></script>
 <script src="./js/ui/marine.js?v=20261220marine"></script>
 <script src="./js/map/core.js?v=20261222mapcenter"></script>
-<script src="./js/photo/framing.js?v=20261219ui"></script>
 <script src="./js/map/light.js?v=20261228pin"></script>
 <script src="./js/map/clouds.js?v=20261226beta32"></script>
 <script src="./js/map/wind.js?v=20261220weaknet"></script>
@@ -812,7 +803,6 @@
 <script src="./js/ui/photo-brief.js?v=20261220singleflight"></script>
 <script src="./js/ui/satellite.js?v=20261220weaknet"></script>
 <script src="./js/photo/winter-sky.js?v=20261227future"></script>
-<script src="./js/ui/winter-sky.js?v=20261228compact"></script>
 <script src="./js/vendor/astronomy-engine-2.1.19.min.js"></script>
 <script src="./js/photo/astro-night.js?v=20261227"></script>
 <script src="./js/ui/astro-night.js?v=20261228action2"></script>
@@ -822,26 +812,8 @@
 <script src="./js/photo/advanced-weather.js?v=20261220advanced"></script>
 <script src="./js/ui/advanced-weather.js?v=20261220windheight"></script>
 <script src="./js/photo/cloud-verdict.js?v=20261227compact"></script>
+<script src="./js/photo/framing.js?v=20261228mapfov"></script>
 <script src="./js/ui/reader.js?v=20261228fold"></script>
-<dialog id="frame" aria-label="取景構圖">
- <header><strong>取景構圖</strong><button id="frame-close">關閉</button></header>
- <div id="frame-title"></div>
- <div class="fr-row">
- <select aria-label="感光元件" id="frame-sensor"><option value="36,24">全片幅</option><option value="23.5,15.6">APS-C</option><option value="17.3,13">M4/3</option></select>
- <select aria-label="拍攝方向" id="frame-pose"><option value="horizontal">橫拍</option><option value="vertical">直拍</option></select>
- <select aria-label="鏡頭焦距" id="frame-mm"></select>
- </div>
- <canvas id="frame-screen" aria-label="天體與目標相對位置示意"></canvas>
- <div id="frame-read"></div>
- <div class="fr-row"><button id="frame-prev">−1 分</button><input aria-label="時間" type="range" min="0" max="1439" id="frame-time"><button id="frame-next">+1 分</button></div>
- <div class="fr-row" id="frame-aim"><button>太陽</button><button>月亮</button><button>銀心</button><button>目標</button></div>
- <div id="frame-info"></div>
- <div class="fr-row"><label>目標加高 m<input id="frame-height" type="number" min="0" max="2000" value="0"></label>
- <label>偏差上限<select id="frame-limit"><option>0.25</option><option selected>0.5</option><option>1</option><option>2</option></select></label></div>
- <button id="frame-find">從選定日搜尋 30 天日月對準</button>
- <div id="frame-results" role="status"></div>
- <small>以天體中心與指定點的角距估算，每分鐘取樣。月球近似位置、折射和高程誤差會影響結果。未檢查沿途遮蔽，請現場複核。勿透過光學觀景窗直視太陽。</small>
-</dialog>
 <dialog id="sceneDialog" aria-label="全台景點鏡頭">
   <div class="scene-top">
     <div class="scene-head"><h2>全台景點鏡頭</h2><button type="button" id="sceneClose">關閉</button></div>
@@ -881,7 +853,6 @@
 <script src="./js/data/outlines.js?v=20261219ui"></script>
 <script src="./js/ui/outlook.js?v=20261228buttons"></script>
 <script src="./js/app/main.js?v=20261228save"></script>
-<script src="./js/ui/framing.js?v=20261227align"></script>
 <script src="./js/photo/star-chart.js?v=1"></script>
 <script src="./js/ui/star-chart.js?v=1"></script>
 <script src="./js/ui/star-outlook-summary.js?v=20261228action2"></script>

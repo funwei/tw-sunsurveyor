@@ -643,17 +643,8 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
         cwaStationsCache=before.stations;currentWxData=before.forecast;renderCloudSeaBadge();
       }
     });
-    await p.evaluate(()=>setMapTarget(planner.spot.lat+0.01,planner.spot.lon+0.05,820,"test"));
-    await p.click(".frame-open:visible",{timeout:3000});
-    await p.selectOption("#frame-sensor","23.5,15.6");
-    await p.selectOption("#frame-pose","vertical");
-    await p.selectOption("#frame-mm","200");
-    assert.ok(await p.evaluate(()=>cameraLens().horizontal<cameraLens().vertical));
-    await p.click("#frame-aim button:last-child",{timeout:2000});
-    await p.click("#frame-find",{timeout:2000});
-    await p.waitForFunction(()=>/符合/.test(document.querySelector("#frame-results").textContent),null,{timeout:10000});
-    await p.click("#frame-close");
-    await p.evaluate(()=>{clearTarget();rd("frame-sensor").selectedIndex=0;rd("frame-pose").selectedIndex=0;rd("focalSelect").value="24"});
+    assert.equal(await p.locator(".frame-open,#frame").count(),0,"low-utility framing panel is removed");
+    assert.ok(await p.evaluate(()=>cameraLens().horizontal>0&&cameraLens().horizontal<180),"map field of view still follows the selected focal length");
     await p.click(".outlook-open:visible",{timeout:3000});
     await p.waitForSelector("#ol-status:has-text('全台摘要取得')",{timeout:3000});
     await p.selectOption("#ol-period","best");
