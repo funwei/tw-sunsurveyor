@@ -7,21 +7,34 @@
     root.replaceChildren();
     const date=planner.date,now=Date.now();
     const valid=snapshot&&freshStarOutlook(snapshot);
-    const best=valid?findStarRecommendation(TAIWAN_SPOTS,snapshot,date,now,(spot,t)=>{
+    const rows=valid?findStarRecommendations(TAIWAN_SPOTS,snapshot,date,now,(spot,t)=>{
       const m=getMoonPosition(spot.lat,spot.lon,t);
       return {sun:getSunPosition(spot.lat,spot.lon,t).alt,moon:m.alt,illum:m.illum};
-    }):null;
-    const text=document.createElement("p");
-    text.textContent=best?"近期觀星候選 · "+best.date.slice(5)+" "+best.spot.name+" · 平均總雲量 "+best.win.cloud+"% · "+(best.win.moon==="below"?"月亮在地平線下":"弱月光風險"):
-      valid?"七天內無符合連續低雲量、低雨率與月光門檻的候選。":"全台觀星預報尚未取得或已過期。";
-    if(valid&&now-snapshot.received>=4*3600000){
-      const note=document.createElement("p");
-      note.textContent="預報更新延遲 · 快照取得於 "+new Date(snapshot.received+28800000).toISOString().slice(5,16).replace("T"," ")+"（台灣時間），請出發前再確認。";
-      root.append(note);
+    }):[];
+    const roots=[root,document.getElementById("photoStarOutlookSummary")].filter(Boolean);
+    for(const panel of roots){
+      if(panel!==root)panel.replaceChildren();
+      const heading=document.createElement("strong");heading.textContent="全台近期觀星建議";panel.append(heading);
+      if(rows.length)for(const {spot,win,date} of rows){
+        const item=document.createElement("p");
+        item.textContent=date.slice(5)+" · "+spot.name+" · "+win.start.slice(11)+"–"+win.end.slice(11)+
+          (win.end.slice(0,10)!==date?"（隔日）":"")+" · 總雲量 "+win.cloud+"% · 雨率最高 "+win.rain+"% · "+
+          (win.moon==="below"?"月亮在地平線下":"弱月光風險");
+        panel.append(item);
+      }
+      else{
+        const msg=document.createElement("p");
+        msg.textContent=valid?"七天內無符合連續低總雲量、低雨率與月光門檻的候選。":"全台觀星預報尚未取得或已過期。";
+        panel.append(msg);
+      }
+      if(valid&&now-snapshot.received>=4*3600000){
+        const note=document.createElement("p");
+        note.textContent="預報更新延遲 · 快照取得於 "+new Date(snapshot.received+28800000).toISOString().slice(5,16).replace("T"," ")+"（台灣時間），請出發前再確認。";
+        panel.append(note);
+      }
+      const b=document.createElement("button");b.type="button";b.className="readerBtn";b.textContent="查看全台觀星地圖";
+      b.onclick=()=>window.openStarOutlook?.(rows[0]?.date);panel.append(b);
     }
-    root.append(text);
-    const b=document.createElement("button");b.type="button";b.className="readerBtn";b.textContent="查看全台觀星地圖";
-    b.onclick=()=>window.openStarOutlook?.(best?.date);root.append(b);
   }
   let lastAttempt=0,inFlight=false;
   async function refresh(){
