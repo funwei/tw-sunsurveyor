@@ -30,7 +30,7 @@
         <div>雨率<b id="compactRain">—</b></div><div>風速<b id="compactWind">—</b></div><div>能見度<b id="compactVisibility">—</b></div>
       </div>
     </section>
-    <div id="starOutlookSummary" class="readMeta" role="status"></div>
+    <div id="starOutlookSummary" data-page="weather" class="readMeta" role="status"></div>
     <div class="readTools split-date"><input type="date" aria-label="選擇日期" id="readDate" onchange="chooseDay(this.value)"><input type="time" aria-label="選擇時間" id="readTime" onchange="chooseHour(this.value)"></div>
     <div class="panel-header">
       <div><h1>TW-SunSurveyor</h1><div id="appVersion" class="stat-label" style="font-size:14px;line-height:1.4;">v0.9.0-beta.49 · 測試版</div></div>
@@ -815,7 +815,7 @@
 <script src="./js/ui/winter-sky.js?v=20261227future"></script>
 <script src="./js/vendor/astronomy-engine-2.1.19.min.js"></script>
 <script src="./js/photo/astro-night.js?v=20261227"></script>
-<script src="./js/ui/astro-night.js?v=20261227"></script>
+<script src="./js/ui/astro-night.js?v=20261228persist"></script>
 <script src="./js/ui/moonless-calendar.js?v=20261227future"></script>
 <script src="./js/photo/scoring.js?v=20261220lightpath"></script>
 <script src="./js/map/cctv.js?v=20261220tdx"></script>
@@ -884,6 +884,6 @@
 <script src="./js/ui/framing.js?v=20261227align"></script>
 <script src="./js/photo/star-chart.js?v=1"></script>
 <script src="./js/ui/star-chart.js?v=1"></script>
-<script src="./js/ui/star-outlook-summary.js?v=20261228direct"></script>
+<script src="./js/ui/star-outlook-summary.js?v=20261228multi"></script>
 </body>
 </html>

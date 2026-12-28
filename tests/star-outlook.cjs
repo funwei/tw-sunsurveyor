@@ -28,7 +28,7 @@ assert.equal(ctx.assessStarNight(samples,()=>({sun:-20,moon:30,illum:5})).moon,"
   const root={replaceChildren(){},append(){}};
   const document={hidden:false,getElementById:id=>id==="starOutlookSummary"?root:null,createElement:()=>({}),addEventListener:(e,f)=>visible=f};
   const window={dispatchEvent:()=>events++};
-  const context={document,window,Date:TestDate,AbortSignal,CustomEvent:class{},planner:{date:"2027-01-01"},TAIWAN_SPOTS:[],freshStarOutlook:data=>!!data?.points,findStarRecommendations:()=>[],setInterval:f=>tick=f,fetch:async()=>{calls++;return {ok:true,json:async()=>({points:{},received:now})}}};
+  const context={document,window,Date:TestDate,AbortSignal,CustomEvent:class{},planner:{date:"2027-01-01"},TAIWAN_SPOTS:[],freshStarOutlook:data=>!!data?.points,findStarRecommendations:()=>[],setInterval:f=>tick=f,fetch:async url=>{if(url.includes("photo-outlook.json"))return {ok:false};calls++;return {ok:true,json:async()=>({points:{},received:now})}}};
   vm.runInNewContext(fs.readFileSync("js/ui/star-outlook-summary.js","utf8"),context);
   await new Promise(setImmediate);
   assert.equal(calls,1);assert.equal(events,1);
@@ -36,7 +36,7 @@ assert.equal(ctx.assessStarNight(samples,()=>({sun:-20,moon:30,illum:5})).moon,"
   document.hidden=true;now+=16*60000;tick();assert.equal(calls,1);
   document.hidden=false;visible();await new Promise(setImmediate);assert.equal(calls,2);assert.equal(events,2);
   const urls=[];now+=16*60000;
-  context.fetch=async url=>{urls.push(url);return url.startsWith("./")?{ok:false}:{ok:true,json:async()=>({points:{},received:now})}};
+  context.fetch=async url=>{if(url.includes("photo-outlook.json"))return {ok:false};urls.push(url);return url.startsWith("./")?{ok:false}:{ok:true,json:async()=>({points:{},received:now})}};
   visible();await new Promise(setImmediate);
   assert.equal(urls.length,2);assert.match(urls[1],/^https:\/\/raw\.githubusercontent\.com\//);assert.equal(events,3);
 })().catch(e=>{console.error(e);process.exitCode=1});
