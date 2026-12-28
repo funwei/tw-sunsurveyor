@@ -30,7 +30,7 @@
         <div>雨率<b id="compactRain">—</b></div><div>風速<b id="compactWind">—</b></div><div>能見度<b id="compactVisibility">—</b></div>
       </div>
     </section>
-    <div id="starOutlookSummary" data-page="weather" class="readMeta" role="status"></div>
+    <div id="starOutlookSummary" data-page="weather" class="readCard" role="status" hidden></div>
     <div class="readTools split-date"><input type="date" aria-label="選擇日期" id="readDate" onchange="chooseDay(this.value)"><input type="time" aria-label="選擇時間" id="readTime" onchange="chooseHour(this.value)"></div>
     <div class="panel-header">
       <div><h1>TW-SunSurveyor</h1><div id="appVersion" class="stat-label" style="font-size:14px;line-height:1.4;">v0.9.0-beta.49 · 測試版</div></div>
@@ -197,11 +197,11 @@
         <span id="legendGc">—</span><span class="astro-legend-state" id="legendGcState"></span>
       </button>
     </details>
-<div id="readMoon" class="readCard"></div><section class="readCard" id="astroNight"><h3 style="font-size:20px">無月天文夜</h3><p>以當日傍晚至翌日清晨計算，太陽 ≤ −18°、月球中心低於地平線。銀心 ≥ 10°；冬季銀河帶取代表區段 ≥ 20°。以海拔 0 公尺觀測者計算月球視差，不含大氣折射。時刻為估算，未計光害、天氣與地形。</p><p class="astro-night-summary" role="status"></p><p class="astro-night-weather"></p><details><summary>展開本月每日窗口</summary><div class="astro-night-list"></div></details></section><section class="readCard" id="winterSky"><h3 style="font-size:20px">冬季銀河帶</h3><p>冬季夜間常見的銀河外側區段，包含英仙、御夫等方向。此時段按天文條件計算，其他季節也可能在夜間可見。太陽 ≤ −18°、月亮 ≤ −1°，銀河帶連續區段仰角 ≥ 20°。每 10 分鐘取樣，方位為代表點，未納入地形與光害。點選時段可切換日期時間，地圖銀河線仍指向銀心。</p><p><a class="winter-map" target="_blank" rel="noopener noreferrer">查看此機位光害地圖</a> · Sky Brightness 模型，資料年 2025</p><label>機位光害（自行評估，僅儲存在此裝置） <select><option value="">未知</option><option value="1">Bortle 1</option><option value="2">Bortle 2</option><option value="3">Bortle 3</option><option value="4">Bortle 4</option><option value="5">Bortle 5</option><option value="6">Bortle 6</option><option value="7">Bortle 7</option><option value="8">Bortle 8</option><option value="9">Bortle 9</option></select></label><div class="winter-results"></div></section><dialog id="winterMapDialog" aria-labelledby="winterMapTitle" style="width:min(1000px,96vw);height:88vh;height:88dvh;max-width:96vw;max-height:94vh;padding:12px;background:#101c2d;color:#e2e8f0;border:1px solid #475569;border-radius:14px;box-sizing:border-box">
+<div id="readMoon" class="readCard"></div><section class="readCard" id="astroNight"><h3 style="font-size:20px">銀河拍攝窗口</h3><details><summary>計算方式</summary><p>以當日傍晚至翌日清晨計算，太陽 ≤ −18°、月球中心低於地平線。銀心仰角 ≥ 10°；冬季銀河帶取代表區段仰角 ≥ 20°。月球視差以海拔 0 公尺估算，未計大氣折射、光害、天氣與地形。</p></details><p class="astro-night-summary" role="status"></p><p class="astro-night-weather"></p><details class="astro-night-month"><summary>本月其他窗口</summary><div class="astro-night-list"></div></details></section><section class="readCard" id="winterSky"><h3 style="font-size:20px">冬季銀河帶</h3><details><summary>計算方式</summary><p>依太陽 ≤ −18°、月亮 ≤ −1°及銀河帶連續區段仰角 ≥ 20°，每 10 分鐘取樣。方位為代表點，未納入地形與光害。銀河線仍指向銀心。</p></details><p><a class="winter-map" target="_blank" rel="noopener noreferrer">光害地圖</a> · Sky Brightness 2025</p><label>機位光害 <select><option value="">未知</option><option value="1">Bortle 1</option><option value="2">Bortle 2</option><option value="3">Bortle 3</option><option value="4">Bortle 4</option><option value="5">Bortle 5</option><option value="6">Bortle 6</option><option value="7">Bortle 7</option><option value="8">Bortle 8</option><option value="9">Bortle 9</option></select></label><div class="winter-results"></div></section><dialog id="winterMapDialog" aria-labelledby="winterMapTitle" style="width:min(1000px,96vw);height:88vh;height:88dvh;max-width:96vw;max-height:94vh;padding:12px;background:#101c2d;color:#e2e8f0;border:1px solid #475569;border-radius:14px;box-sizing:border-box">
 <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px"><strong id="winterMapTitle">機位光害地圖</strong><button type="button" id="winterMapClose" class="btn-tool" style="min-height:44px">關閉</button></div>
 <p style="margin:4px 0 8px;font-size:14px">外部地圖若無法載入，可 <a id="winterMapExternal" target="_blank" rel="noopener noreferrer">另開分頁</a>。</p>
 <iframe id="winterMapFrame" title="Light Pollution Map 光害地圖" style="width:100%;height:calc(100% - 92px);border:0;border-radius:8px" referrerpolicy="no-referrer"></iframe>
-</dialog><section class="readCard" id="moonlessCalendar"><h3 style="font-size:20px">當月無月光銀河</h3><p style="font-size:15px;color:#cbd5e1">天文條件：太陽 ≤ −18°、月亮 ≤ −1°、銀心 ≥ 10°。每 5 分鐘取樣，按時段切換機位日期時間。有完整逐時預報才評 80 分門檻；未評估光害與地形，仍需現場確認。</p><div class="moonless-results"></div></section>    <div class="section-title">☀️🌙🌌 當日詳細天文時刻</div>
+</dialog><section class="readCard" id="moonlessCalendar" hidden><h3 style="font-size:20px">當月無月光銀河</h3><div class="moonless-results"></div></section>    <div class="section-title">☀️🌙🌌 當日詳細天文時刻</div>
     <div class="grid-2">
       <div class="stat-card">
         <div class="stat-label">🌅 海平面日出 / 🌇 日落</div>
@@ -812,17 +812,17 @@
 <script src="./js/ui/photo-brief.js?v=20261220singleflight"></script>
 <script src="./js/ui/satellite.js?v=20261220weaknet"></script>
 <script src="./js/photo/winter-sky.js?v=20261227future"></script>
-<script src="./js/ui/winter-sky.js?v=20261227future"></script>
+<script src="./js/ui/winter-sky.js?v=20261228compact"></script>
 <script src="./js/vendor/astronomy-engine-2.1.19.min.js"></script>
 <script src="./js/photo/astro-night.js?v=20261227"></script>
-<script src="./js/ui/astro-night.js?v=20261228persist"></script>
-<script src="./js/ui/moonless-calendar.js?v=20261227future"></script>
+<script src="./js/ui/astro-night.js?v=20261228action2"></script>
+<script src="./js/ui/moonless-calendar.js?v=20261228hide"></script>
 <script src="./js/photo/scoring.js?v=20261220lightpath"></script>
 <script src="./js/map/cctv.js?v=20261220tdx"></script>
 <script src="./js/photo/advanced-weather.js?v=20261220advanced"></script>
 <script src="./js/ui/advanced-weather.js?v=20261220windheight"></script>
 <script src="./js/photo/cloud-verdict.js?v=20261227compact"></script>
-<script src="./js/ui/reader.js?v=20261227compact"></script>
+<script src="./js/ui/reader.js?v=20261228fold"></script>
 <dialog id="frame" aria-label="取景構圖">
  <header><strong>取景構圖</strong><button id="frame-close">關閉</button></header>
  <div id="frame-title"></div>
@@ -875,7 +875,7 @@
       <div id="ol-count"></div><div id="ol-list"></div>
     </div>
   </div>
-  <small>觀星依夜間雲量、降雨與月光估算，光害及地形遮蔽未驗證。Open-Meteo · ECMWF IFS｜火燒雲與雲海使用日出或日落前後一小時，尚未查光路。雲海限海拔 600 m 以上，請複核雲頂及能見度。縮小時只顯示部分機位，完整名單可搜尋。</small>
+  <details><summary>資料與限制</summary><small>使用共用預報快照。火燒雲與雲海未驗證光路；觀星未評估光害與地形。雲海限海拔 600 m 以上，出發前請確認雲頂、能見度與現場狀況。</small></details>
 </dialog>
 <script src="./js/photo/outlook-data.js?v=20261228buttons"></script>
 <script src="./js/data/outlines.js?v=20261219ui"></script>

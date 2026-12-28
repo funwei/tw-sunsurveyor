@@ -33,6 +33,13 @@ console.log('PASS: script syntax/order, CSS assets, missing/invalid forecast, lu
 run(src('js/api/cache.js'));
 run('const document={addEventListener(){}},setInterval=()=>{}');
 run(src('js/ui/reader.js'));
+for(const [width,saved,expected] of [[390,null,true],[1024,null,false],[390,'0',false],[1024,'1',true]]){
+ const local={getItem:key=>key==='tw_reader_map_folded'?saved:null,setItem(){}};
+ const context=vm.createContext({window:{innerWidth:width},localStorage:local,document:{addEventListener(){}},setInterval(){}});
+ vm.runInContext(src('js/ui/reader.js'),context);
+ assert.equal(vm.runInContext('readerMapFolded',context),expected,`reader map default ${width}px saved=${saved}`);
+}
+console.log('PASS: mobile map defaults folded and explicit preference wins');
 
  // Missing or expired forecast must still render the reading view.
  const readerCtx=vm.createContext({console});

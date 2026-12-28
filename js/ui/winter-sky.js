@@ -43,14 +43,12 @@ function renderWinterSky(){
   const wasOpen=!!list.querySelector("details")?.open;
   list.replaceChildren();
   const rows=futureSkyRows(winterRows,now);
+  root.hidden=rows.length===0;
   const details=document.createElement("details"),summary=document.createElement("summary"),items=document.createElement("div");
   details.open=wasOpen;
   summary.textContent="查看未來時段（"+rows.length+" 天）";
   details.append(summary,items);
   const heading=root.querySelector("h3");heading.textContent=month+" · 冬季銀河帶時段";
-  const note=document.createElement("p");
-  note.textContent=rows.length?"僅顯示尚未結束的時段。":"本月剩餘日期沒有符合條件的時段。";
-  list.append(note);
   list.append(details);
   const fmt=n=>String(Math.floor(n/60)).padStart(2,"0")+":"+String(n%60).padStart(2,"0");
   for(const row of rows){

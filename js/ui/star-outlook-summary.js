@@ -21,12 +21,24 @@
     }
     return best;
   }
+  function goTo(spot,date,min){
+    readTab("map");
+    planner.selectTime(date,min);
+    aimMap();
+    setLocation(spot.lat,spot.lon,spot.elev,spot.az??null,spot.name,true);
+  }
+  function recommendation(label,spot,date,min,score,extra=""){
+    const button=document.createElement("button");button.type="button";button.className="readerBtn";
+    button.textContent=label+" · "+spot.name.split(/[（(]/)[0].trim()+" · "+date.slice(5)+" "+fmtMinToHHMM(min)+
+      (score==null?"":" · 條件分 "+score)+extra;
+    button.onclick=()=>goTo(spot,date,min);
+    return button;
+  }
   function render(){
     const expanded=!!root.querySelector?.('details[data-star-more]')?.open;
-    root.replaceChildren();
     const date=planner.date,now=Date.now();
     const valid=snapshot&&freshStarOutlook(snapshot);
-    // Forecast samples are hourly. Reuse rankings between sample boundaries.
+    // Reuse rankings between hourly forecast sample boundaries.
     const key=[date,Boolean(valid),valid?Math.ceil(now/3600000):""].join("/");
     if(rankSnapshot!==snapshot||rankKey!==key){
       rankRows=valid?findStarRecommendations(TAIWAN_SPOTS,snapshot,date,now,(spot,t)=>{
@@ -35,46 +47,29 @@
       }):[];
       rankSnapshot=snapshot;rankKey=key;
     }
-    const rows=rankRows;
-    const roots=[root];
-    for(const panel of roots){
-      if(panel!==root)panel.replaceChildren();
-      const picks=photoPicks(now);
-      for(const [i,label] of ["火燒雲","雲海"].entries()){
-        const pick=picks[i];
-        if(!pick)continue;
-        const item=document.createElement("p");
-        item.textContent=label+" · "+pick.spot.name.split(/[（(]/)[0].trim()+" · "+pick.date.slice(5)+" "+fmtMinToHHMM(pick.min)+" · 條件分 "+pick.score;
-        panel.append(item);
-      }
-      const heading=document.createElement("strong");heading.textContent="觀星";panel.append(heading);
+    const rows=rankRows,picks=photoPicks(now);
+    root.replaceChildren();
+    if(!picks.some(Boolean)&&!rows.length){root.hidden=true;return}
+    root.hidden=false;
+    for(const [i,label] of ["火燒雲","雲海"].entries()){
+      const pick=picks[i];if(pick)root.append(recommendation(label,pick.spot,pick.date,pick.min,pick.score));
+    }
+    if(rows.length){
+      const heading=document.createElement("strong");heading.textContent="觀星";root.append(heading);
       let more=null;
       if(rows.length>1){
         more=document.createElement("details");more.dataset.starMore="";more.open=expanded;
         const label=document.createElement("summary");label.textContent="其他觀星候選（"+(rows.length-1)+"）";more.append(label);
       }
-      if(rows.length)for(const [i,{spot,win,date}] of rows.entries()){
-        const item=document.createElement("p");
-        item.textContent=date.slice(5)+" · "+spot.name+" · "+win.start.slice(11)+"–"+win.end.slice(11)+
-          (win.end.slice(0,10)!==date?"（隔日）":"")+" · 總雲量 "+win.cloud+"% · 雨率最高 "+win.rain+"% · "+
-          (win.moon==="below"?"月亮在地平線下":"弱月光風險");
-        (i&&more?more:panel).append(item);
-      }
-      if(more)panel.append(more);
-      if(!rows.length){
-        const msg=document.createElement("p");
-        msg.textContent=valid?"七天內無符合連續低總雲量、低雨率與月光門檻的候選。":"全台觀星預報尚未取得或已過期。";
-        panel.append(msg);
-      }
-      if(valid&&now-snapshot.received>=4*3600000){
-        const note=document.createElement("p");
-        note.textContent="預報更新延遲 · 快照取得於 "+new Date(snapshot.received+28800000).toISOString().slice(5,16).replace("T"," ")+"（台灣時間），請出發前再確認。";
-        panel.append(note);
-      }
-      const b=document.createElement("button");b.type="button";b.className="readerBtn";b.textContent="查看全台觀星地圖";
-      b.onclick=()=>window.openStarOutlook?.(rows[0]?.date);panel.append(b);
+      rows.forEach(({spot,win,date},i)=>{
+        const button=recommendation("觀星",spot,date,Number(win.start.slice(11,13))*60+Number(win.start.slice(14,16)),null,
+          " · "+win.start.slice(11)+"–"+win.end.slice(11)+(win.end.slice(0,10)!==date?"（隔日）":"")+" · 雲 "+win.cloud+"% · 雨 "+win.rain+"%");
+        (i&&more?more:root).append(button);
+      });
+      if(more)root.append(more);
     }
   }
+
   let lastAttempt=0,inFlight=false;
   async function refresh(){
     if(document.hidden||inFlight||Date.now()-lastAttempt<15*60000)return;
