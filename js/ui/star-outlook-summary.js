@@ -2,14 +2,14 @@
 (() => {
   const root=document.getElementById("starOutlookSummary");
   if(!root)return;
-  let snapshot=null,rankSnapshot=null,rankKey="",rankRows=[],photoSnapshot=null;
+  let snapshot=null,rankSnapshot=null,rankKey="",rankRows=[];
   function photoPicks(now){
-    if(!photoSnapshot||typeof freshForecast!=="function"||!freshForecast({_received:photoSnapshot.received},now))return [];
+    if(!freshStarOutlook(snapshot,now))return [];
     const best=[null,null];
     for(const spot of TAIWAN_SPOTS){
-      const point=photoSnapshot.points?.[spot.lat+"_"+spot.lon];
+      const point=snapshot.points?.[spot.lat+"_"+spot.lon];
       for(const [i,sample] of (point?.periods??[]).entries()){
-        const date=photoSnapshot.days?.[Math.floor(i/2)];
+        const date=snapshot.days?.[Math.floor(i/2)];
         if(!date)continue;
         const a=assessOutlookPeriod(sample,date,now);
         if(a.reason||a.min===null||Date.parse(date+"T00:00:00+08:00")+a.min*60000<now)continue;
@@ -22,6 +22,7 @@
     return best;
   }
   function render(){
+    const expanded=!!root.querySelector?.('details[data-star-more]')?.open;
     root.replaceChildren();
     const date=planner.date,now=Date.now();
     const valid=snapshot&&freshStarOutlook(snapshot);
@@ -47,14 +48,20 @@
         panel.append(item);
       }
       const heading=document.createElement("strong");heading.textContent="觀星";panel.append(heading);
-      if(rows.length)for(const {spot,win,date} of rows){
+      let more=null;
+      if(rows.length>1){
+        more=document.createElement("details");more.dataset.starMore="";more.open=expanded;
+        const label=document.createElement("summary");label.textContent="其他觀星候選（"+(rows.length-1)+"）";more.append(label);
+      }
+      if(rows.length)for(const [i,{spot,win,date}] of rows.entries()){
         const item=document.createElement("p");
         item.textContent=date.slice(5)+" · "+spot.name+" · "+win.start.slice(11)+"–"+win.end.slice(11)+
           (win.end.slice(0,10)!==date?"（隔日）":"")+" · 總雲量 "+win.cloud+"% · 雨率最高 "+win.rain+"% · "+
           (win.moon==="below"?"月亮在地平線下":"弱月光風險");
-        panel.append(item);
+        (i&&more?more:panel).append(item);
       }
-      else{
+      if(more)panel.append(more);
+      if(!rows.length){
         const msg=document.createElement("p");
         msg.textContent=valid?"七天內無符合連續低總雲量、低雨率與月光門檻的候選。":"全台觀星預報尚未取得或已過期。";
         panel.append(msg);
@@ -91,25 +98,8 @@
     }catch{}finally{inFlight=false;render()}
   }
   // Re-evaluate expiry while the page is open, including after mobile sleep.
-  setInterval(()=>{if(!document.hidden){render();refresh();refreshPhoto()}},60000);
+  setInterval(()=>{if(!document.hidden){render();refresh()}},60000);
   document.addEventListener("visibilitychange",()=>{if(!document.hidden){render();refresh()}});
-  let lastPhotoAttempt=0;
-  async function refreshPhoto(){
-    if(document.hidden||Date.now()-lastPhotoAttempt<15*60000)return;
-    lastPhotoAttempt=Date.now();
-    try{
-      for(const url of ["./data/photo-outlook.json","https://raw.githubusercontent.com/funwei/tw-sunsurveyor/main/data/photo-outlook.json"]){
-        try{
-          const response=await fetch(url,{cache:"no-cache",signal:AbortSignal.timeout(12000),referrerPolicy:"no-referrer"});
-          const data=response.ok?await response.json():null;
-          if(data?.points&&data?.days&&typeof freshForecast==="function"&&freshForecast({_received:data.received})){
-            photoSnapshot=data;render();break;
-          }
-        }catch{}
-      }
-    }catch{}
-  }
-  refreshPhoto();
   refresh();
   document.getElementById("readDate")?.addEventListener("change",render);
   render();
