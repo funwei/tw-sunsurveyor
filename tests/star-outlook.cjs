@@ -64,3 +64,27 @@ assert.equal(ctx.assessStarNight(samples,()=>({sun:-20,moon:30,illum:5})).moon,"
   assert.equal(ctx.findStarRecommendations([spot],data,"2026-12-28",now,clear)[0].date,"2026-12-30");
   assert.equal(ctx.findStarRecommendations([spot],data,"2026-12-28",now,()=>({sun:-20,moon:30,illum:90})).length,0);
 }
+
+ // Fire and sea summaries must use the same fresh shared snapshot as stars.
+{
+  const now=Date.parse("2026-12-28T12:00:00+08:00");
+  class TestDate extends Date { static now(){return now} }
+  const children=[],urls=[];
+  const root={replaceChildren(){children.length=0},append(x){children.push(x)}};
+  const document={hidden:false,getElementById:id=>id==="starOutlookSummary"?root:null,
+    createElement:()=>({}),addEventListener(){}};
+  const spot={lat:25,lon:121,name:"測試機位"};
+  const data={received:now-6*3600000,days:["2026-12-28"],points:{
+    "25_121":{periods:[{min:390,fire:90,sea:90},{min:1020,fire:85,sea:80}]}}};
+  const context={document,window:{dispatchEvent(){}},Date:TestDate,AbortSignal,
+    CustomEvent:class{},planner:{date:"2026-12-28"},TAIWAN_SPOTS:[spot],
+    freshStarOutlook:ctx.freshStarOutlook,assessOutlookPeriod:ctx.assessOutlookPeriod,
+    findStarRecommendations:()=>[],fmtMinToHHMM:()=>"17:00",setInterval(){},
+    fetch:async url=>{urls.push(url);return {ok:true,json:async()=>data}}};
+  vm.runInNewContext(fs.readFileSync("js/ui/star-outlook-summary.js","utf8"),context);
+  setImmediate(()=>{
+    assert.ok(children.some(x=>x.textContent?.startsWith("火燒雲 · 測試機位")));
+    assert.ok(children.some(x=>x.textContent?.startsWith("雲海 · 測試機位")));
+    assert.equal(urls.length,1);
+  });
+}
