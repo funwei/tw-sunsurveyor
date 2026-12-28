@@ -49,12 +49,13 @@ function renderMoonlessCalendar(){
   }
   const head=root.querySelector("h3"),body=root.querySelector(".moonless-results");
   head.textContent=month.replace("-"," 年 ")+" 月 · 無月光銀河";
+  const rows=futureSkyRows(moonlessRows);
+  root.hidden=rows.length===0;
   const basis=key+"/"+Math.floor(Date.now()/60000);
   if(moonlessViewKey===basis&&moonlessWeatherRef===currentWxData)return;
   moonlessViewKey=basis;moonlessWeatherRef=currentWxData;
   const wasOpen=!!body.querySelector("details")?.open;
   body.replaceChildren();
-  const rows=futureSkyRows(moonlessRows);
   const details=document.createElement("details"),summary=document.createElement("summary"),items=document.createElement("div");
   details.open=wasOpen;
   summary.textContent="查看未來時段（"+rows.length+" 天）";
