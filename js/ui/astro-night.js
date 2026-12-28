@@ -107,12 +107,13 @@ function renderObservationPreview(){
     observationNight=observationPositions?astroNightDay(date,observationPositions):null;
   }
   observationKey=key;observationWx=currentWxData;
+  const detailsOpen=root.querySelector("details")?.open??false;
   root.replaceChildren();
   const title=document.createElement("h3");title.textContent="觀星";root.append(title);
   const meta=document.createElement("p");meta.className="readMeta";
   meta.textContent=spot.label+" · "+date+" · UTC+8 · "+(b?"自評 Bortle "+b:"光害未知");
 
-  const details=document.createElement("details");
+  const details=document.createElement("details");details.open=detailsOpen;
   const summary=document.createElement("summary");summary.textContent="月亮、雲量與資料來源";
   details.append(summary,meta);root.append(details);
   const moon=getMoonPosition(spot.lat,spot.lon,new Date(date+"T21:00:00+08:00"));
