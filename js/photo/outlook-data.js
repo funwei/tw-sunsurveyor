@@ -107,5 +107,26 @@ function assessStarNight(samples,positions){
 
 function freshStarOutlook(data,now=Date.now()){
   return !!data?.points&&Array.isArray(data.days)&&Number.isFinite(data.received)&&now>=data.received&&
-    now-data.received<4*3600000&&data.days.includes(new Date(now+28800000).toISOString().slice(0,10));
+    now-data.received<12*3600000&&data.days.includes(new Date(now+28800000).toISOString().slice(0,10));
+}
+
+// Prefer the selected night when available, otherwise the next usable night.
+function findStarRecommendation(spots,data,selected,now,positions){
+  if(!freshStarOutlook(data,now))return null;
+  const today=new Date(now+28800000).toISOString().slice(0,10);
+  const dates=[...new Set([selected,...data.days.slice().sort()])]
+    .filter(d=>typeof d==="string"&&d>=today&&data.days.includes(d));
+  for(const date of dates){
+    const rows=[];
+    for(const spot of spots){
+      const point=data.points[spot.lat+"_"+spot.lon];
+      const samples=point?.nights?.[date];
+      const future=Array.isArray(samples)?samples.filter(x=>Date.parse(x.stamp+"+08:00")>=now):null;
+      const win=assessStarNight(future,t=>positions(spot,t));
+      if(win)rows.push({spot,win,date});
+    }
+    rows.sort((a,b)=>b.win.hours-a.win.hours||a.win.cloud-b.win.cloud||a.win.rain-b.win.rain);
+    if(rows.length)return rows[0];
+  }
+  return null;
 }

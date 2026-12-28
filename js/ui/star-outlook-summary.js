@@ -7,20 +7,21 @@
     root.replaceChildren();
     const date=planner.date,now=Date.now();
     const valid=snapshot&&freshStarOutlook(snapshot);
-    const rows=[];
-    if(valid)for(const spot of TAIWAN_SPOTS){
-      const p=snapshot.points?.[compareSpotKey(spot)];
-      const samples=p?.nights?.[date]?.filter(x=>Date.parse(x.stamp+"+08:00")>=now);
-      const win=assessStarNight(samples,t=>{const m=getMoonPosition(spot.lat,spot.lon,t);return {sun:getSunPosition(spot.lat,spot.lon,t).alt,moon:m.alt,illum:m.illum}});
-      if(win)rows.push({spot,win});
-    }
-    rows.sort((a,b)=>b.win.hours-a.win.hours||a.win.cloud-b.win.cloud||a.win.rain-b.win.rain);
+    const best=valid?findStarRecommendation(TAIWAN_SPOTS,snapshot,date,now,(spot,t)=>{
+      const m=getMoonPosition(spot.lat,spot.lon,t);
+      return {sun:getSunPosition(spot.lat,spot.lon,t).alt,moon:m.alt,illum:m.illum};
+    }):null;
     const text=document.createElement("p");
-    text.textContent=rows.length?"全台觀星候選 · "+rows[0].spot.name+" · 平均總雲量 "+rows[0].win.cloud+"% · "+(rows[0].win.moon==="below"?"月亮在地平線下":"弱月光風險"):
-      valid&&snapshot.days?.includes(date)?"目前沒有符合低雲量與無月光門檻的候選，或夜間資料尚未更新。":"全台觀星預報尚未取得。";
+    text.textContent=best?"近期觀星候選 · "+best.date.slice(5)+" "+best.spot.name+" · 平均總雲量 "+best.win.cloud+"% · "+(best.win.moon==="below"?"月亮在地平線下":"弱月光風險"):
+      valid?"七天內無符合連續低雲量、低雨率與月光門檻的候選。":"全台觀星預報尚未取得或已過期。";
+    if(valid&&now-snapshot.received>=4*3600000){
+      const note=document.createElement("p");
+      note.textContent="預報更新延遲 · 快照取得於 "+new Date(snapshot.received+28800000).toISOString().slice(5,16).replace("T"," ")+"（台灣時間），請出發前再確認。";
+      root.append(note);
+    }
     root.append(text);
     const b=document.createElement("button");b.type="button";b.className="readerBtn";b.textContent="查看全台觀星地圖";
-    b.onclick=()=>window.openStarOutlook?.();root.append(b);
+    b.onclick=()=>window.openStarOutlook?.(best?.date);root.append(b);
   }
   let lastAttempt=0,inFlight=false;
   async function refresh(){
@@ -29,15 +30,18 @@
     try{
       // Actions commits made with GITHUB_TOKEN do not rebuild branch-based Pages.
       // Read the public repository snapshot when the Pages copy is absent or stale.
+      let newest=null;
       for(const url of ["./data/star-outlook.json","https://raw.githubusercontent.com/funwei/tw-sunsurveyor/main/data/star-outlook.json"]){
         try{
           const response=await fetch(url,{cache:"no-cache",signal:AbortSignal.timeout(12000),referrerPolicy:"no-referrer"});
           const data=response.ok?await response.json():null;
-          if(!freshStarOutlook(data))continue;
-          snapshot=data;window.starOutlookSnapshot=data;
-          window.dispatchEvent(new CustomEvent("star-outlook-loaded",{detail:data}));
-          break;
+          if(freshStarOutlook(data)&&(!newest||data.received>newest.received))newest=data;
+          if(newest&&Date.now()-newest.received<4*3600000)break;
         }catch{}
+      }
+      if(newest){
+        snapshot=newest;window.starOutlookSnapshot=newest;
+        window.dispatchEvent(new CustomEvent("star-outlook-loaded",{detail:newest}));
       }
     }catch{}finally{inFlight=false;render()}
   }
