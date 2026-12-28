@@ -28,7 +28,7 @@ assert.equal(ctx.assessStarNight(samples,()=>({sun:-20,moon:30,illum:5})).moon,"
   const root={replaceChildren(){},append(){}};
   const document={hidden:false,getElementById:id=>id==="starOutlookSummary"?root:null,createElement:()=>({}),addEventListener:(e,f)=>visible=f};
   const window={dispatchEvent:()=>events++};
-  const context={document,window,Date:TestDate,AbortSignal,CustomEvent:class{},planner:{date:"2027-01-01"},TAIWAN_SPOTS:[],freshStarOutlook:data=>!!data?.points,setInterval:f=>tick=f,fetch:async()=>{calls++;return {ok:true,json:async()=>({points:{}})}}};
+  const context={document,window,Date:TestDate,AbortSignal,CustomEvent:class{},planner:{date:"2027-01-01"},TAIWAN_SPOTS:[],freshStarOutlook:data=>!!data?.points,findStarRecommendation:()=>null,setInterval:f=>tick=f,fetch:async()=>{calls++;return {ok:true,json:async()=>({points:{},received:now})}}};
   vm.runInNewContext(fs.readFileSync("js/ui/star-outlook-summary.js","utf8"),context);
   await new Promise(setImmediate);
   assert.equal(calls,1);assert.equal(events,1);
@@ -36,7 +36,7 @@ assert.equal(ctx.assessStarNight(samples,()=>({sun:-20,moon:30,illum:5})).moon,"
   document.hidden=true;now+=16*60000;tick();assert.equal(calls,1);
   document.hidden=false;visible();await new Promise(setImmediate);assert.equal(calls,2);assert.equal(events,2);
   const urls=[];now+=16*60000;
-  context.fetch=async url=>{urls.push(url);return url.startsWith("./")?{ok:false}:{ok:true,json:async()=>({points:{}})}};
+  context.fetch=async url=>{urls.push(url);return url.startsWith("./")?{ok:false}:{ok:true,json:async()=>({points:{},received:now})}};
   visible();await new Promise(setImmediate);
   assert.equal(urls.length,2);assert.match(urls[1],/^https:\/\/raw\.githubusercontent\.com\//);assert.equal(events,3);
 })().catch(e=>{console.error(e);process.exitCode=1});
@@ -52,4 +52,15 @@ assert.equal(ctx.assessStarNight(samples,()=>({sun:-20,moon:30,illum:5})).moon,"
   assert.ok(selected.some(s=>s.name.includes("二延平")));
   assert.ok(selected.some(s=>s.name.includes("阿里山祝山")));
   assert.ok(selected.some(s=>s.name.includes("合歡山")));
+}
+
+{
+  const now=Date.parse("2026-12-28T12:00:00+08:00");
+  const spot={lat:25,lon:121,name:"測試"};
+  const samples=[20,21,22].map(h=>({stamp:"2026-12-30T"+h+":00",cloud:10,rain:5}));
+  const data={received:now-6*3600000,days:["2026-12-28","2026-12-30"],points:{"25_121":{nights:{"2026-12-30":samples}}}};
+  assert.equal(ctx.freshStarOutlook(data,now),true);
+  assert.equal(ctx.freshStarOutlook({...data,received:now-12*3600000},now),false);
+  assert.equal(ctx.findStarRecommendation([spot],data,"2026-12-28",now,clear).date,"2026-12-30");
+  assert.equal(ctx.findStarRecommendation([spot],data,"2026-12-28",now,()=>({sun:-20,moon:30,illum:90})),null);
 }
