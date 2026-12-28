@@ -14,12 +14,18 @@
     const roots=[root,document.getElementById("photoStarOutlookSummary")].filter(Boolean);
     for(const panel of roots){
       if(panel!==root)panel.replaceChildren();
-      const heading=document.createElement("strong");heading.textContent="全台近期觀星建議";panel.append(heading);
+      const heading=document.createElement("strong");heading.textContent="全台近期一般觀星建議";panel.append(heading);
       if(rows.length)for(const {spot,win,date} of rows){
         const item=document.createElement("p");
-        item.textContent=date.slice(5)+" · "+spot.name+" · "+win.start.slice(11)+"–"+win.end.slice(11)+
-          (win.end.slice(0,10)!==date?"（隔日）":"")+" · 總雲量 "+win.cloud+"% · 雨率最高 "+win.rain+"% · "+
-          (win.moon==="below"?"月亮在地平線下":"弱月光風險");
+        const title=document.createElement("strong");
+        title.textContent="一般觀星候選｜"+spot.name;
+        const detail=document.createElement("span");
+        detail.textContent=" · "+date+" "+win.start.slice(11)+"–"+
+          (win.end.slice(0,10)!==date?win.end.slice(0,10)+" ":"")+win.end.slice(11)+"（逐時預報取樣）"+
+          " · 平均總雲量 "+win.cloud+"% · 最高雨率 "+win.rain+"% · "+
+          (win.moon==="below"?"取樣時月亮在地平線下":"可能有弱月光影響")+
+          " · 光害未納入，銀心是否可拍需另查";
+        item.append(title,detail);
         panel.append(item);
       }
       else{
