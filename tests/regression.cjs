@@ -660,7 +660,7 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
     assert.equal(await p.locator("#ol-period option").count(),15);
     assert.equal(await p.locator(".ol-options button").count(),3);
     await p.selectOption("#ol-period",{index:2});
-    await p.selectOption("#ol-mode","sea");
+    await p.locator('[data-ol-mode="sea"]').click();
     assert.equal(await p.locator("#ol-list button").count(),spots.length);
     assert.match(await p.innerText("#ol-count"),new RegExp("可排名 "+(spots.length-4)+" 個"));
     for(const [query,reason] of [

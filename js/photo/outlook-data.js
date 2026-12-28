@@ -111,8 +111,8 @@ function freshStarOutlook(data,now=Date.now()){
 }
 
 // Prefer the selected night when available, otherwise the next usable night.
-function findStarRecommendation(spots,data,selected,now,positions){
-  if(!freshStarOutlook(data,now))return null;
+function findStarRecommendations(spots,data,selected,now,positions){
+  if(!freshStarOutlook(data,now))return [];
   const today=new Date(now+28800000).toISOString().slice(0,10);
   const dates=[...new Set([selected,...data.days.slice().sort()])]
     .filter(d=>typeof d==="string"&&d>=today&&data.days.includes(d));
@@ -126,7 +126,7 @@ function findStarRecommendation(spots,data,selected,now,positions){
       if(win)rows.push({spot,win,date});
     }
     rows.sort((a,b)=>b.win.hours-a.win.hours||a.win.cloud-b.win.cloud||a.win.rain-b.win.rain);
-    if(rows.length)return rows[0];
+    if(rows.length)return rows.slice(0,3);
   }
-  return null;
+  return [];
 }

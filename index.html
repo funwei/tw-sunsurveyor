@@ -8,7 +8,7 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   <link rel="stylesheet" href="./css/base.css?v=20261228pin">
 <link rel="stylesheet" href="./css/mobile-reader.css?v=20261226beta32b">
-<link rel="stylesheet" href="./css/overlays.css?v=20261220cctv"><link rel="stylesheet" href="./css/outlook.css?v=20261220railnotice"><link rel="stylesheet" href="./css/map-controls.css?v=20261220layer">
+<link rel="stylesheet" href="./css/overlays.css?v=20261220cctv"><link rel="stylesheet" href="./css/outlook.css?v=20261228direct"><link rel="stylesheet" href="./css/map-controls.css?v=20261220layer">
 <link rel="stylesheet" href="./css/scenic-cameras.css?v=20261226scene4"></head>
 <body class="mobile-tab-map spot-map-wide">
 
@@ -33,7 +33,7 @@
     <div id="starOutlookSummary" class="readMeta" role="status"></div>
     <div class="readTools split-date"><input type="date" aria-label="選擇日期" id="readDate" onchange="chooseDay(this.value)"><input type="time" aria-label="選擇時間" id="readTime" onchange="chooseHour(this.value)"></div>
     <div class="panel-header">
-      <div><h1>TW-SunSurveyor</h1><div id="appVersion" class="stat-label" style="font-size:14px;line-height:1.4;">v0.9.0-beta.48 · 測試版</div></div>
+      <div><h1>TW-SunSurveyor</h1><div id="appVersion" class="stat-label" style="font-size:14px;line-height:1.4;">v0.9.0-beta.49 · 測試版</div></div>
       <div style="display:flex;gap:5px;">
         <button class="btn-tool" id="btnLocateTop" onclick="smartLocateUser()">📍 定位</button>
         <button class="btn-tool" onclick="toggleRedNight()">🔴 紅光</button>
@@ -244,7 +244,7 @@
       </div>
     </div>
 </section>
-<section data-page="photo"><button type="button" class="outlook-open">全台拍攝條件地圖　火燒雲・雲海 ↗</button>
+<section data-page="photo"><div id="photoStarOutlookSummary" class="readMeta" role="status"></div><button type="button" class="outlook-open">全台拍攝條件地圖　火燒雲・雲海 ↗</button>
 <details class="map-fire-panel" id="mapFirePanel" ontoggle="onFirePanelToggle()">
       <summary>火燒雲｜出發前預估</summary>
       <div class="map-fire-body">
@@ -696,7 +696,7 @@
 <div id="settingsModal" class="modal-backdrop">
   <div class="modal-card">
     <div class="modal-title">⚙️ 進階設定與機位管理</div>
-    <div id="settingsAppVersion" class="stat-label" style="font-size:14px;line-height:1.4;margin-bottom:12px;">v0.9.0-beta.48 · 測試版</div>
+    <div id="settingsAppVersion" class="stat-label" style="font-size:14px;line-height:1.4;margin-bottom:12px;">v0.9.0-beta.49 · 測試版</div>
     <div id="privateApiInfo" hidden class="stat-label" style="margin-bottom:12px;">
       私人帳號模式：CWA、AI 與選用 TDX 由後端管理，不需輸入金鑰。
       <button id="privateStatusCheck" type="button" class="readerBtn" onclick="checkPrivateStatus()">檢查後端設定</button>
@@ -856,8 +856,12 @@
 <script src="./js/ui/scenic-cameras.js?v=20261226district6"></script>
 <dialog id="outlook" aria-label="全台拍攝條件地圖">
   <div class="ol-line"><strong>全台拍攝條件地圖</strong><button id="ol-close">關閉</button></div>
+  <div class="ol-modes" role="group" aria-label="拍攝題材">
+    <button type="button" data-ol-mode="both">雙圖層</button><button type="button" data-ol-mode="fire">火燒雲</button>
+    <button type="button" data-ol-mode="sea">雲海</button><button type="button" data-ol-mode="star">觀星</button>
+  </div>
   <div class="ol-line">
-    <select id="ol-mode" aria-label="拍攝題材"><option value="both">雙圖層</option><option value="fire">火燒雲</option><option value="sea">雲海</option><option value="star">觀星</option></select>
+    <select id="ol-mode" aria-label="拍攝題材" hidden><option value="both">雙圖層</option><option value="fire">火燒雲</option><option value="sea">雲海</option><option value="star">觀星</option></select>
     <select id="ol-period" aria-label="拍攝時段"></select><button id="ol-home">全台</button>
   </div>
   <div class="ol-line"><small><span class="ol-fire">火燒雲</span> ／ <span class="ol-sea">雲海</span>　條件分・非機率</small><button id="ol-refresh" title="直接查詢全部預設機位，會使用多筆 API 額度">手動全台更新</button></div>
@@ -873,13 +877,13 @@
   </div>
   <small>觀星依夜間雲量、降雨與月光估算，光害及地形遮蔽未驗證。Open-Meteo · ECMWF IFS｜火燒雲與雲海使用日出或日落前後一小時，尚未查光路。雲海限海拔 600 m 以上，請複核雲頂及能見度。縮小時只顯示部分機位，完整名單可搜尋。</small>
 </dialog>
-<script src="./js/photo/outlook-data.js?v=20261228star"></script>
+<script src="./js/photo/outlook-data.js?v=20261228buttons"></script>
 <script src="./js/data/outlines.js?v=20261219ui"></script>
-<script src="./js/ui/outlook.js?v=20261228star"></script>
+<script src="./js/ui/outlook.js?v=20261228buttons"></script>
 <script src="./js/app/main.js?v=20261228save"></script>
 <script src="./js/ui/framing.js?v=20261227align"></script>
 <script src="./js/photo/star-chart.js?v=1"></script>
 <script src="./js/ui/star-chart.js?v=1"></script>
-<script src="./js/ui/star-outlook-summary.js?v=20261228star"></script>
+<script src="./js/ui/star-outlook-summary.js?v=20261228direct"></script>
 </body>
 </html>

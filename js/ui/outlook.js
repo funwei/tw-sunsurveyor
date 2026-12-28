@@ -180,7 +180,11 @@
     }
   }
 
+  function syncModes(){
+    document.querySelectorAll("[data-ol-mode]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.olMode===mode.value)));
+  }
   function render(){
+    syncModes();
     const q=normalize(search.value);
     visible=TAIWAN_SPOTS.filter(s=>normalize(s.name).includes(q)).map(s=>row(s)).sort((a,b)=>b.rank-a.rank);
     const current=visible.find(r=>r.spot===selected)??visible[0];
@@ -311,6 +315,9 @@
   el("close").onclick=()=>dialog.close();
   el("home").onclick=()=>{search.value="";selected=null;home();render()};
   el("refresh").onclick=()=>refresh(true);
+  document.querySelectorAll("[data-ol-mode]").forEach(b=>b.onclick=()=>{
+    mode.value=b.dataset.olMode;mode.onchange();
+  });
   mode.onchange=()=>{selected=null;periods();render();el("list").scrollTop=0};
   period.onchange=()=>{selected=null;render();el("list").scrollTop=0};
   search.oninput=()=>{
