@@ -271,9 +271,9 @@
     if(dialog.open&&mode.value==="star")render();
   });
   if(window.starOutlookSnapshot)starSnapshot=window.starOutlookSnapshot;
-  window.openStarOutlook=()=>{
+  window.openStarOutlook=(date)=>{
     document.querySelector(".outlook-open")?.click();
-    if(dialog.open){mode.value="star";selected=null;periods();render()}
+    if(dialog.open){mode.value="star";selected=null;periods();if(date&&[...period.options].some(o=>o.value===date+"/night"))period.value=date+"/night";render()}
   };
   document.querySelectorAll(".outlook-open").forEach(btn=>btn.onclick=()=>{
     dialog.showModal();
