@@ -2,15 +2,21 @@
 (() => {
   const root=document.getElementById("starOutlookSummary");
   if(!root)return;
-  let snapshot=null;
+  let snapshot=null,rankSnapshot=null,rankKey="",rankRows=[];
   function render(){
     root.replaceChildren();
     const date=planner.date,now=Date.now();
     const valid=snapshot&&freshStarOutlook(snapshot);
-    const rows=valid?findStarRecommendations(TAIWAN_SPOTS,snapshot,date,now,(spot,t)=>{
-      const m=getMoonPosition(spot.lat,spot.lon,t);
-      return {sun:getSunPosition(spot.lat,spot.lon,t).alt,moon:m.alt,illum:m.illum};
-    }):[];
+    // Forecast samples are hourly. Reuse rankings between sample boundaries.
+    const key=[date,Boolean(valid),valid?Math.ceil(now/3600000):""].join("/");
+    if(rankSnapshot!==snapshot||rankKey!==key){
+      rankRows=valid?findStarRecommendations(TAIWAN_SPOTS,snapshot,date,now,(spot,t)=>{
+        const m=getMoonPosition(spot.lat,spot.lon,t);
+        return {sun:getSunPosition(spot.lat,spot.lon,t).alt,moon:m.alt,illum:m.illum};
+      }):[];
+      rankSnapshot=snapshot;rankKey=key;
+    }
+    const rows=rankRows;
     const roots=[root,document.getElementById("photoStarOutlookSummary")].filter(Boolean);
     for(const panel of roots){
       if(panel!==root)panel.replaceChildren();
