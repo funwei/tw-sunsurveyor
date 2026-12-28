@@ -201,7 +201,7 @@
 <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px"><strong id="winterMapTitle">機位光害地圖</strong><button type="button" id="winterMapClose" class="btn-tool" style="min-height:44px">關閉</button></div>
 <p style="margin:4px 0 8px;font-size:14px">外部地圖若無法載入，可 <a id="winterMapExternal" target="_blank" rel="noopener noreferrer">另開分頁</a>。</p>
 <iframe id="winterMapFrame" title="Light Pollution Map 光害地圖" style="width:100%;height:calc(100% - 92px);border:0;border-radius:8px" referrerpolicy="no-referrer"></iframe>
-</dialog><section class="readCard" id="moonlessCalendar"><h3 style="font-size:20px">當月無月光銀河</h3><p style="font-size:15px;color:#cbd5e1">天文條件：太陽 ≤ −18°、月亮 ≤ −1°、銀心 ≥ 10°。每 5 分鐘取樣，按時段切換機位日期時間。有完整逐時預報才評 80 分門檻；未評估光害與地形，仍需現場確認。</p><div class="moonless-results"></div></section>    <div class="section-title">☀️🌙🌌 當日詳細天文時刻</div>
+</dialog><section class="readCard" id="moonlessCalendar" hidden><h3 style="font-size:20px">當月無月光銀河</h3><div class="moonless-results"></div></section>    <div class="section-title">☀️🌙🌌 當日詳細天文時刻</div>
     <div class="grid-2">
       <div class="stat-card">
         <div class="stat-label">🌅 海平面日出 / 🌇 日落</div>
@@ -816,7 +816,7 @@
 <script src="./js/vendor/astronomy-engine-2.1.19.min.js"></script>
 <script src="./js/photo/astro-night.js?v=20261227"></script>
 <script src="./js/ui/astro-night.js?v=20261228windows"></script>
-<script src="./js/ui/moonless-calendar.js?v=20261227future"></script>
+<script src="./js/ui/moonless-calendar.js?v=20261228hide"></script>
 <script src="./js/photo/scoring.js?v=20261220lightpath"></script>
 <script src="./js/map/cctv.js?v=20261220tdx"></script>
 <script src="./js/photo/advanced-weather.js?v=20261220advanced"></script>
