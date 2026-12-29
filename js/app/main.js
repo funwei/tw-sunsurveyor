@@ -1220,7 +1220,8 @@ async function selectMapSearchCandidate(index) {
   const item = lastMapCandidates[index];
   if (!item) return;
   closeMapSearchDropdown();
-  await placeMapSearchResult(item, mapClickMode);
+  const isSpot = ["收藏", "台灣機位", "⭐ 收藏", "🏔️ 內建"].includes(item.sourceTag);
+  await placeMapSearchResult(item, isSpot ? "spot" : mapClickMode);
 }
 
 async function submitMapSearch(event) {
