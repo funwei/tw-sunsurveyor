@@ -8,7 +8,7 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   <link rel="stylesheet" href="./css/base.css?v=20261228pin">
 <link rel="stylesheet" href="./css/mobile-reader.css?v=20261226beta32b">
-<link rel="stylesheet" href="./css/overlays.css?v=20261220cctv"><link rel="stylesheet" href="./css/outlook.css?v=20261228direct"><link rel="stylesheet" href="./css/map-controls.css?v=20261220layer">
+<link rel="stylesheet" href="./css/overlays.css?v=20261220cctv"><link rel="stylesheet" href="./css/outlook.css?v=20261228direct"><link rel="stylesheet" href="./css/map-controls.css?v=20261229quickaim">
 <link rel="stylesheet" href="./css/scenic-cameras.css?v=20261226scene4"></head>
 <body class="mobile-tab-map spot-map-wide">
 
@@ -409,9 +409,10 @@
       <div class="map-command">
         <button type="button" id="searchToggle" aria-label="搜尋與導航" aria-controls="mapSearchDock" aria-expanded="false" onclick="toggleMapPanel('search')"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg></button>
         <div class="mode-switch-group" id="mapClickModeGroup">
-          <button id="btnClickCam" class="mode-btn active" onclick="setMapClickMode('camera')">設機位</button>
+          <button id="btnClickCam" class="mode-btn active" onclick="setMapClickMode('camera')">自選機位</button>
           <button id="btnClickTarget" class="mode-btn" onclick="setMapClickMode('target')">設目標</button>
         </div>
+        <button type="button" id="btnQuickSaveSpot" aria-label="收藏目前機位並設定名稱" title="收藏目前機位並設定名稱" onclick="openSaveSpotModal()">☆ 收藏</button>
         <button type="button" id="mapModeReturn" hidden onclick="restoreSpotView()">回機位</button>
         <button type="button" id="stageHudToggle" aria-controls="stageHudControls" aria-expanded="false" onclick="toggleMapPanel('tools')"><svg viewBox="0 0 24 24"><path d="M3 7h5m4 0h9M3 17h10m4 0h4"/><circle cx="10" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></svg>工具</button>
       </div>
@@ -474,7 +475,7 @@
       <div id="quickTools" hidden>
       <button class="fab-btn" id="btnLayerDrawer" onclick="toggleLayerPopover(event)" title="圖層與天體開關">圖層</button>
       <button class="fab-btn" id="btnFabLocate" onclick="smartLocateUser()" title="使用目前位置">定位</button>
-      <button class="fab-btn active" id="btnFabFov" onclick="quickToggleLayer('fov')" title="顯示/隱藏鏡頭 FOV">視角</button>
+      <button class="fab-btn active" id="btnFabFov" onclick="quickAimOrToggleFov()" title="顯示／隱藏鏡頭視角扇形">視角</button>
       <button class="fab-btn" id="btnFabCctv" onclick="quickToggleLayer('cctv')" title="即時監視器圖層">監視</button>
       </div>
     </div>
@@ -781,7 +782,7 @@
 <script src="./js/data/spots.js?v=20261220mountains"></script>
 <script src="./js/app/custom-spots.js?v=20261220spotguard"></script>
 <script src="./js/app/config.js?v=20261220spotguard"></script>
-<script src="./js/ui/common.js?v=20261227layers"></script>
+<script src="./js/ui/common.js?v=20261229quickaim"></script>
 <script src="./js/state.js?v=20261222targethour"></script>
 <script src="./js/api/forecast-schema.js?v=20261221ifsday"></script>
 <script src="./js/api/cache.js?v=20261221ifsday"></script>
@@ -795,7 +796,7 @@
 <script src="./js/ui/cwa.js?v=20261228mobileclear"></script>
 <script src="./js/ui/tide.js?v=20261220tidemoon"></script>
 <script src="./js/ui/marine.js?v=20261220marine"></script>
-<script src="./js/map/core.js?v=20261222mapcenter"></script>
+<script src="./js/map/core.js?v=20261229aimtarget"></script>
 <script src="./js/map/light.js?v=20261228pin"></script>
 <script src="./js/map/clouds.js?v=20261226beta32"></script>
 <script src="./js/map/wind.js?v=20261229arrows"></script>

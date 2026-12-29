@@ -161,8 +161,19 @@ function syncLayerCheckboxesUI() {
   if(preset)preset.value=astroLayerPresetValue();
   const btnFov = document.getElementById("btnFabFov");
   const btnCctv = document.getElementById("btnFabCctv");
-  if (btnFov) btnFov.classList.toggle("active", !!layerPrefs.fov);
+  if (btnFov) {
+    const canAim = typeof hasTargetBearing === "function" && hasTargetBearing();
+    btnFov.textContent = canAim ? "對準" : "視角";
+    btnFov.title = canAim ? "對準目前目標" : "顯示／隱藏鏡頭視角扇形";
+    btnFov.setAttribute("aria-label", btnFov.title);
+    btnFov.classList.toggle("active", !!layerPrefs.fov);
+  }
   if (btnCctv) btnCctv.classList.toggle("active", !!layerPrefs.cctv);
+}
+
+function quickAimOrToggleFov() {
+  if (typeof hasTargetBearing === "function" && hasTargetBearing()) viewAim();
+  else quickToggleLayer("fov");
 }
 
 function toggleLayerPopover(ev) {

@@ -1234,11 +1234,15 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
     console.log("PASS: future date recovers exact missing hour and shows forecast source");
 
     await p.evaluate(()=>{
-      const old=customSpots,raw=localStorage.getItem(STORAGE_KEY_CUSTOM_SPOTS),selection=rd("spotSelect").value;
+      const old=customSpots,raw=localStorage.getItem(STORAGE_KEY_CUSTOM_SPOTS),selection=rd("spotSelect").value,view=document.body.dataset.view;
       const select=selectSpotFromDropdown,set=Storage.prototype.setItem;
       try{
         selectSpotFromDropdown=()=>{};
-        openSaveSpotModal();
+        readTab("map");
+        const quickSave=rd("btnQuickSaveSpot");
+        if(!quickSave||quickSave.textContent.trim()!=="☆ 收藏"||!quickSave.getClientRects().length)throw Error("named camera save must be visible from the map toolbar");
+        quickSave.click();
+        if(rd("saveModal").style.display!=="flex")throw Error("map toolbar save did not open the named camera form");
         if(document.activeElement!==rd("saveSpotNameInput"))throw Error("name input not focused");
         rd("saveSpotNameInput").value="阿里山觀星測試";
         Storage.prototype.setItem=function(k,v){if(k===STORAGE_KEY_CUSTOM_SPOTS)throw Error("quota");return set.call(this,k,v)};
@@ -1252,9 +1256,10 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
         Storage.prototype.setItem=set;selectSpotFromDropdown=select;closeModal("saveModal");customSpots=old;
         if(raw===null)localStorage.removeItem(STORAGE_KEY_CUSTOM_SPOTS);else localStorage.setItem(STORAGE_KEY_CUSTOM_SPOTS,raw);
         rebuildSpotSelect(selection);
+        readTab(view);
       }
     });
-    console.log("PASS: named custom spot save, failure feedback and restore");
+    console.log("PASS: visible named camera save, failure feedback and restore");
     await p.evaluate(async()=>{
       const old=customSpots,oldRaw=localStorage.getItem(STORAGE_KEY_CUSTOM_SPOTS),oldSelection=rd("spotSelect").value;
       const a={name:"測試原收藏",lat:25,lon:121,elev:0,az:0,focal:"24"},b={name:"<img src=x>測試新收藏",lat:25.1,lon:121.1,elev:null,az:90,focal:"70"};
@@ -1471,6 +1476,34 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
     await p.setViewportSize({width:1200,height:800});
     await p.goto("https://test.invalid/");
     await p.waitForFunction(()=>currentWxData&&freshForecast(currentWxData));
+    await p.evaluate(() => {
+      const saved = {
+        lat: targetLat, lon: targetLon, elev: targetElev, hasTarget,
+        metrics: targetGeoMetrics, name: aimName, az: rd("camAzSlider").value, view: document.body.dataset.view,
+        center: map.getCenter(), zoom: map.getZoom(),
+      };
+      try {
+        const spot = planner.spot;
+        [targetLat, targetLon] = projectDestination(spot.lat, spot.lon, 315, 2);
+        targetElev = spot.elev;
+        hasTarget = true;
+        targetGeoMetrics = computeGeodesicMetrics(spot.lat, spot.lon, spot.elev, targetLat, targetLon, targetElev);
+        viewAim();
+        if (Number(rd("camAzSlider").value) !== Math.round(targetGeoMetrics.az) % 360)
+          throw Error("view target did not point camera and FOV at the target");
+        if (rd("btnFabFov").textContent !== "對準")
+          throw Error("map control must offer a visible target alignment action");
+      } finally {
+        targetLat = saved.lat; targetLon = saved.lon; targetElev = saved.elev;
+        hasTarget = saved.hasTarget; targetGeoMetrics = saved.metrics; aimName = saved.name;
+        rd("camAzSlider").value = saved.az;
+        map.setView(saved.center, saved.zoom, { animate: false });
+        syncLayerCheckboxesUI();
+        updateAll(true);
+        readTab(saved.view);
+      }
+    });
+    console.log("PASS: target auto-aim and visible re-aim control");
     await p.evaluate(()=>{
       localStorage.removeItem("tw_outlook_week_v1");
       const original=window.setInterval;
