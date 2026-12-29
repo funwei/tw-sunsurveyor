@@ -21,6 +21,15 @@ function getProAstroSvg(type, moonIllum = 50, isWaxing = true) {
   return `<svg width="32" height="32" viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" fill="#170f2e" stroke="#c084fc" stroke-width="2"/><ellipse cx="16" cy="16" rx="10" ry="4.5" transform="rotate(-35 16 16)" fill="#a855f7" opacity="0.6"/><ellipse cx="16" cy="16" rx="6.5" ry="2.8" transform="rotate(-35 16 16)" fill="#f0abfc"/><path d="M16 7 L17.3 14.7 L25 16 L17.3 17.3 L16 25 L14.7 17.3 L7 16 L14.7 14.7 Z" fill="#ffffff"/></svg>`;
 }
 
+function buildMoonEventRays(events, prefs) {
+  return [[events?.rise, "月出", prefs.moonrise], [events?.set, "月落", prefs.moonset]]
+    .filter(([event, , enabled]) => enabled && event && Number.isFinite(event.az))
+    .map(([event, label]) => ({
+      type: "moon", az: event.az, color: "#7dd3fc",
+      label: label + " " + event.time, dash: "4,5",
+    }));
+}
+
 function updateMapOverlays(sun, moon, gc, sunRS) {
   if (!map || !overlayGroup) return;
   overlayGroup.clearLayers();
@@ -92,40 +101,36 @@ function updateMapOverlays(sun, moon, gc, sunRS) {
   }
 
   const raysToDraw = [];
-  const showCloudLightPath =
-    forecastCloudOverlayActive && visualMode === "map" && mapContentMode === "spot";
-  if (showSpotLines && (layerPrefs.sunrise || showCloudLightPath) && sunRS.rise)
+  if (showSpotLines && layerPrefs.sunrise && sunRS.rise)
     raysToDraw.push({
       type: "sunrise",
       az: sunRS.rise.az,
       color: "#facc15",
-      label: `${sunRS.rise.time}`,
+      label: `日出 ${sunRS.rise.time}`,
       dash: null,
     });
-  if (showSpotLines && (layerPrefs.sunset || showCloudLightPath) && sunRS.set)
+  if (showSpotLines && layerPrefs.sunset && sunRS.set)
     raysToDraw.push({
       type: "sunset",
       az: sunRS.set.az,
       color: "#f43f5e",
-      label: `${sunRS.set.time}`,
+      label: `日落 ${sunRS.set.time}`,
       dash: null,
     });
-  if(showSpotLines&&layerPrefs.moonEvents){
+  if(showSpotLines&&(layerPrefs.moonrise||layerPrefs.moonset)){
     const events=ensureDailyAstroCache(planner.date).moonRS;
-    for(const [event,label] of [[events.rise,"月升"],[events.set,"月落"]]){
-      if(event)raysToDraw.push({type:"moon",az:event.az,color:"#7dd3fc",label:label+" "+event.time,dash:"4,5"});
-    }
+    raysToDraw.push(...buildMoonEventRays(events, layerPrefs));
   }
   const readout=document.getElementById("astroLayerReadout");
   if(readout)readout.textContent=[["太陽",sun],["月亮",moon],["銀心",gc]]
     .map(([name,p])=>Number.isFinite(p?.az)&&Number.isFinite(p?.alt)?
       name+" "+p.az.toFixed(0)+"° / "+p.alt.toFixed(0)+"°":name+" —").join(" · ")+"（方位／仰角）";
-  if (showSpotLines && (layerPrefs.sun || showCloudLightPath))
+  if (showSpotLines && layerPrefs.sun)
     raysToDraw.push({
       type: "sun",
       az: sun.az,
       color: "#fbbf24",
-      label: `${sun.az.toFixed(0)}°/${sun.alt.toFixed(0)}°`,
+      label: `太陽 ${sun.az.toFixed(0)}°/${sun.alt.toFixed(0)}°`,
       dash: null,
     });
   if (showSpotLines && layerPrefs.moon)
@@ -133,7 +138,7 @@ function updateMapOverlays(sun, moon, gc, sunRS) {
       type: "moon",
       az: moon.az,
       color: "#38bdf8",
-      label: `${moon.az.toFixed(0)}°/${moon.alt.toFixed(0)}°`,
+      label: `月亮 ${moon.az.toFixed(0)}°/${moon.alt.toFixed(0)}°`,
       dash: null,
     });
   if (showSpotLines && layerPrefs.milkyway)

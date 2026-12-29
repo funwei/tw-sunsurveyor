@@ -184,8 +184,8 @@ function toggleLayerPopover(ev) {
 
 // Presets affect only astronomical map overlays.
 const astroLayerGroups={
-  all:["sunrise","sunset","moonEvents","sun","moon","milkyway"],
-  events:["sunrise","sunset","moonEvents"],sun:["sun"],moon:["moon"],galaxy:["milkyway"],off:[]
+  all:["sunrise","sunset","moonrise","moonset","sun","moon","milkyway"],
+  events:["sunrise","sunset","moonrise","moonset"],sun:["sun"],moon:["moon"],galaxy:["milkyway"],off:[]
 };
 function astroLayerPresetValue(){
   const all=astroLayerGroups.all;

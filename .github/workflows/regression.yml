@@ -22,6 +22,7 @@ jobs:
           node-version: '22'
       - run: node tests/local-camera-catalog.test.cjs
       - run: node --test tests/astro-pin.test.cjs
+      - run: node --test tests/map-events.test.cjs
       - run: node tests/smoke.cjs
       - run: node docs/research/fire-shadow.test.cjs
       - run: node --test docs/research/fire-cloud-v2.test.cjs
