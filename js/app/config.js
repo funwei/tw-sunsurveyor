@@ -30,6 +30,8 @@ let layerPrefs = {
   sunset: true,
   sun: true,
   moon: true,
+  moonrise: false,
+  moonset: false,
   milkyway: false,
   wind: true,
   spots: true,
@@ -40,6 +42,10 @@ try {
   const savedPrefs = JSON.parse(localStorage.getItem(STORAGE_KEY_LAYERS) || "null");
   if (savedPrefs && typeof savedPrefs === "object") {
     layerPrefs = { ...layerPrefs, ...savedPrefs };
+    if (typeof savedPrefs.moonEvents === "boolean") {
+      if (!("moonrise" in savedPrefs)) layerPrefs.moonrise = savedPrefs.moonEvents;
+      if (!("moonset" in savedPrefs)) layerPrefs.moonset = savedPrefs.moonEvents;
+    }
   }
 } catch (e) {}
 if (layerPrefs.defaultsVersion !== 2) {

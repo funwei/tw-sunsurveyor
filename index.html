@@ -6,9 +6,9 @@
   <title>TW-SunSurveyor Pro｜台灣風景與天文光路規劃儀</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
-  <link rel="stylesheet" href="./css/base.css?v=20261228pin">
+  <link rel="stylesheet" href="./css/base.css?v=20261229eventtoggles">
 <link rel="stylesheet" href="./css/mobile-reader.css?v=20261226beta32b">
-<link rel="stylesheet" href="./css/overlays.css?v=20261220cctv"><link rel="stylesheet" href="./css/outlook.css?v=20261228direct"><link rel="stylesheet" href="./css/map-controls.css?v=20261229quickaim">
+<link rel="stylesheet" href="./css/overlays.css?v=20261220cctv"><link rel="stylesheet" href="./css/outlook.css?v=20261228direct"><link rel="stylesheet" href="./css/map-controls.css?v=20261229eventtoggles">
 <link rel="stylesheet" href="./css/scenic-cameras.css?v=20261226scene4"></head>
 <body class="mobile-tab-map spot-map-wide">
 
@@ -510,9 +510,10 @@
       <label class="layer-chk-row"><input type="checkbox" data-layer-key="target" checked onchange="onLayerToggleChange(this)"><span class="layer-dot" style="background:#10b981"></span>目標物對齊線</label>
       <label class="layer-chk-row"><input type="checkbox" data-layer-key="sunrise" checked onchange="onLayerToggleChange(this)"><span class="layer-dot" style="background:#facc15"></span>日出方位線</label>
       <label class="layer-chk-row"><input type="checkbox" data-layer-key="sunset" checked onchange="onLayerToggleChange(this)"><span class="layer-dot" style="background:#f43f5e"></span>日落方位線</label>
-      <label class="layer-chk-row"><input type="checkbox" data-layer-key="sun" checked onchange="onLayerToggleChange(this)"><span class="layer-dot" style="background:#fb923c"></span>即時太陽方位</label>
-      <label class="layer-chk-row"><input type="checkbox" data-layer-key="moon" checked onchange="onLayerToggleChange(this)"><span class="layer-dot" style="background:#38bdf8"></span>即時月亮方位與月相</label>
-      <label class="layer-chk-row"><input type="checkbox" data-layer-key="moonEvents" onchange="onLayerToggleChange(this)"><span class="layer-dot" style="background:#7dd3fc"></span>月升／月落方位線</label>
+      <label class="layer-chk-row"><input type="checkbox" data-layer-key="sun" checked onchange="onLayerToggleChange(this)"><span class="layer-dot" style="background:#fb923c"></span>所選時間太陽方位</label>
+      <label class="layer-chk-row"><input type="checkbox" data-layer-key="moon" checked onchange="onLayerToggleChange(this)"><span class="layer-dot" style="background:#38bdf8"></span>所選時間月亮方位與月相</label>
+      <label class="layer-chk-row"><input type="checkbox" data-layer-key="moonrise" onchange="onLayerToggleChange(this)"><span class="layer-dot" style="background:#7dd3fc"></span>月出方位線</label>
+      <label class="layer-chk-row"><input type="checkbox" data-layer-key="moonset" onchange="onLayerToggleChange(this)"><span class="layer-dot" style="background:#7dd3fc"></span>月落方位線</label>
       <label class="layer-chk-row"><input type="checkbox" data-layer-key="milkyway" onchange="onLayerToggleChange(this)"><span class="layer-dot" style="background:#c084fc"></span>銀河核心方位</label>
       <label class="layer-chk-row"><input type="checkbox" data-layer-key="spots" checked onchange="onLayerToggleChange(this)"><span class="layer-dot" style="background:#f59e0b"></span>機位條件分數標記</label>
       <label class="layer-chk-row"><input type="checkbox" data-layer-key="cctv" onchange="onLayerToggleChange(this)"><span class="layer-dot" style="background:#60a5fa"></span>📹 即時監視器 (CCTV)</label>
@@ -780,9 +781,9 @@
 </div>
 
 <script src="./js/data/spots.js?v=20261220mountains"></script>
-<script src="./js/app/custom-spots.js?v=20261220spotguard"></script>
-<script src="./js/app/config.js?v=20261220spotguard"></script>
-<script src="./js/ui/common.js?v=20261229quickaim"></script>
+<script src="./js/app/custom-spots.js?v=20261229eventtoggles"></script>
+<script src="./js/app/config.js?v=20261229eventtoggles"></script>
+<script src="./js/ui/common.js?v=20261229eventtoggles"></script>
 <script src="./js/state.js?v=20261222targethour"></script>
 <script src="./js/api/forecast-schema.js?v=20261221ifsday"></script>
 <script src="./js/api/cache.js?v=20261221ifsday"></script>
@@ -797,7 +798,7 @@
 <script src="./js/ui/tide.js?v=20261220tidemoon"></script>
 <script src="./js/ui/marine.js?v=20261220marine"></script>
 <script src="./js/map/core.js?v=20261229aimtarget"></script>
-<script src="./js/map/light.js?v=20261228pin"></script>
+<script src="./js/map/light.js?v=20261229eventtoggles"></script>
 <script src="./js/map/clouds.js?v=20261226beta32"></script>
 <script src="./js/map/wind.js?v=20261229arrows"></script>
 <script src="./js/map/astronomy.js?v=20261219ui"></script>
