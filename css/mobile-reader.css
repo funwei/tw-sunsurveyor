@@ -114,3 +114,13 @@ body.reader-map-folded[data-view]:not([data-view=map]) .visual-stage{display:non
 .split-metrics div{padding-top:2px;line-height:1.2}
 .split-metrics b{line-height:1.2}
 }
+
+.spot-picker-trigger{display:block;width:100%;min-height:48px;text-align:left;padding:10px 14px;border:1px solid #347b80;border-radius:12px;background:#12383d;color:#a5f3e5;font:inherit;font-weight:650;cursor:pointer}
+.spot-picker-dialog{width:min(440px,calc(100vw - 24px));max-height:80dvh;padding:16px;background:#102238;color:#e2e8f0;border:1px solid #40566b;border-radius:16px}
+.spot-picker-dialog::backdrop{background:#0009}
+.spot-picker-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.spot-picker-head button,.spot-picker-list button{min-height:44px;background:#192f46;color:#e2e8f0;border:1px solid #36516a;border-radius:8px;padding:8px 12px;font:inherit;cursor:pointer}
+#spotPickerSearch{width:100%;box-sizing:border-box;min-height:44px;margin-bottom:8px}
+.spot-picker-list{max-height:52dvh;overflow:auto;overscroll-behavior:contain;margin-bottom:10px}
+.spot-picker-list button{display:block;width:100%;text-align:left;margin:4px 0}
+.spot-picker-group{color:#8fd6d1;font-weight:650;padding:8px 0 2px}

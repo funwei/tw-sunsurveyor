@@ -1183,6 +1183,20 @@ function readMapSearchInput(value) {
   return { query: urlQuery || pathName, url };
 }
 
+// Local suggestions are available without a network request or opening the keyboard.
+function previewMapSpots() {
+  const input = document.getElementById("mapSearchInput");
+  const query = input.value.trim().toLocaleLowerCase();
+  const status = document.getElementById("mapSearchStatus");
+  const groups = [["收藏", customSpots], ["台灣機位", TAIWAN_SPOTS]];
+  lastMapCandidates = groups.flatMap(([sourceTag, spots]) => spots
+    .filter(s => (s.name || "").toLocaleLowerCase().includes(query))
+    .map(s => ({ sourceTag, title: s.name, detail: formatSpotElevation(s.elev),
+      lat: s.lat, lon: s.lon, elev: s.elev, az: s.az ?? null })));
+  status.textContent = query ? "" : "選擇機位，或輸入地名搜尋";
+  renderCandidateDropdown("mapSearchResults", lastMapCandidates, "selectMapSearchCandidate", "closeMapSearchDropdown");
+}
+
 function closeMapSearchDropdown() {
   document.getElementById("mapSearchResults").style.display = "none";
 }
@@ -1206,7 +1220,8 @@ async function selectMapSearchCandidate(index) {
   const item = lastMapCandidates[index];
   if (!item) return;
   closeMapSearchDropdown();
-  await placeMapSearchResult(item, mapClickMode);
+  const isSpot = ["收藏", "台灣機位", "⭐ 收藏", "🏔️ 內建"].includes(item.sourceTag);
+  await placeMapSearchResult(item, isSpot ? "spot" : mapClickMode);
 }
 
 async function submitMapSearch(event) {
@@ -1315,6 +1330,33 @@ function rebuildSpotSelect(selectedVal) {
   sel.innerHTML = htmlOpt;
   if (selectedVal) sel.value = selectedVal;
   document.getElementById("customSpotCountTag").textContent = `已收藏 ${customSpots.length} 處`;
+}
+
+function openSpotPicker() {
+  rd("spotPickerSearch").value="";
+  renderSpotPicker();
+  rd("spotPickerDialog").showModal();
+}
+function renderSpotPicker() {
+  const query=rd("spotPickerSearch").value.trim().toLocaleLowerCase();
+  const list=rd("spotPickerList");
+  list.replaceChildren();
+  for (const [title,prefix,spots] of [["我的收藏","custom",customSpots],["台灣機位","builtin",TAIWAN_SPOTS]]) {
+    const matches=spots.map((spot,index)=>({spot,index})).filter(({spot})=>spot.name.toLocaleLowerCase().includes(query));
+    if (!matches.length) continue;
+    const heading=document.createElement("div");heading.className="spot-picker-group";heading.textContent=title;list.append(heading);
+    for (const {spot,index} of matches) {
+      const button=document.createElement("button");button.type="button";
+      button.textContent=spot.name;
+      button.addEventListener("click",()=>{
+        rd("spotSelect").value=prefix+":"+index;
+        rd("spotPickerDialog").close();
+        selectSpotFromDropdown();
+      });
+      list.append(button);
+    }
+  }
+  if (!list.children.length) list.textContent="沒有符合的機位";
 }
 
 async function selectSpotFromDropdown() {

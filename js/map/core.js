@@ -267,7 +267,7 @@ function toggleMapPanel(which){
   rd(button).setAttribute("aria-expanded","true");
   rd(panel).hidden=false;
   rd("visualStage").dataset.panel=which;
-  if(which==="search")rd("mapSearchInput").focus();
+  if(which==="search")previewMapSpots();
 }
 
 function syncMapActions(){
