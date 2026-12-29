@@ -1183,6 +1183,20 @@ function readMapSearchInput(value) {
   return { query: urlQuery || pathName, url };
 }
 
+// Local suggestions are available without a network request or opening the keyboard.
+function previewMapSpots() {
+  const input = document.getElementById("mapSearchInput");
+  const query = input.value.trim().toLocaleLowerCase();
+  const status = document.getElementById("mapSearchStatus");
+  const groups = [["收藏", customSpots], ["台灣機位", TAIWAN_SPOTS]];
+  lastMapCandidates = groups.flatMap(([sourceTag, spots]) => spots
+    .filter(s => (s.name || "").toLocaleLowerCase().includes(query))
+    .map(s => ({ sourceTag, title: s.name, detail: formatSpotElevation(s.elev),
+      lat: s.lat, lon: s.lon, elev: s.elev, az: s.az ?? null })));
+  status.textContent = query ? "" : "選擇機位，或輸入地名搜尋";
+  renderCandidateDropdown("mapSearchResults", lastMapCandidates, "selectMapSearchCandidate", "closeMapSearchDropdown");
+}
+
 function closeMapSearchDropdown() {
   document.getElementById("mapSearchResults").style.display = "none";
 }

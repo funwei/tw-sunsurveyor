@@ -421,8 +421,8 @@
       <div id="mapSearchDock" hidden class="map-search-dock">
         <div class="map-search-panel">
           <form class="map-search-row" onsubmit="submitMapSearch(event)">
-            <input id="mapSearchInput" type="search" aria-label="搜尋地名、座標或 Google Maps 連結"
-                   placeholder="地名或座標" autocomplete="off" enterkeyhint="search">
+            <input id="mapSearchInput" type="search" aria-label="搜尋機位、地名、座標或 Google Maps 連結"
+                   placeholder="搜尋機位、地名或座標" autocomplete="off" enterkeyhint="search" oninput="previewMapSpots()">
             <button class="btn-tool primary" type="submit">搜尋</button>
             <button class="btn-tool" type="button" onclick="navigateToSpot()" aria-label="導航到目前機位">導航</button>
           </form>
