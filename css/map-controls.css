@@ -139,8 +139,8 @@ body[data-view]:not([data-view=map]) #visualStage{container-type:inline-size}
 .cloud-legacy-select { display:none !important; }
 .cloud-map-picker { pointer-events:auto; width:min(100%,440px); display:grid; gap:7px; padding:10px; margin-top:6px; border:1px solid #43566e; border-radius:12px; background:#102236; color:#f1f5f9; box-sizing:border-box; }
 .cloud-map-picker[hidden], .cloud-map-picker [hidden] { display:none !important; }
-.cloud-picker-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; }
-.cloud-map-picker #closeMapCloud { min-height:32px; padding:3px 10px; }
+.cloud-picker-heading { display:flex; align-items:center; justify-content:flex-start; gap:8px; }
+.cloud-map-picker #closeMapCloud { min-height:44px; min-width:60px; padding:3px 10px; }
 .cloud-map-picker small { font-size:11px; }
 .cloud-map-picker .cloud-options { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:5px; }
 .cloud-map-picker button { min-height:40px; padding:5px; color:#e2e8f0; background:#17263a; border:1px solid #43566e; border-radius:9px; font:inherit; cursor:pointer; }
