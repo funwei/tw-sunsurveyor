@@ -375,45 +375,67 @@ function renderWeatherGrid(field, stamp) {
 
 function renderCloudCoverageGrid(field, stamp, size, key) {
   const points = field.modelPoints || [];
+  const samples = [];
+  for (let i = 0; i < field.hourly.length; i++) {
+    const hourly = field.hourly[i];
+    const index = hourly?.time?.indexOf(stamp) ?? -1;
+    const value = hourly?.[selectedCloudField]?.[index];
+    const point = points[i];
+    if (!Number.isFinite(value) || value < 0 || value > 100 ||
+        !Number.isFinite(point?.lat) || !Number.isFinite(point?.lon)) continue;
+    const p = map.latLngToContainerPoint([point.lat, point.lon]);
+    samples.push({ x:p.x, y:p.y, value });
+  }
   const ratio = Math.min(2, window.devicePixelRatio || 1);
   weatherGridCanvas.width = Math.round(size.x * ratio);
   weatherGridCanvas.height = Math.round(size.y * ratio);
   weatherGridCtx.setTransform(ratio, 0, 0, ratio, 0, 0);
-  let drawn = 0;
-  for (let i = 0; i < field.hourly.length; i++) {
-    const hourly = field.hourly[i];
-    const index = hourly?.time?.indexOf(stamp) ?? -1;
-    const cloud = hourly?.[selectedCloudField]?.[index];
-    const point = points[i];
-    if (
-      !Number.isFinite(cloud) ||
-      cloud < 0 ||
-      cloud > 100 ||
-      !Number.isFinite(point?.lat) ||
-      !Number.isFinite(point?.lon)
-    )
-      continue;
-    const pixel = map.latLngToContainerPoint([point.lat, point.lon]);
-    if (pixel.x < -24 || pixel.x > size.x + 24 || pixel.y < -24 || pixel.y > size.y + 24) continue;
-    const color = cloud < 25 ? "#38bdf8" : cloud < 50 ? "#22d3ee" : cloud < 75 ? "#fbbf24" : "#f8fafc";
-    const radius = 17;
-    weatherGridCtx.beginPath();
-    weatherGridCtx.fillStyle = "rgba(8,18,36,.88)";
-    weatherGridCtx.strokeStyle = color;
-    weatherGridCtx.lineWidth = 2;
-    weatherGridCtx.arc(pixel.x, pixel.y, radius, 0, Math.PI * 2);
-    weatherGridCtx.fill();
-    weatherGridCtx.stroke();
-    weatherGridCtx.fillStyle = "#fff";
-    weatherGridCtx.font = "700 11px system-ui,sans-serif";
-    weatherGridCtx.textAlign = "center";
-    weatherGridCtx.textBaseline = "middle";
-    weatherGridCtx.fillText(Math.round(cloud) + "%", pixel.x, pixel.y);
-    drawn++;
+  if (samples.length < 3 || size.x <= 0 || size.y <= 0) {
+    weatherGridKey = key;
+    return 0;
   }
+  // Interpolate only near available forecast samples. This is a model
+  // visualization, and does not imply satellite resolution.
+  const spacing = samples.map((p, i) => Math.min(...samples
+    .filter((_, j) => i !== j)
+    .map(q => Math.hypot(p.x-q.x, p.y-q.y)))).filter(v => v > 0);
+  if (!spacing.length) { weatherGridKey = key; return 0; }
+  spacing.sort((a,b) => a-b);
+  const radius = spacing[Math.floor(spacing.length/2)] * 1.8;
+  const w = Math.max(1, Math.ceil(size.x / 8));
+  const h = Math.max(1, Math.ceil(size.y / 8));
+  const buffer = document.createElement("canvas");
+  buffer.width = w; buffer.height = h;
+  const ctx = buffer.getContext("2d");
+  const image = ctx.createImageData(w, h);
+  const stops = [[0,35,150,200],[25,32,193,178],[50,232,193,65],
+                 [75,239,115,65],[100,208,65,140]];
+  for (let y=0; y<h; y++) for (let x=0; x<w; x++) {
+    const px=(x+.5)*size.x/w, py=(y+.5)*size.y/h;
+    let sum=0, weights=0, nearest=Infinity;
+    for (const p of samples) {
+      const d=Math.hypot(px-p.x,py-p.y);
+      nearest=Math.min(nearest,d);
+      if (d >= radius) continue;
+      const weight=(1-d/radius)**2 / Math.max(1,d*d);
+      sum+=weight*p.value; weights+=weight;
+    }
+    if (!weights || nearest > radius) continue;
+    const v=sum/weights;
+    let n=0;
+    while (n<stops.length-2 && v>stops[n+1][0]) n++;
+    const a=stops[n], b=stops[n+1], t=(v-a[0])/(b[0]-a[0]);
+    const k=(y*w+x)*4;
+    for(let c=1;c<=3;c++) image.data[k+c-1]=Math.round(a[c]+t*(b[c]-a[c]));
+    image.data[k+3]=Math.round(115*Math.min(1, Math.max(0,(radius-nearest)/(radius*.35))));
+  }
+  ctx.putImageData(image,0,0);
+  weatherGridCtx.imageSmoothingEnabled = true;
+  weatherGridCtx.drawImage(buffer,0,0,size.x,size.y);
   weatherGridKey = key;
-  return drawn;
+  return samples.length;
 }
+
 function syncWeatherGrid() {
   if (!regionalWindView?.field) return;
   renderWeatherGrid(regionalWindView.field, regionalWindView.stamp);
