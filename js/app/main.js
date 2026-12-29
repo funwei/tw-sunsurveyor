@@ -1317,6 +1317,33 @@ function rebuildSpotSelect(selectedVal) {
   document.getElementById("customSpotCountTag").textContent = `已收藏 ${customSpots.length} 處`;
 }
 
+function openSpotPicker() {
+  rd("spotPickerSearch").value="";
+  renderSpotPicker();
+  rd("spotPickerDialog").showModal();
+}
+function renderSpotPicker() {
+  const query=rd("spotPickerSearch").value.trim().toLocaleLowerCase();
+  const list=rd("spotPickerList");
+  list.replaceChildren();
+  for (const [title,prefix,spots] of [["我的收藏","custom",customSpots],["台灣機位","builtin",TAIWAN_SPOTS]]) {
+    const matches=spots.map((spot,index)=>({spot,index})).filter(({spot})=>spot.name.toLocaleLowerCase().includes(query));
+    if (!matches.length) continue;
+    const heading=document.createElement("div");heading.className="spot-picker-group";heading.textContent=title;list.append(heading);
+    for (const {spot,index} of matches) {
+      const button=document.createElement("button");button.type="button";
+      button.textContent=spot.name;
+      button.addEventListener("click",()=>{
+        rd("spotSelect").value=prefix+":"+index;
+        rd("spotPickerDialog").close();
+        selectSpotFromDropdown();
+      });
+      list.append(button);
+    }
+  }
+  if (!list.children.length) list.textContent="沒有符合的機位";
+}
+
 async function selectSpotFromDropdown() {
   const select = document.getElementById("spotSelect");
   const value = select.value;
