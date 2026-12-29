@@ -213,7 +213,6 @@ function showReading(cacheOnly=false){
  updateCwaObservationSummary();
  if(cacheOnly)renderCwaTownCache(date,clock);else updateTownNow(date,clock);
  renderTidePanel();
- renderMarinePanel();
  // Hourly/weekly forecasts are immutable snapshots replaced on refresh.
  // Preserve the existing nodes (and touch/scroll state) for minute scrubs.
  // Date, hour selection, acquisition, Taiwan midnight and expiry all invalidate
@@ -251,7 +250,7 @@ function refreshReadingTime(){
  if(document.hidden)return;
  renderCompactWeather(currentWxData,planner.date,planner.clock);
  const refreshCompare=spotWeekCache.size&&(document.body.dataset.view==="photo"||spotCompareMarkersVisible);
- if(!currentWxData){if(refreshCompare)renderSpotComparePanel();renderCwaNearestStations();renderCwaTownCache();if(typeof renderTidePanel==="function")renderTidePanel();if(typeof renderMarinePanel==="function")renderMarinePanel();return}
+ if(!currentWxData){if(refreshCompare)renderSpotComparePanel();renderCwaNearestStations();renderCwaTownCache();if(typeof renderTidePanel==="function")renderTidePanel();return}
  if(!freshForecast(currentWxData) || (remoteWxData && !freshForecast(remoteWxData)))renderHourlyWeather(true);
  else showReading(true); // Rebuild the seven-day calendar after Taiwan midnight, without network requests.
  const target=rd("homeLight");
@@ -259,7 +258,6 @@ function refreshReadingTime(){
  renderCwaNearestStations();
  renderCwaTownCache();
  if(typeof renderTidePanel==="function")renderTidePanel();
- if(typeof renderMarinePanel==="function")renderMarinePanel();
  renderMoonlessCalendar();
 }
 document.addEventListener("visibilitychange",refreshReadingTime);

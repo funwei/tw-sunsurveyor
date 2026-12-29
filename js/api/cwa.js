@@ -116,7 +116,7 @@ async function loadCwaWeekForecast(spot, signal, force = false) {
   if (signal.aborted || epoch !== stationEpoch) return;
   const { id, county, town } = district;
   for (const [other, job] of cwaPending)
-    if (other.startsWith("F-D0047-") && other !== id && other !== MARINE_DATASET) job.controller.abort();
+    if (other.startsWith("F-D0047-") && other !== id) job.controller.abort();
   let entry = weeks.get(id);
   if (force || cwaPending.has(id) || !entry || Date.now() >= entry.expires) {
     const requestedAt = Date.now();
@@ -237,10 +237,10 @@ async function requestCwa(id, controller) {
     const json = await response.json();
     controller.signal.throwIfAborted();
     if (String(json?.success) === "false" ||
-        [TIDE_DATASET,MARINE_DATASET].includes(id) && !(json?.success===true||json?.success==="true")) throw Error("CWA 拒絕查詢");
+        id === TIDE_DATASET && !(json?.success===true||json?.success==="true")) throw Error("CWA 拒絕查詢");
     const rec = json?.records,
       groups = rec?.Locations || rec?.locations;
-    const list = id === TIDE_DATASET ? normalizeTideDataset(rec) : id===MARINE_DATASET ? normalizeMarineDataset(rec) : id.startsWith("O-")
+    const list = id === TIDE_DATASET ? normalizeTideDataset(rec) : id.startsWith("O-")
       ? rec?.Station || rec?.station
       : Array.isArray(groups)
         ? groups.flatMap((g) =>

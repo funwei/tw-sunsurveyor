@@ -1462,7 +1462,7 @@ function confirmSpotImport(){
 function refreshNetworkState(){
   isBrowserOnline=navigator.onLine;
   updateDataModeBanner();renderHourlyWeather(true);renderCwaNearestStations();
-  renderTidePanel();renderMarinePanel();renderAdvancedWeatherPanel();renderPrivateStatusButton();
+  renderTidePanel();renderAdvancedWeatherPanel();renderPrivateStatusButton();
   renderCwaTownCache();
 }
 window.addEventListener("online",refreshNetworkState);

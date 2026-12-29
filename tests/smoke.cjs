@@ -48,7 +48,7 @@ console.log('PASS: mobile map defaults folded and explicit preference wins');
  const document={body:{dataset:{view:"weather"}},addEventListener(){},getElementById(id){if(!nodes.has(id))nodes.set(id,{style:{},firstElementChild:{insertAdjacentHTML(){}},querySelector(){return null}});return nodes.get(id)}};
  const window={},setInterval=()=>{},planner={date:"2026-06-01",clock:"03:00",spot:{label:"test",lat:25,lon:121}},isBrowserOnline=true,lastWxErrorMsg="";
  let currentWxData=null;
- const freshForecast=w=>!!w?.fresh,renderSpotComparePanel=()=>{},renderMoonlessCalendar=()=>{},renderAdvancedWeatherPanel=()=>{},ensureDailyAstroCache=()=>({sunRS:{}}),getSunPosition=()=>({alt:-20}),getMoonPosition=()=>({illum:0,isWaxing:true}),escapeHtmlStr=s=>s,updateCwaObservationSummary=()=>{},renderCwaTownCache=()=>{},renderTidePanel=()=>{},renderMarinePanel=()=>{},renderParkingPanel=()=>{};
+ const freshForecast=w=>!!w?.fresh,renderSpotComparePanel=()=>{},renderMoonlessCalendar=()=>{},renderAdvancedWeatherPanel=()=>{},ensureDailyAstroCache=()=>({sunRS:{}}),getSunPosition=()=>({alt:-20}),getMoonPosition=()=>({illum:0,isWaxing:true}),escapeHtmlStr=s=>s,updateCwaObservationSummary=()=>{},renderCwaTownCache=()=>{},renderTidePanel=()=>{},renderParkingPanel=()=>{};
  `,readerCtx);
  vm.runInContext(src('js/ui/common.js'),readerCtx);
  vm.runInContext(src('js/api/forecast-schema.js'),readerCtx);
@@ -215,8 +215,6 @@ require("node:child_process").execFileSync(process.execPath,["--test","tests/wea
 // Light-path direction, complete distance samples and valid cloud ranges.
 require("node:child_process").execFileSync(process.execPath,["--test","tests/light-path.test.cjs"],{stdio:"inherit"});
 
-// Marine forecast: official point samples, strict time, units and location.
-require("node:child_process").execFileSync(process.execPath,["--test","tests/marine.test.cjs"],{stdio:"inherit"});
 
 // Optional aerosol (AOD) alignment and haze penalty; missing AOD must not change scores.
 require("node:child_process").execFileSync(process.execPath,["--test","tests/aerosol.test.cjs"],{stdio:"inherit"});
