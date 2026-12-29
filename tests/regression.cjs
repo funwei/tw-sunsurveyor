@@ -1479,7 +1479,7 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
     await p.evaluate(() => {
       const saved = {
         lat: targetLat, lon: targetLon, elev: targetElev, hasTarget,
-        metrics: targetGeoMetrics, name: aimName, az: rd("camAzSlider").value,
+        metrics: targetGeoMetrics, name: aimName, az: rd("camAzSlider").value, view: document.body.dataset.view,
         center: map.getCenter(), zoom: map.getZoom(),
       };
       try {
@@ -1500,6 +1500,7 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
         map.setView(saved.center, saved.zoom, { animate: false });
         syncLayerCheckboxesUI();
         updateAll(true);
+        readTab(saved.view);
       }
     });
     console.log("PASS: target auto-aim and visible re-aim control");
