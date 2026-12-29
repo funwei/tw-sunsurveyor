@@ -8,7 +8,7 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   <link rel="stylesheet" href="./css/base.css?v=20261229eventtoggles">
 <link rel="stylesheet" href="./css/mobile-reader.css?v=20261226beta32b">
-<link rel="stylesheet" href="./css/overlays.css?v=20261220cctv"><link rel="stylesheet" href="./css/outlook.css?v=20261228direct"><link rel="stylesheet" href="./css/map-controls.css?v=20261229eventtoggles">
+<link rel="stylesheet" href="./css/overlays.css?v=20261220cctv"><link rel="stylesheet" href="./css/outlook.css?v=20261228direct"><link rel="stylesheet" href="./css/map-controls.css?v=20261229float">
 <link rel="stylesheet" href="./css/scenic-cameras.css?v=20261226scene4"></head>
 <body class="mobile-tab-map spot-map-wide">
 
@@ -432,6 +432,9 @@
       <div class="map-tools-drawer" id="mapToolsDrawer">
 
         <div class="map-tools-body">
+          <div class="map-tool-row">
+            <button type="button" class="readerBtn" id="baseQuickToggle" onclick="toggleStreetSatellite()">衛星</button>
+          </div>
           <button type="button" class="readerBtn" onclick="openSaveSpotModal()">收藏目前機位</button>
           <button type="button" id="spotAstro" class="readerBtn" onclick="readTab('astro'); rd('mapAstroLegend').open=true">天體方位與仰角 ↗</button>
           <div class="map-tool-row" aria-label="拍攝題材與視圖">
@@ -442,7 +445,7 @@
             </div>
             <div class="mode-switch-group">
               <button id="btnModeMap" class="mode-btn active" onclick="switchVisualMode('map')">🗺️ 地圖</button>
-              <button id="btnModeRadar" class="mode-btn" onclick="switchVisualMode('radar')">🧭 羅盤</button>
+              <button id="btnModeRadar" class="mode-btn" aria-pressed="false" onclick="toggleCompassOverlay()">🧭 羅盤浮層</button>
             </div>
           </div>
         </div>
@@ -543,6 +546,10 @@
     <canvas id="weatherGridCanvas" aria-hidden="true"></canvas>
     <canvas id="regionalWindCanvas" aria-hidden="true"></canvas>
     <canvas id="radarCanvas"></canvas>
+    <section id="compassOverlay" hidden aria-label="天文羅盤浮層">
+      <div class="compass-overlay-head"><strong>天文羅盤</strong><button type="button" onclick="toggleCompassOverlay()" aria-label="關閉羅盤">✕</button></div>
+      <canvas id="compassOverlayCanvas" aria-label="太陽、月亮與銀心方位"></canvas>
+    </section>
   </div>
 </div>
 
@@ -782,7 +789,7 @@
 
 <script src="./js/data/spots.js?v=20261220mountains"></script>
 <script src="./js/app/custom-spots.js?v=20261229eventtoggles"></script>
-<script src="./js/app/config.js?v=20261229eventtoggles"></script>
+<script src="./js/app/config.js?v=20261229float"></script>
 <script src="./js/ui/common.js?v=20261229eventtoggles"></script>
 <script src="./js/state.js?v=20261222targethour"></script>
 <script src="./js/api/forecast-schema.js?v=20261221ifsday"></script>
@@ -797,7 +804,7 @@
 <script src="./js/ui/cwa.js?v=20261228mobileclear"></script>
 <script src="./js/ui/tide.js?v=20261220tidemoon"></script>
 <script src="./js/ui/marine.js?v=20261220marine"></script>
-<script src="./js/map/core.js?v=20261229aimtarget"></script>
+<script src="./js/map/core.js?v=20261229float"></script>
 <script src="./js/map/light.js?v=20261229eventtoggles"></script>
 <script src="./js/map/clouds.js?v=20261226beta32"></script>
 <script src="./js/map/wind.js?v=20261229arrows"></script>
@@ -854,7 +861,7 @@
 <script src="./js/photo/outlook-data.js?v=20261228buttons"></script>
 <script src="./js/data/outlines.js?v=20261219ui"></script>
 <script src="./js/ui/outlook.js?v=20261228buttons"></script>
-<script src="./js/app/main.js?v=20261228save"></script>
+<script src="./js/app/main.js?v=20261229float"></script>
 <script src="./js/photo/star-chart.js?v=1"></script>
 <script src="./js/ui/star-chart.js?v=1"></script>
 <script src="./js/ui/star-outlook-summary.js?v=20261228action2"></script>

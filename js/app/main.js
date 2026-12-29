@@ -855,52 +855,55 @@ const canvas = document.getElementById("radarCanvas");
 const ctx = canvas.getContext("2d");
 
 function drawRadarCanvas(sun, moon, gc, sunRS, moonRS, sunTrack, gcTrack) {
-  if (visualMode !== "radar") return;
-  const stage = document.getElementById("visualStage");
+  if (visualMode !== "radar" && !compassOverlayOpen) return;
+  const floating = visualMode === "map" && compassOverlayOpen;
+  const surface = document.getElementById(floating ? "compassOverlayCanvas" : "radarCanvas");
+  const context = surface.getContext("2d");
+  const stage = document.getElementById(floating ? "compassOverlayCanvas" : "visualStage");
   const dpr = window.devicePixelRatio || 1;
   const rect = stage.getBoundingClientRect();
   if (rect.width === 0 || rect.height === 0) return;
 
-  canvas.width = rect.width * dpr;
-  canvas.height = rect.height * dpr;
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  surface.width = rect.width * dpr;
+  surface.height = rect.height * dpr;
+  context.setTransform(dpr, 0, 0, dpr, 0, 0);
 
   const W = rect.width, H = rect.height;
-  const cx = W / 2, cy = H / 2 + 12;
-  const R = Math.max(85, Math.min(W, H) * 0.40);
-  ctx.clearRect(0, 0, W, H);
+  const cx = W / 2, cy = H / 2 + (floating ? 0 : 12);
+  const R = Math.max(40, Math.min(W, H) * (floating ? 0.34 : 0.40));
+  context.clearRect(0, 0, W, H);
 
   [0, 30, 60].forEach(alt => {
     const r = R * (1 - alt / 90);
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.strokeStyle = alt === 0 ? "#334155" : "#1e293b";
-    ctx.lineWidth = alt === 0 ? 2 : 1;
-    ctx.stroke();
+    context.beginPath();
+    context.arc(cx, cy, r, 0, Math.PI * 2);
+    context.strokeStyle = alt === 0 ? "#334155" : "#1e293b";
+    context.lineWidth = alt === 0 ? 2 : 1;
+    context.stroke();
   });
 
   for (let deg = 0; deg < 360; deg += 30) {
     const rad = (deg - 90) * RAD;
     const tx = cx + Math.cos(rad) * (R + 16);
     const ty = cy + Math.sin(rad) * (R + 16);
-    ctx.fillStyle = deg === 0 ? "#ef4444" : "#cbd5e1";
-    ctx.font = deg % 90 === 0 ? "bold 14px sans-serif" : "12px sans-serif";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(deg === 0 ? "N" : deg === 90 ? "E" : deg === 180 ? "S" : deg === 270 ? "W" : `${deg}°`, tx, ty);
+    context.fillStyle = deg === 0 ? "#ef4444" : "#cbd5e1";
+    context.font = deg % 90 === 0 ? "bold 14px sans-serif" : "12px sans-serif";
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    context.fillText(deg === 0 ? "N" : deg === 90 ? "E" : deg === 180 ? "S" : deg === 270 ? "W" : `${deg}°`, tx, ty);
   }
 
   const camAz = parseInt(document.getElementById("camAzSlider").value, 10);
   const hfovDeg = cameraLens().horizontal;
-  ctx.beginPath();
-  ctx.moveTo(cx, cy);
-  ctx.arc(cx, cy, R, (camAz - hfovDeg / 2 - 90) * RAD, (camAz + hfovDeg / 2 - 90) * RAD);
-  ctx.closePath();
-  ctx.fillStyle = "rgba(34, 211, 238, 0.18)";
-  ctx.fill();
-  ctx.strokeStyle = "#22d3ee";
-  ctx.lineWidth = 2;
-  ctx.stroke();
+  context.beginPath();
+  context.moveTo(cx, cy);
+  context.arc(cx, cy, R, (camAz - hfovDeg / 2 - 90) * RAD, (camAz + hfovDeg / 2 - 90) * RAD);
+  context.closePath();
+  context.fillStyle = "rgba(34, 211, 238, 0.18)";
+  context.fill();
+  context.strokeStyle = "#22d3ee";
+  context.lineWidth = 2;
+  context.stroke();
 
   const polarToXY = (az, alt) => {
     const r = R * (1 - Math.max(-10, Math.min(90, alt)) / 90);
@@ -910,30 +913,32 @@ function drawRadarCanvas(sun, moon, gc, sunRS, moonRS, sunTrack, gcTrack) {
 
   const drawBody = (az, alt, color, radius, label) => {
     const [bx, by] = polarToXY(az, alt);
-    ctx.beginPath();
-    ctx.arc(bx, by, radius, 0, Math.PI * 2);
-    ctx.fillStyle = color;
-    ctx.fill();
-    ctx.strokeStyle = "#fff";
-    ctx.lineWidth = 1.8;
-    ctx.stroke();
-    ctx.fillStyle = color;
-    ctx.font = "bold 12px sans-serif";
-    ctx.textAlign = "left";
-    ctx.fillText(`${label} (${az.toFixed(0)}°/${alt.toFixed(0)}°)`, bx + radius + 5, by + 4);
+    context.beginPath();
+    context.arc(bx, by, radius, 0, Math.PI * 2);
+    context.fillStyle = color;
+    context.fill();
+    context.strokeStyle = "#fff";
+    context.lineWidth = 1.8;
+    context.stroke();
+    context.fillStyle = color;
+    context.font = "bold 12px sans-serif";
+    const caption = `${label} (${az.toFixed(0)}°/${alt.toFixed(0)}°)`;
+    const textWidth = context.measureText(caption).width;
+    context.textAlign = bx + radius + 5 + textWidth > W ? "right" : "left";
+    context.fillText(caption, context.textAlign === "right" ? bx - radius - 3 : bx + radius + 5, by + 4);
   };
 
   const drawRay = (az, alt, color, dashed = false) => {
     const [x, y] = polarToXY(az, alt);
-    ctx.save();
-    ctx.beginPath();
-    ctx.moveTo(cx, cy);
-    ctx.lineTo(x, y);
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 1.7;
-    if (dashed) ctx.setLineDash([5, 4]);
-    ctx.stroke();
-    ctx.restore();
+    context.save();
+    context.beginPath();
+    context.moveTo(cx, cy);
+    context.lineTo(x, y);
+    context.strokeStyle = color;
+    context.lineWidth = 1.7;
+    if (dashed) context.setLineDash([5, 4]);
+    context.stroke();
+    context.restore();
   };
   drawRay(camAz, 0, "#22d3ee", true);
   drawRay(gc.az, gc.alt, "#c084fc", true);
@@ -1050,7 +1055,7 @@ function updateAll(forceAllPanels = false) {
 
   if (isMapTabActive || (forceAllPanels && !document.body.dataset.view)) {
     if (visualMode === "map") updateMapOverlays(sun, moon, gc, astroData.sunRS);
-    else {
+    if (visualMode !== "map" || compassOverlayOpen) {
       const { sunTrack, gcTrack } = getDailyTracksCached(dateStr);
       drawRadarCanvas(sun, moon, gc, astroData.sunRS, astroData.moonRS, sunTrack, gcTrack);
     }
