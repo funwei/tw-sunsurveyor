@@ -11,7 +11,11 @@
 <link rel="stylesheet" href="./css/overlays.css?v=20261220cctv"><link rel="stylesheet" href="./css/outlook.css?v=20261228direct"><link rel="stylesheet" href="./css/map-controls.css?v=20261229eventtoggles">
 <link rel="stylesheet" href="./css/scenic-cameras.css?v=20261226scene4"><style>
 .cloud-legacy-select { display:none !important; }
-.cloud-map-picker { width:100%; display:grid; gap:7px; }
+.cloud-map-picker { pointer-events:auto; width:min(100%,440px); display:grid; gap:7px; padding:10px; margin-top:6px; border:1px solid #43566e; border-radius:12px; background:#102236; color:#f1f5f9; box-sizing:border-box; }
+.cloud-map-picker[hidden], .cloud-map-picker [hidden] { display:none !important; }
+.cloud-picker-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.cloud-map-picker #closeMapCloud { min-height:32px; padding:3px 10px; }
+.cloud-map-picker small { font-size:11px; }
 .cloud-map-picker .cloud-options { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:5px; }
 .cloud-map-picker button { min-height:40px; padding:5px; color:#e2e8f0; background:#17263a; border:1px solid #43566e; border-radius:9px; font:inherit; cursor:pointer; }
 .cloud-map-picker button[aria-pressed="true"] { background:#164e63; border-color:#22d3ee; color:#fff; font-weight:700; }
@@ -426,6 +430,18 @@
         <button type="button" id="mapModeReturn" hidden onclick="restoreSpotView()">回機位</button>
         <button type="button" id="stageHudToggle" aria-controls="stageHudControls" aria-expanded="false" onclick="toggleMapPanel('tools')"><svg viewBox="0 0 24 24"><path d="M3 7h5m4 0h9M3 17h10m4 0h4"/><circle cx="10" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></svg>工具</button>
       </div>
+      <div class="cloud-map-picker" id="mapCloudPicker">
+<div class="cloud-picker-heading"><strong id="cloudMapTitle">雲量圖層｜選擇雲層</strong><button type="button" id="closeMapCloud" hidden onclick="closeMapCloudLayers()">關閉</button></div>
+<div class="cloud-options" role="group" aria-label="切換雲量圖層">
+<button type="button" data-cloud-field="cloud_cover" aria-pressed="true" onclick="selectMapCloudLayer(this.dataset.cloudField)">總雲量</button>
+<button type="button" data-cloud-field="cloud_cover_low" aria-pressed="false" onclick="selectMapCloudLayer(this.dataset.cloudField)">低雲</button>
+<button type="button" data-cloud-field="cloud_cover_mid" aria-pressed="false" onclick="selectMapCloudLayer(this.dataset.cloudField)">中雲</button>
+<button type="button" data-cloud-field="cloud_cover_high" aria-pressed="false" onclick="selectMapCloudLayer(this.dataset.cloudField)">高雲</button>
+</div>
+<div id="cloudMapDescription" aria-live="polite">點選總雲量或高中低雲，即可在地圖顯示百分比。</div>
+<div class="cloud-map-key"><span style="--cloud-color:#38bdf8">藍 0–24%</span><span style="--cloud-color:#22d3ee">青 25–49%</span><span style="--cloud-color:#fbbf24">黃 50–74%</span><span style="--cloud-color:#f8fafc">白 75–100%</span></div>
+<small>數字為所選圖層的預報雲量。ECMWF IFS HRES 約 9 km 格點，非衛星影像。</small>
+</div>
       <div id="mapSearchDock" hidden class="map-search-dock">
         <div class="map-search-panel">
           <form class="map-search-row" onsubmit="submitMapSearch(event)">
@@ -542,18 +558,7 @@
         <span><b style="--wind-swatch:#fcd34d;">━</b> 30 以上 km/h</span>
       </div>
       <div id="regionalRainScale" class="regional-wind-scale" hidden aria-label="Open-Meteo 降雨與雲量色階"><span>藍綠：少雨</span><span>黃：中雨</span><span>紅：較強雨勢</span><span>標籤：mm／雨率／雲量</span></div>
-      <div id="regionalCloudScale" class="regional-wind-scale" hidden aria-label="Open-Meteo 雲量色階"><div class="cloud-map-picker">
-<strong id="cloudMapTitle">雲量圖層｜總雲量</strong>
-<div class="cloud-options" role="group" aria-label="切換雲量圖層">
-<button type="button" data-cloud-field="cloud_cover" aria-pressed="true" onclick="changeCloudField(this.dataset.cloudField)">總雲量</button>
-<button type="button" data-cloud-field="cloud_cover_low" aria-pressed="false" onclick="changeCloudField(this.dataset.cloudField)">低雲</button>
-<button type="button" data-cloud-field="cloud_cover_mid" aria-pressed="false" onclick="changeCloudField(this.dataset.cloudField)">中雲</button>
-<button type="button" data-cloud-field="cloud_cover_high" aria-pressed="false" onclick="changeCloudField(this.dataset.cloudField)">高雲</button>
-</div>
-<div id="cloudMapDescription" aria-live="polite">整個天空被雲遮住的比例。各層可能重疊，不能相加。</div>
-<div class="cloud-map-key"><span style="--cloud-color:#38bdf8">藍 0–24%</span><span style="--cloud-color:#22d3ee">青 25–49%</span><span style="--cloud-color:#fbbf24">黃 50–74%</span><span style="--cloud-color:#f8fafc">白 75–100%</span></div>
-<small>數字為所選圖層的預報雲量。ECMWF IFS HRES 約 9 km 格點，非衛星影像。</small>
-</div></div>
+      <div id="regionalCloudScale" class="regional-wind-scale" hidden aria-label="Open-Meteo 雲量色階"><span>藍 0–24%｜青 25–49%｜黃 50–74%｜白 75–100%</span><span>ECMWF IFS 約 9 km 格點</span></div>
       <div id="regionalVisibilityScale" class="regional-wind-scale" hidden aria-label="Open-Meteo 能見度色階"><span>紅：低於 1 km</span><span>黃：1–5 km</span><span>灰：5–10 km</span><span>青：10 km 以上</span></div>
       <div id="regionalTempHumidityScale" class="regional-wind-scale" hidden aria-label="Open-Meteo 溫度濕度色階"><span>藍：低溫</span><span>綠：舒適</span><span>黃／紅：高溫</span><span>標籤：°C／%RH</span></div>
     </div>
@@ -818,7 +823,7 @@
 <script src="./js/ui/cwa.js?v=20261228mobileclear"></script>
 <script src="./js/ui/tide.js?v=20261220tidemoon"></script>
 <script src="./js/ui/marine.js?v=20261220marine"></script>
-<script src="./js/map/core.js?v=20261229aimtarget"></script>
+<script src="./js/map/core.js?v=20261229cloudvisible"></script>
 <script src="./js/map/light.js?v=20261229eventtoggles"></script>
 <script src="./js/map/clouds.js?v=20261229cloudlayers"></script>
 <script src="./js/map/wind.js?v=20261229arrows"></script>
