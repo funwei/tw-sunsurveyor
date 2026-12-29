@@ -295,7 +295,8 @@ function regionalWindSegments(view, segments) {
       view.ctx.lineTo(endX, endY);
     }
     view.ctx.strokeStyle = pass === -1 ? "rgba(5, 20, 31, 0.72)" : WIND_COLORS[pass];
-    view.ctx.lineWidth = pass === -1 ? 3.1 : 1.4;
+    // A dark halo keeps the arrows legible over map labels, roads, and coastlines.
+    view.ctx.lineWidth = pass === -1 ? 4.8 : 2.3;
     view.ctx.stroke();
   }
 }
@@ -307,7 +308,9 @@ function windSegmentAt(view, x, y) {
   const speed = Math.hypot(wind.east, wind.south);
   if (isCalmWind(speed)) return null;
   const color = speed < 15 ? 0 : speed < 30 ? 1 : 2;
-  const length = Math.min(18, 7 + speed * 0.28);
+  // Short 7–18 px arrows disappeared against map labels at phone scale.
+  // Use a readable minimum while keeping a modest speed cue in the length.
+  const length = Math.min(30, 21 + speed * 0.3);
   const vx = wind.east / speed,
     vy = wind.south / speed;
   return { vx, vy, speed, color, length };
@@ -468,8 +471,8 @@ function renderRegionalWind(field, stamp) {
         const tipY = y + wind.vy * wind.length;
         segments.push(
           [x, y, tipX, tipY, wind.color],
-          [tipX, tipY, tipX - wind.vx * 5 - wind.vy * 4, tipY - wind.vy * 5 + wind.vx * 4, wind.color],
-          [tipX, tipY, tipX - wind.vx * 5 + wind.vy * 4, tipY - wind.vy * 5 - wind.vx * 4, wind.color],
+          [tipX, tipY, tipX - wind.vx * 8 - wind.vy * 6, tipY - wind.vy * 8 + wind.vx * 6, wind.color],
+          [tipX, tipY, tipX - wind.vx * 8 + wind.vy * 6, tipY - wind.vy * 8 - wind.vx * 6, wind.color],
         );
       }
     }
