@@ -148,3 +148,7 @@ body[data-view]:not([data-view=map]) #visualStage{container-type:inline-size}
 #cloudMapDescription { color:#e2e8f0; font-size:13px; line-height:1.5; }
 .cloud-map-key { display:flex; flex-wrap:wrap; gap:5px 12px; font-size:12px; }
 .cloud-map-key span::before { content:""; display:inline-block; width:9px; height:9px; margin-right:4px; border-radius:50%; background:var(--cloud-color); }
+
+.cloud-picker-details > summary { cursor:pointer; min-height:40px; display:list-item; align-content:center; font-weight:600; }
+.cloud-picker-details[open] > summary { margin-bottom:7px; }
+.cloud-picker-details[open] { min-width:0; }
