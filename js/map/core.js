@@ -272,11 +272,28 @@ function toggleMapPanel(which){
 
 function syncMapActions(){
   const radar=visualMode!=="map";
+  rd("mapCloudPicker").hidden=radar;
+  rd("closeMapCloud").hidden=!forecastCloudOverlayActive && !(mapContentMode==="weather" && selectedWeatherLayer==="clouds");
   rd("searchToggle").hidden=radar;
   rd("mapModeReturn").hidden=!radar&&mapContentMode==="spot"&&!forecastCloudOverlayActive;
   rd("spotAstro").hidden=!rd("mapModeReturn").hidden;
   rd("mapDetailsToggle").hidden=radar;
   rd("mapDetailsToggle").textContent=mapContentMode==="weather"||forecastCloudOverlayActive?"圖例・監視":"風向・監視";
+}
+
+function selectMapCloudLayer(field) {
+  if (!["cloud_cover","cloud_cover_low","cloud_cover_mid","cloud_cover_high"].includes(field) || visualMode !== "map") return;
+  closeMapPanels();
+  if (mapContentMode !== "spot") setMapContentMode("spot");
+  if (!forecastCloudOverlayActive) toggleForecastCloudOverlay();
+  changeCloudField(field);
+  syncMapActions();
+}
+
+function closeMapCloudLayers() {
+  if (forecastCloudOverlayActive) toggleForecastCloudOverlay();
+  else if (mapContentMode === "weather" && selectedWeatherLayer === "clouds") setWeatherLayer("wind");
+  syncMapActions();
 }
 
 function restoreSpotView(){
