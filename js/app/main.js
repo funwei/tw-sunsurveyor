@@ -1353,7 +1353,15 @@ function renderSpotPicker() {
         rd("spotPickerDialog").close();
         selectSpotFromDropdown();
       });
-      list.append(button);
+      const row=document.createElement("div");
+      row.style.cssText="display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px";
+      const nav=document.createElement("a");
+      nav.textContent="導航";
+      nav.setAttribute("aria-label","導航到 "+spot.name);
+      nav.href="https://www.google.com/maps/dir/?api=1&destination="+encodeURIComponent(spot.lat+","+spot.lon);
+      nav.style.cssText="display:flex;align-items:center;justify-content:center;min-height:44px;padding:0 12px;border:1px solid #36516a;border-radius:8px;background:#164e63;color:#fff;text-decoration:none";
+      row.append(button,nav);
+      list.append(row);
     }
   }
   if (!list.children.length) list.textContent="沒有符合的機位";
