@@ -8,7 +8,7 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   <link rel="stylesheet" href="./css/base.css?v=20261229eventtoggles">
 <link rel="stylesheet" href="./css/mobile-reader.css?v=20261229spotpicker">
-<link rel="stylesheet" href="./css/overlays.css?v=20261220cctv"><link rel="stylesheet" href="./css/outlook.css?v=20261228direct"><link rel="stylesheet" href="./css/map-controls.css?v=20261229eventtoggles">
+<link rel="stylesheet" href="./css/overlays.css?v=20261220cctv"><link rel="stylesheet" href="./css/outlook.css?v=20261228direct"><link rel="stylesheet" href="./css/map-controls.css?v=20261229cloudvisible">
 <link rel="stylesheet" href="./css/scenic-cameras.css?v=20261226scene4"></head>
 <body class="mobile-tab-map spot-map-wide">
 
@@ -418,6 +418,18 @@
         <button type="button" id="mapModeReturn" hidden onclick="restoreSpotView()">回機位</button>
         <button type="button" id="stageHudToggle" aria-controls="stageHudControls" aria-expanded="false" onclick="toggleMapPanel('tools')"><svg viewBox="0 0 24 24"><path d="M3 7h5m4 0h9M3 17h10m4 0h4"/><circle cx="10" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></svg>工具</button>
       </div>
+      <div class="cloud-map-picker" id="mapCloudPicker">
+<div class="cloud-picker-heading"><strong id="cloudMapTitle">雲量圖層｜選擇雲層</strong><button type="button" id="closeMapCloud" hidden onclick="closeMapCloudLayers()">關閉</button></div>
+<div class="cloud-options" role="group" aria-label="切換雲量圖層">
+<button type="button" data-cloud-field="cloud_cover" aria-pressed="true" onclick="selectMapCloudLayer(this.dataset.cloudField)">總雲量</button>
+<button type="button" data-cloud-field="cloud_cover_low" aria-pressed="false" onclick="selectMapCloudLayer(this.dataset.cloudField)">低雲</button>
+<button type="button" data-cloud-field="cloud_cover_mid" aria-pressed="false" onclick="selectMapCloudLayer(this.dataset.cloudField)">中雲</button>
+<button type="button" data-cloud-field="cloud_cover_high" aria-pressed="false" onclick="selectMapCloudLayer(this.dataset.cloudField)">高雲</button>
+</div>
+<div id="cloudMapDescription" aria-live="polite">點選總雲量或高中低雲，即可在地圖顯示百分比。</div>
+<div class="cloud-map-key"><span style="--cloud-color:#38bdf8">藍 0–24%</span><span style="--cloud-color:#22d3ee">青 25–49%</span><span style="--cloud-color:#fbbf24">黃 50–74%</span><span style="--cloud-color:#f8fafc">白 75–100%</span></div>
+<small>數字為所選圖層的預報雲量。ECMWF IFS HRES 約 9 km 格點，非衛星影像。</small>
+</div>
       <div id="mapSearchDock" hidden class="map-search-dock">
         <div class="map-search-panel">
           <form class="map-search-row" onsubmit="submitMapSearch(event)">
@@ -455,7 +467,7 @@
           <button type="button" id="btnSpotContent" class="mode-btn active" aria-pressed="true" onclick="setMapContentMode('spot')">機位</button>
           <button type="button" id="btnWeatherContent" class="mode-btn" aria-pressed="false" onclick="setMapContentMode('weather')">天氣</button>
           <button type="button" id="btnForecastCloudOverlay" class="mode-btn" aria-pressed="false" onclick="toggleForecastCloudOverlay()">☁️ 預報雲點</button>
-          <label id="spotCloudFieldControl" class="mode-btn" hidden>雲層 <select id="spotCloudFieldSelect" aria-label="預報雲層" onchange="changeForecastCloudField(this.value)"><option value="cloud_cover">總雲量</option><option value="cloud_cover_low">低雲</option><option value="cloud_cover_mid">中雲</option><option value="cloud_cover_high">高雲</option></select></label>
+          <label id="spotCloudFieldControl" class="mode-btn cloud-legacy-select" hidden>雲層 <select id="spotCloudFieldSelect" aria-label="預報雲層" onchange="changeForecastCloudField(this.value)"><option value="cloud_cover">總雲量</option><option value="cloud_cover_low">低雲</option><option value="cloud_cover_mid">中雲</option><option value="cloud_cover_high">高雲</option></select></label>
         </div>
         <div class="hud-pill" id="mapAzPill"><strong style="color:#22d3ee;" id="hudAzVal">90° (正東 E)</strong></div>
         <button type="button" class="btn-tool" id="spotDashboardToggle" aria-expanded="false" onclick="toggleSpotDashboard()">顯示儀表</button>
@@ -464,7 +476,7 @@
         <button type="button" class="mode-btn" id="btnWindGrid" aria-pressed="false" onclick="setWeatherLayer('wind')">💨 風場</button>
         <button type="button" class="mode-btn" id="btnRainGrid" aria-pressed="false" onclick="setWeatherLayer('rain')">🌧️ 雨雲</button>
         <button type="button" class="mode-btn" id="btnCloudGrid" aria-pressed="false" onclick="setWeatherLayer('clouds')">☁️ 雲量</button>
-        <label class="mode-btn" id="cloudFieldControl" hidden>雲層 <select id="cloudFieldSelect" aria-label="選擇雲層" onchange="changeCloudField(this.value)"><option value="cloud_cover">總雲量</option><option value="cloud_cover_low">低雲</option><option value="cloud_cover_mid">中雲</option><option value="cloud_cover_high">高雲</option></select></label>
+        <label class="mode-btn cloud-legacy-select" id="cloudFieldControl" hidden>雲層 <select id="cloudFieldSelect" aria-label="選擇雲層" onchange="changeCloudField(this.value)"><option value="cloud_cover">總雲量</option><option value="cloud_cover_low">低雲</option><option value="cloud_cover_mid">中雲</option><option value="cloud_cover_high">高雲</option></select></label>
         <button type="button" class="mode-btn" id="btnVisibilityGrid" aria-pressed="false" onclick="setWeatherLayer('visibility')">👁️ 能見度</button>
         <button type="button" class="mode-btn" id="btnTempHumidityGrid" aria-pressed="false" onclick="setWeatherLayer('tempHumidity')">🌡️ 溫濕度</button>
       </div>
@@ -805,9 +817,9 @@
 <script src="./js/ui/cwa.js?v=20261228mobileclear"></script>
 <script src="./js/ui/tide.js?v=20261220tidemoon"></script>
 <script src="./js/ui/marine.js?v=20261220marine"></script>
-<script src="./js/map/core.js?v=20261229aimtarget"></script>
+<script src="./js/map/core.js?v=20261229cloudvisible"></script>
 <script src="./js/map/light.js?v=20261229eventtoggles"></script>
-<script src="./js/map/clouds.js?v=20261226beta32"></script>
+<script src="./js/map/clouds.js?v=20261229cloudlayers"></script>
 <script src="./js/map/wind.js?v=20261229arrows"></script>
 <script src="./js/map/astronomy.js?v=20261219ui"></script>
 <script src="./js/ui/photo-brief.js?v=20261220singleflight"></script>
