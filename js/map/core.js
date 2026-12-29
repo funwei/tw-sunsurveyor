@@ -2,7 +2,7 @@
 let mapPickRevision = 0;
 
 let visualMode = "map";
-let mapContentMode = "spot";
+let mapContentMode = "weather";
 let mapClickMode = "camera";
 
 let smokeLayerGroup = null;
