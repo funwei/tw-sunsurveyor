@@ -1,6 +1,3 @@
-Warning: truncated output (original token count: 25544)
-Total output lines: 1540
-
 require("./future-sky.cjs");
 const { chromium } = require("playwright-core"),
   fs = require("fs"),
@@ -332,30 +329,6 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
     });
     console.log("PASS: CWA duplicate refresh, offline guard, retained stale cache and partial source diagnostics");
     await p.waitForFunction(()=>currentWxData&&freshForecast(currentWxData));
-    await p.evaluate(() => {
-      const saved = {
-        lat: targetLat, lon: targetLon, elev: targetElev, hasTarget,
-        metrics: targetGeoMetrics, name: aimName, az: rd("camAzSlider").value,
-        center: map.getCenter(), zoom: map.getZoom(),
-      };
-      try {
-        const spot = planner.spot;
-        [targetLat, targetLon] = projectDestination(spot.lat, spot.lon, 315, 2);
-        targetElev = spot.elev;
-        hasTarget = true;
-        targetGeoMetrics = computeGeodesicMetrics(spot.lat, spot.lon, spot.elev, targetLat, targetLon, targetElev);
-        viewAim();
-        if (Number(rd("camAzSlider").value) !== Math.round(targetGeoMetrics.az) % 360)
-          throw Error("view target did not point camera and FOV at the target");
-      } finally {
-        targetLat = saved.lat; targetLon = saved.lon; targetElev = saved.elev;
-        hasTarget = saved.hasTarget; targetGeoMetrics = saved.metrics; aimName = saved.name;
-        rd("camAzSlider").value = saved.az;
-        map.setView(saved.center, saved.zoom, { animate: false });
-        updateAll(true);
-      }
-    });
-    console.log("PASS: viewing a target aligns the camera and FOV bearing");
     await p.evaluate(()=>{
       const original=loadCwaWeekForecast,w=currentWxData,received=w._received;
       let calls=0;
@@ -454,7 +427,648 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
         if(jmaCompareFlight!==taskB||jmaCompareCache.has(aKey)||jmaCompareErrors.has(aKey))throw Error("late JMA A altered active request or cache");
         planner.selectSpot(original.lat,original.lon,original.elev,original.label);
         if(!calls[1].signal.aborted||jmaCompareFlight!==null)throw Error("JMA B not cancelled on return");
-        calls[1].reject(Error("cancelled transp…10544 tokens truncated… if (planner.clock !== "00:00" || planner.date !== "2027-01-01") throw Error("midnight");
+        calls[1].reject(Error("cancelled transport"));
+        await second;
+        if(jmaCompareErrors.has(bKey)||jmaCompareCache.has(bKey)||jmaCompareCache.get(originalKey)!==originalCache)throw Error("cancelled JMA B altered cache or errors");
+        planner.selectSpot(a.lat,a.lon,100,"測試離線");
+        isBrowserOnline=false;
+        await loadJmaComparison();
+        if(calls.length!==2||jmaCompareFlight)throw Error("offline JMA issued request");
+      }finally{
+        safeJmaFetch=originalFetch;isBrowserOnline=online;
+        planner.selectSpot(original.lat,original.lon,original.elev,original.label);
+        renderCwaTownCache();
+      }
+    });
+    assert.equal(jmaRequests.length,1,"race regression must not add API requests");
+    console.log("PASS: JMA selection cancellation, late response isolation, same-point elevation and offline guard");
+    await p.setViewportSize(viewport);
+    console.log("PASS: JMA explicit query, mobile comparison, no background or out-of-domain traffic ("+(liveJmaCheck?"live API / Chromium CORS":"mocked API")+")");
+    await p.evaluate(()=>{
+      const spot=TAIWAN_SPOTS[0],date=new Date(Date.now()+86400000+28800000).toISOString().slice(0,10);
+      const key=compareSpotKey(spot),previous=spotWeekCache.get(key),dateInput=rd("compareDate"),priorDate=dateInput.value;
+      const priorView=document.body.dataset.view,priorPeriod=rd("comparePeriod").value;
+      const now=Date.now(),hourly={...currentWxData,_received:now};
+      const cached={hourly,receivedAt:now};
+      try{
+        const fresh=compareCachedEvaluation(spot,cached,date,"dawn",now);
+        if(!Number.isFinite(fresh.fireScore))throw Error("fresh future compare fixture");
+        const dawnEnd=Date.parse(date+"T00:00:00+08:00")+(fresh.eventMin+60)*60000;
+        const past=compareCachedEvaluation(spot,{...cached,receivedAt:dawnEnd,hourly:{...hourly,_received:dawnEnd}},date,"dawn",dawnEnd);
+        if(past.fireScore!==null||past.seaScore!==null||!past.summary.includes("時段已過"))throw Error("past compare recommended");
+        if(compareCachedEvaluation(spot,{...cached,receivedAt:now+1,hourly:{...hourly,_received:now+1}},date,"dawn",now).fireScore!==null||
+           compareCachedEvaluation(spot,{...cached,receivedAt:now-1},date,"dawn",now).fireScore!==null||
+           compareCachedEvaluation(spot,{receivedAt:0},date,"dawn",now).fireScore!==null)throw Error("invalid cache ranked");
+        spotWeekCache.set(key,cached);dateInput.value=date;rd("comparePeriod").value="dawn";document.body.dataset.view="photo";
+        renderSpotComparePanel();
+        const card=()=>[...document.querySelectorAll("article.spot-compare-card")].find(x=>x.textContent.includes(spot.name));
+        const row=()=>[...rd("spotCompareSpotList").querySelectorAll("button")].find(x=>x.textContent.includes(spot.name));
+        if(!card()?.textContent.includes(fresh.fireScore+"/100")||!row()?.textContent.includes("已查詢"))throw Error("fresh compare not ranked");
+        cached.receivedAt=hourly._received=Date.now()-1800001;
+        refreshReadingTime();
+        if(!card()?.textContent.includes("快取過期")||!card()?.textContent.includes("不評分")||!row()?.textContent.includes("快取過期")||row().textContent.includes("✅"))throw Error("compare stale rank or success marker");
+      }finally{
+        if(previous)spotWeekCache.set(key,previous);else spotWeekCache.delete(key);
+        dateInput.value=priorDate;rd("comparePeriod").value=priorPeriod;document.body.dataset.view=priorView;
+        renderSpotComparePanel();
+      }
+    });
+    console.log("PASS: point compare current age, past cutoff, failed cache and timer refresh");
+
+
+    assert.equal(advancedWeatherRequests.length,0,"advanced weather must be manual");
+    await p.evaluate(()=>{rd("advancedWeatherPanel").open=true;renderAdvancedWeatherPanel();});
+    assert.equal(advancedWeatherRequests.length,0,"opening panel must not query");
+    await p.evaluate(async()=>{
+      await Promise.all([loadAdvancedWeather(),loadAdvancedWeather()]);
+      const out=rd("advancedWeatherResults").textContent;
+      if(!out.includes("80／120／180 m 尚無已驗證資料")||!out.includes("非海拔或現場實測")||!out.includes("100 m")||!out.includes("近靜風")||!out.includes("1013 hPa")||!out.includes("無資料"))throw Error("Advanced weather zero/missing fields");
+      const key=advancedWeatherPoint(),cache=advancedWeatherCache.get(key);
+      if(!cache)throw Error("Advanced weather point cache");
+      await loadAdvancedWeather();
+      isBrowserOnline=false;
+      renderAdvancedWeatherPanel();
+      if(!rd("advancedWeatherStatus").textContent.includes("離線快取")||!rd("advancedWeatherLoad").disabled)throw Error("Advanced weather offline cache");
+      await loadAdvancedWeather();
+      cache._received=Date.now()-1800001;
+      renderAdvancedWeatherPanel();
+      if(rd("advancedWeatherResults").textContent||!rd("advancedWeatherStatus").textContent.includes("離線，無有效"))throw Error("Advanced weather stale results");
+      isBrowserOnline=true;rd("advancedWeatherPanel").open=false;renderAdvancedWeatherPanel();
+    });
+    assert.equal(advancedWeatherRequests.length,1,"advanced weather request dedup/expiry/offline");
+    assert.equal(advancedWeatherRequests[0].searchParams.get("models"),"ecmwf_ifs");
+    assert.equal(advancedWeatherRequests[0].searchParams.get("hourly").split(",").length,7);
+    assert.equal(advancedWeatherRequests[0].searchParams.get("timezone"),"Asia/Taipei");
+    console.log("PASS: advanced IFS weather on-demand, calm/missing, cache and no offline traffic");
+
+
+    await p.evaluate(async()=>{
+      const original=window.fetch;
+      const w=currentWxData;
+      const button=document.querySelector("section.spot-compare-card button");
+      if(!w)throw Error("Missing forecast");
+      w._received=Date.now()-31*60000;
+      let posts=0;
+      window.fetch=async(url,opts)=>{
+        if(opts?.method==="POST")posts++;
+        return new Response("error",{status:503});
+      };
+      try{
+        await button.onclick();
+        if(posts||button.disabled||!button.parentElement.textContent.includes("未送出"))throw Error("Stale AI request");
+      }finally{window.fetch=original;w._received=Date.now()}
+    });
+    // AI: direct and weekly actions share one lock, even after cancellation.
+    // All calls below are in-browser mocks and never hit the Worker.
+    await p.evaluate(async()=>{
+      const originalFetch=window.fetch,originalRank=weekPhotoHours,originalLoad=loadCompareOpenMeteo;
+      const before=currentWxData,wasOnline=isBrowserOnline;
+      const button=document.querySelector("section.spot-compare-card button"),root=button.parentElement;
+      const out=root.querySelector("p"),filter=root.querySelector(".readTools button");
+      const asks=()=>[...root.querySelectorAll("[data-brief-ask]")];
+      let posts=0,finish;
+      const future=before.time.find(s=>Date.parse(s+":00+08:00")>Date.now()+3600000);
+      weekPhotoHours=()=>[{stamp:future,score:85}];
+      window.fetch=async(url,options)=>{
+        if(options?.method!=="POST")throw Error("unexpected request");
+        posts++;return new Promise(resolve=>finish=()=>resolve(new Response(JSON.stringify({text:"模擬分析",version:2}))));
+      };
+      try{
+        filter.onclick();
+        if(asks().length!==1)throw Error("missing week action");
+        const first=button.onclick();
+        if(posts!==1||!button.disabled||!asks()[0].disabled)throw Error("AI lock across entry points");
+        await button.onclick();asks()[0].onclick();filter.onclick();
+        if(posts!==1||!asks()[0].disabled)throw Error("AI duplicate click");
+        window.resetPhotoBrief();await button.onclick();
+        if(posts!==1||!button.disabled)throw Error("AI reset released pending request");
+        finish();await first;
+        if(out.textContent||button.disabled)throw Error("canceled AI result or stuck lock");
+        isBrowserOnline=false;await button.onclick();
+        if(posts!==1||!out.textContent.includes("離線"))throw Error("AI offline request");
+        isBrowserOnline=true;
+        before._received=Date.now()-1800001;
+        loadCompareOpenMeteo=async()=>({hourly:{...before,_received:Date.now()}});
+        const next=button.onclick();
+        await new Promise(resolve=>setTimeout(resolve,0));
+        if(posts!==2||!button.disabled)throw Error("AI stale refresh canceled its own request");
+        finish();await next;
+        if(button.disabled||!out.textContent.includes("模擬分析"))throw Error("AI refreshed result");
+      }finally{
+        window.fetch=originalFetch;weekPhotoHours=originalRank;loadCompareOpenMeteo=originalLoad;isBrowserOnline=wasOnline;
+        currentWxData=before;before._received=Date.now();window.resetPhotoBrief();
+      }
+    });
+    console.log("PASS: AI shared lock, canceled result, offline and successful stale refresh");
+    // A GPS fixture does not request browser location permissions or network.
+    await p.evaluate(async()=>{
+      const nav=Object.getOwnPropertyDescriptor(navigator,"geolocation");
+      const originalElevation=fetchPointElevation,originalSet=setLocation,originalToast=showToast;
+      const notice=rd("gpsNotice"),picker=rd("spotSelect"),previousValue=picker.value;
+      const oldOptions=picker.innerHTML,oldHidden=notice.hidden,oldNotice=notice.querySelector("span").textContent;
+      const oldRetry=notice.querySelector("button").hidden,oldUpdate=rd("updateSpotBtn").disabled,oldDelete=rd("deleteSpotBtn").disabled;
+      let queue=[],calls=[],elevationCalls=0,commits=[],height=123;
+      const pos=(accuracy=20,age=0)=>({timestamp:Date.now()-age,coords:{latitude:24.3,longitude:121.2,accuracy,altitude:9999,altitudeAccuracy:null}});
+      Object.defineProperty(navigator,"geolocation",{configurable:true,value:{getCurrentPosition:(ok,fail,opts)=>{calls.push(opts);queue.push({ok,fail})}}});
+      fetchPointElevation=async()=>{elevationCalls++;return height};
+      setLocation=(...args)=>{commits.push(args);mapPickRevision++};
+      showToast=()=>{};
+      try{
+        const a=smartLocateUser(),b=smartLocateUser();
+        if(a!==b||calls.length!==1)throw Error("duplicate GPS attempt");
+        queue.shift().ok(pos());await a;
+        if(commits.length!==1||elevationCalls!==1||commits[0][2]!==123||!picker.options[0].textContent.includes("地形海拔推估"))throw Error("GPS must use ground elevation and commit once");
+        const c=smartLocateUser();queue.shift().ok(pos(1500));
+        await Promise.resolve();await Promise.resolve();
+        if(queue.length!==1||calls.at(-1).enableHighAccuracy!==false)throw Error("GPS fallback not attempted");
+        queue.shift().ok(pos(2000));await c;
+        if(commits.length!==1||elevationCalls!==1||!notice.textContent.includes("定位精度不足")||notice.querySelector("button").hidden)throw Error("coarse GPS used as spot");
+        const d=smartLocateUser();queue.shift().fail({code:1});await d;
+        if(queue.length||!notice.textContent.includes("未允許定位"))throw Error("GPS permission loop");
+        const e=smartLocateUser();mapPickRevision++;queue.shift().ok(pos());await e;
+        if(commits.length!==1||elevationCalls!==1||!notice.hidden)throw Error("stale GPS overwrote manual selection");
+        let finishDem;
+        fetchPointElevation=async()=>{elevationCalls++;return new Promise(resolve=>finishDem=resolve)};
+        const f=smartLocateUser();queue.shift().ok(pos());await Promise.resolve();await Promise.resolve();
+        if(!finishDem)throw Error("waiting for GPS elevation");
+        mapPickRevision++;finishDem(300);await f;
+        if(commits.length!==1)throw Error("stale DEM overwrote manual selection");
+        fetchPointElevation=async()=>null;
+        const g=smartLocateUser();queue.shift().ok(pos());await g;
+        if(commits.length!==2||commits[1][2]!==null||!commits[1][4].includes("海拔未取得"))throw Error("GPS invented elevation");
+        if(usablePhotoLocation(pos(20,31000))||usablePhotoLocation(pos(null))||usablePhotoLocation(pos(-1)))throw Error("GPS invalid data accepted");
+      }finally{
+        if(nav)Object.defineProperty(navigator,"geolocation",nav);else delete navigator.geolocation;
+        fetchPointElevation=originalElevation;setLocation=originalSet;showToast=originalToast;
+        picker.innerHTML=oldOptions;picker.value=previousValue;notice.hidden=oldHidden;notice.querySelector("span").textContent=oldNotice;
+        notice.querySelector("button").hidden=oldRetry;rd("updateSpotBtn").disabled=oldUpdate;rd("deleteSpotBtn").disabled=oldDelete;
+      }
+    });
+    console.log("PASS: mobile GPS dedup, accuracy, denial, stale callback and DEM provenance");
+    await p.setViewportSize({width:390,height:844});
+    await p.evaluate(()=>{
+      const before={spot:planner.spot,date:planner.date,minutes:planner.minutes,stations:cwaStationsCache,forecast:currentWxData};
+      try{
+        const profile=CLOUD_SEA_PROFILES[3];
+        planner.selectSpot(profile.lat,profile.lon,2450,"雙層測站測試");
+        planner.now();
+        const now=Date.now(),stamp=planner.date+"T"+planner.clock.slice(0,2)+":00";
+        const station=(entry,rh)=>normalizeCwaStationObservation({
+          StationId:entry[0],StationName:entry[1],GeoInfo:{StationAltitude:entry[4],Coordinates:[{CoordinateName:"WGS84",StationLatitude:entry[2],StationLongitude:entry[3]}]},
+          ObsTime:{DateTime:new Date(now-600000).toISOString()},WeatherElement:{AirTemperature:15,RelativeHumidity:rh,WindSpeed:2,WindDirection:45,Weather:"晴",VisibilityDescription:">30"}
+        },"O-A0003-001",now);
+        currentWxData={_source:"Open-Meteo",_received:now,time:[stamp],temperature_2m:[20],dew_point_2m:[12],relative_humidity_2m:[60],cloud_cover_low:[60],cloud_cover_mid:[20],cloud_cover_high:[30],visibility:[20000]};
+        cwaStationsCache=[station(profile.high[0],65),station(profile.low[0],92)];
+        renderCloudSeaBadge();
+        const card=document.getElementById("cloudSeaBadge");
+        if(card.hidden||card.dataset.level!=="green"||!card.textContent.includes("資料信心：較高（觀測資料）")||!card.textContent.includes("LCL 約 1000 m")||!card.textContent.includes("能見度 20 km"))throw Error("cloud sea complete fixture: "+card.textContent);
+        if(card.scrollWidth>card.clientWidth)throw Error("cloud sea card overflow");
+        cwaStationsCache=[station(profile.high[0],95)];
+        renderCloudSeaBadge();
+        if(card.dataset.level!=="orange"||!card.textContent.includes("白牆風險"))throw Error("white wall guard");
+        for(const nearby of CLOUD_SEA_PROFILES.slice(4)){
+          planner.selectSpot(nearby.lat,nearby.lon,nearby.name==="塔塔加遊客中心"?2610:nearby.high[0][4]-100,nearby.name);
+          cwaStationsCache=[station(nearby.high[0],65),station(nearby.low[0],92)];
+          renderCloudSeaBadge();
+          if(card.hidden||card.dataset.level!=="yellow"||!card.textContent.includes("資料信心：低")||!card.textContent.includes("地形代表性未經實地驗證")||card.scrollWidth>card.clientWidth)throw Error("limited mountain evidence");
+        }
+        planner.selectSpot(profile.lat,profile.lon,2450,"雙層測站測試");
+        const tomorrow=new Date(Date.parse(planner.date+"T00:00Z")+86400000).toISOString().slice(0,10);
+        planner.selectTime(tomorrow,planner.minutes);
+        renderCloudSeaBadge();
+        if(card.dataset.level!=="neutral"||!card.textContent.includes("不套用"))throw Error("forecast time separation");
+      }finally{
+        planner.selectSpot(before.spot.lat,before.spot.lon,before.spot.elev,before.spot.label);
+        planner.selectTime(before.date,before.minutes);
+        cwaStationsCache=before.stations;currentWxData=before.forecast;renderCloudSeaBadge();
+      }
+    });
+    assert.equal(await p.locator(".frame-open,#frame").count(),0,"low-utility framing panel is removed");
+    assert.ok(await p.evaluate(()=>cameraLens().horizontal>0&&cameraLens().horizontal<180),"map field of view still follows the selected focal length");
+    await p.click(".outlook-open:visible",{timeout:3000});
+    await p.waitForSelector("#ol-status:has-text('全台摘要取得')",{timeout:3000});
+    await p.selectOption("#ol-period","best");
+    assert.equal(await p.locator("#ol-period option").count(),15);
+    assert.equal(await p.locator(".ol-options button").count(),3);
+    await p.selectOption("#ol-period",{index:2});
+    await p.locator('[data-ol-mode="sea"]').click();
+    assert.equal(await p.locator("#ol-list button").count(),spots.length);
+    assert.match(await p.innerText("#ol-count"),new RegExp("可排名 "+(spots.length-4)+" 個"));
+    for(const [query,reason] of [
+      ["五分山氣象雷達站","逐時資料不足"],
+      ["大屯山助航站觀景台",longWarning],
+      ["玉里客城鐵橋","預報資料異常"],
+      ["二延平步道隙頂","雲海未評估"],
+    ]){
+      await p.fill("#ol-search",query);
+      assert.equal(await p.locator("#ol-list button").count(),1,query);
+      assert.equal(await p.locator("#ol-card > .ol-sea").innerText(),"—",query);
+      assert.ok((await p.innerText("#ol-card")).includes(reason),query);
+      assert.match(await p.innerText("#ol-count"),/可排名 0 個/);
+      assert.ok(await p.evaluate(()=>document.querySelector("#outlook").scrollWidth<=document.querySelector("#outlook").clientWidth),"warning overflow "+query);
+      assert.ok(await p.evaluate(()=>document.querySelector("#ol-card").scrollWidth<=document.querySelector("#ol-card").clientWidth),"card overflow "+query);
+    }
+    await p.fill("#ol-search","都蘭海廢之手");
+    assert.equal(await p.locator("#ol-card > .ol-sea").innerText(),"0");
+    assert.match(await p.innerText("#ol-count"),/可排名 1 個/);
+    await p.fill("#ol-search","合歡山武嶺");
+    await p.locator("#ol-list button").first().click({timeout:2000});
+    assert.match(await p.innerText("#ol-card"),/72/);
+    assert.ok(await p.evaluate(()=>document.querySelector("#outlook").scrollWidth<=document.querySelector("#outlook").clientWidth));
+    await p.click("#ol-card button:first-of-type",{timeout:3000});
+    assert.equal(await p.evaluate(()=>planner.date),day(1));
+    await p.evaluate(()=>{
+      for(const id of ["roadPanel","parkingPanel","railNoticePanel","railPanel","afrPanel","railLightPanel"]) if(document.getElementById(id))throw Error("removed UI remains: "+id);
+    });
+    console.log("PASS: forecast recorded in memory; journal panel removed");
+    await p.evaluate(()=>readTab("map"));
+    for(const [toggle,panel] of [["searchToggle","mapSearchDock"],["quickToggle","quickTools"]]){
+      assert.equal(await p.isVisible("#"+panel),false);
+      await p.click("#"+toggle);
+      assert.ok(await p.isVisible("#"+panel));
+      await p.click("#"+toggle);
+      assert.equal(await p.isVisible("#"+panel),false);
+    }
+    await p.click("#stageHudToggle");
+    await p.click("#spotAstro");
+    assert.ok(await p.isVisible("#legendSun"));
+    await p.click("[data-tab=photo]");
+    await p.click("#mapFirePanel summary");
+    await p.selectOption("#fireDay",day(2));
+    await p.selectOption("#mapFirePhase","rise");
+    await p.fill("#fireTravel","480");
+    await p.waitForFunction(()=>rd("mapFireRows").innerText.includes("10%"),null,{timeout:5000});
+    assert.equal(await p.locator("#mapFireRows tr").count(),4);
+    assert.ok((await p.innerText("#fireDeparture")).includes("最晚 "+day(1).slice(5)));
+    await p.selectOption("#mapFirePhase","set");
+    assert.ok((await p.innerText("#mapFireHeading")).includes(day(2)+" 日落"));
+    await p.selectOption("#fireDay",day(1));
+    await p.click("#mapFirePanel summary");
+    // Simulate a morning-only cache, then move the clock to the opposite
+    // bearing. The old 50 km value must not appear or affect the new score.
+    await p.evaluate(()=>{
+      const {lat,lon}=planner.spot, date=planner.date, minutes=planner.minutes;
+      const rise=getRemoteProbePoint(lat,lon,date,360),set=getRemoteProbePoint(lat,lon,date,1080);
+      if(!rise||!set||rise.key===set.key)throw Error("distinct solar probes");
+      const saved=currentWxData, before=[wxCache.get(rise.key),wxCache.get(set.key)];
+      const data={_received:Date.now(),_source:"Open-Meteo",time:[date+"T06:00",date+"T18:00"],
+        temperature_2m:[20,20],relative_humidity_2m:[60,60],dew_point_2m:[10,10],
+        precipitation_probability:[0,0],cloud_cover:[50,50],cloud_cover_low:[10,10],
+        cloud_cover_mid:[30,30],cloud_cover_high:[50,50],visibility:[20000,20000],
+        wind_speed_10m:[10,10],wind_direction_10m:[90,90]};
+      try{
+        wxCache.set(rise.key,{...data,cloud_cover_low:[17,17]});wxCache.delete(set.key);
+        currentWxData=data;planner.selectTime(date,360);renderHourlyWeather();
+        if(!rd("remoteProbeLabel").textContent.includes("日出")||!rd("remoteProbeValue").textContent.includes("17%"))throw Error("morning probe cache");
+        planner.selectTime(date,1080);renderHourlyWeather();
+        if(!rd("remoteProbeLabel").textContent.includes("日落")||!rd("remoteProbeValue").textContent.includes("無有效快取")||remoteWxData)throw Error("morning value leaked to dusk");
+        wxCache.set(set.key,{...data,cloud_cover_low:[101,101],cloud_cover_high:[-1,-1]});renderHourlyWeather();
+        if(!rd("remoteProbeValue").textContent.includes("缺資料"))throw Error("invalid cloud display");
+        wxCache.set(set.key,{...data,cloud_cover_low:[85,85]});renderHourlyWeather();
+        if(!rd("remoteProbeValue").textContent.includes("85%"))throw Error("dusk cache missing");
+      }finally{
+        for(const [i,k] of [rise.key,set.key].entries()){
+          wxCache.delete(k);if(before[i])wxCache.set(k,before[i]);
+        }
+        currentWxData=saved;planner.selectTime(date,minutes);updateAll(true);
+      }
+    });
+    await p.evaluate(()=>{
+      const date="2026-12-26",oldDate=planner.date,oldMinutes=planner.minutes,saved=currentWxData,theme=astroThemeMode;
+      const {lat,lon}=planner.spot,event=findDailyCrossing(lat,lon,date,getSunPosition,-0.833).rise;
+      const minute=event.min,clock=fmtMinToHHMM(minute),hour=clock.slice(0,2)+":00",next=fmtMinToHHMM(Math.ceil(minute/60)*60);
+      const probe=getRemoteProbePoint(lat,lon,date,minute),before=wxCache.get(probe.key);
+      const time=[...new Set([date+"T"+hour,date+"T"+next])];
+      const sample={_received:Date.now(),_source:"Open-Meteo",time,temperature_2m:[18,18],relative_humidity_2m:[55,55],
+        dew_point_2m:[10,10],precipitation_probability:[0,0],cloud_cover:[60,60],cloud_cover_low:[10,10],
+        cloud_cover_mid:[20,20],cloud_cover_high:[50,50],wind_speed_10m:[5,5],wind_direction_10m:[90,90]};
+      try{
+        astroThemeMode="day";planner.selectTime(date,minute);currentWxData=sample;
+        wxCache.set(probe.key,{...sample,cloud_cover_mid:[90,90]});
+        renderHourlyWeather(true);
+        if(!rd("compactVerdict").textContent.includes("遠端光路可能受阻")||rd("compactVerdict").dataset.color!=="red")throw Error("compact remote mid cloud does not block");
+        if(rd("atmosScoreNum").textContent!=="—"||!rd("atmosSceneTag").textContent.includes("暫不評分"))throw Error("high fire score contradicts remote risk");
+        wxCache.set(probe.key,{...sample,cloud_cover_mid:[20,20]});
+        renderHourlyWeather(true);
+        if(!rd("compactVerdict").textContent.includes("火燒雲有戲")||rd("compactTotal").textContent!=="60%")throw Error("actual dawn minute favourable cloud verdict");
+        if(minute%60!==0&&!rd("compactVerdict").textContent.includes(hour+"／"+next))throw Error("bracketing timestamps missing");
+      }finally{
+        wxCache.delete(probe.key);if(before)wxCache.set(probe.key,before);
+        currentWxData=saved;astroThemeMode=theme;planner.selectTime(oldDate,oldMinutes);updateAll(true);
+      }
+    });
+    console.log("PASS: compact cloud verdict and live score use the same actual-time risk");
+    await p.click("[data-tab=weather]");
+    // Real DOM regression plus diagnostic timing on a throttled Chromium.
+    // Timing is reported, not enforced as an iPhone hardware benchmark.
+    const oldViewport=p.viewportSize();
+    await p.setViewportSize({width:390,height:844});
+    const profile=await p.context().newCDPSession(p);
+    try{
+      await profile.send("Emulation.setCPUThrottlingRate",{rate:4});
+      const metrics=await p.evaluate(()=>{
+        const oldDate=planner.date,oldMin=planner.minutes,oldData=currentWxData,oldFetch=window.fetch,oldRemote=remoteWxData;
+        const date=new Date(Date.now()+28800000).toISOString().slice(0,10);
+        const time=Array.from({length:168},(_,i)=>new Date(Date.parse(date+"T00:00Z")+i*3600000).toISOString().slice(0,16));
+        const sample={_source:"Open-Meteo",_received:Date.now(),time};
+        for(const [k,v] of Object.entries({temperature_2m:20,relative_humidity_2m:60,dew_point_2m:10,
+          precipitation_probability:15,precipitation:0,cloud_cover:60,cloud_cover_low:10,cloud_cover_mid:20,cloud_cover_high:50,
+          wind_speed_10m:5,wind_direction_10m:90,visibility:20000,weather_code:1,wind_gusts_10m:8}))
+          sample[k]=time.map(()=>v);
+        let requests=0;const samples=[];
+        const first=x=>rd(x).firstElementChild;
+        try{
+          currentWxData=sample;planner.selectTime(date,360);showReading(true);
+          const hourNode=first("hourRows"),weekNode=first("weekRows");
+          if(!hourNode||!weekNode)throw Error("reader fixture rows missing");
+          window.fetch=(...args)=>{requests++;return oldFetch(...args)};
+          for(let i=1;i<60;i++){
+            const begin=performance.now();
+            planner.selectTime(date,360+i);showReading(true);
+            rd("compactVerdict").getBoundingClientRect(); // Include synchronous layout work.
+            samples.push(performance.now()-begin);
+            if(first("hourRows")!==hourNode||first("weekRows")!==weekNode)throw Error("stable forecast DOM rebuilt during same-hour scrub");
+          }
+          if(rd("readTime").value!=="06:59")throw Error("minute display frozen");
+          planner.selectTime(date,420);showReading(true);
+          if(first("hourRows")===hourNode||first("weekRows")!==weekNode||rd("hourRows").querySelector('[aria-pressed=true]')?.dataset.hour!=="07:00")throw Error("hour boundary selection not updated");
+          if(requests)throw Error("cache-only reader scrub issued network requests");
+          samples.sort((a,b)=>a-b);
+          return {scenario:"59 minute changes, 390x844, 4x CPU slowdown; reader render + layout only",p50Ms:samples[Math.floor(samples.length*.5)],p95Ms:samples[Math.floor(samples.length*.95)],maxMs:samples.at(-1),requests,stableHourAndWeekNodes:true};
+        }finally{
+          window.fetch=oldFetch;currentWxData=oldData;remoteWxData=oldRemote;planner.selectTime(oldDate,oldMin);updateAll(true);
+        }
+      });
+      console.log("PASS: reader rendering budget",JSON.stringify(metrics));
+    }finally{
+      await profile.send("Emulation.setCPUThrottlingRate",{rate:1});await profile.detach();
+      if(oldViewport)await p.setViewportSize(oldViewport);
+    }
+
+    await p.click("[data-tab=photo]", { timeout: 2000 });
+    for (const i of ids) await p.evaluate((i) => inspectCompareSpot("builtin:" + i), i);
+    const result = await p.evaluate(() =>
+      [...document.querySelectorAll("article.spot-compare-card")].map((x) => x.innerText.slice(0, 340)),
+    );
+
+    assert.equal(result.length, 6);
+    for (const [width, height] of [
+      [390, 844],
+      [844, 390],
+      [1440, 900],
+    ]) {
+      await p.setViewportSize({ width, height });
+      // Every reading tab uses the same interactive map. Verify real bounds
+      // and the map's Leaflet size after layout changes, not only display CSS.
+      for(const view of ["weather","astro","photo"]){
+        await p.click('[data-tab="'+view+'"]');
+        await p.waitForFunction(()=>{
+          const el=rd("mapContainer"),sz=map.getSize();
+          return el.clientWidth>0&&el.clientHeight>0&&sz.x===el.clientWidth&&sz.y===el.clientHeight;
+        });
+        const boxes=await p.evaluate(()=>{
+          const rect=s=>{const r=document.querySelector(s).getBoundingClientRect();return {l:r.left,t:r.top,r:r.right,b:r.bottom,w:r.width,h:r.height}};
+          return {map:rect("#visualStage"),panel:rect(".control-panel"),nav:rect("#readingNav"),summary:rect(".split-summary"),same:document.querySelectorAll("#mapContainer").length===1};
+        });
+        const {map:m,panel:d,nav:n,summary:k}=boxes;
+        assert.ok(boxes.same&&m.w>=200&&m.h>=200&&d.w>=250&&d.h>=200,"split usable "+JSON.stringify(boxes));
+        if(width<height&&width<=820)assert.ok(Math.abs(m.h/(m.h+d.h)-0.44)<0.02,"expanded portrait map ratio "+JSON.stringify(boxes));
+        assert.ok(m.b<=n.t+1&&d.b<=n.t+1,"split nav overlap "+JSON.stringify(boxes));
+        assert.ok(m.b<=d.t+1||d.r<=m.l+1,"split map/data overlap "+JSON.stringify(boxes));
+        assert.ok(k.t>=d.t-1&&k.b<=d.b+1,"summary offscreen "+JSON.stringify(boxes));
+        const controls=await p.evaluate(()=>{
+          const box=id=>{const r=rd(id).getBoundingClientRect();return {l:r.left,r:r.right,t:r.top,b:r.bottom,w:r.width}};
+          const grid=document.querySelector(".split-date").getBoundingClientRect();
+          return {date:box("readDate"),time:box("readTime"),left:grid.left,right:grid.right};
+        });
+        const {date,time,left,right}=controls;
+        assert.ok([date,time].every(x=>x.w>0&&x.l>=left-1&&x.r<=right+1),"date controls overflow "+JSON.stringify(controls));
+        assert.ok(date.r<=time.l+1||date.b<=time.t+1,"date/time overlap "+JSON.stringify(controls));
+        if(width<=480)assert.ok(date.b<=time.t+1,"narrow native controls must stack");
+      }
+      await p.evaluate(()=>{
+        restoreSpotView();layerPrefs.sun=true;layerPrefs.fov=true;
+        chooseHour("07:00");
+        const ray=()=>overlayGroup.getLayers().find(l=>l.options?.color==="#fbbf24")?.getLatLngs()?.map(x=>[x.lat,x.lng]);
+        const first=ray();
+        chooseHour("17:00");
+        if(!first||JSON.stringify(first)===JSON.stringify(ray())||!ray())throw Error("split sun line did not follow time");
+        if(!overlayGroup.getLayers().some(l=>l.options?.color==="#06b6d4"))throw Error("split FOV missing");
+        if(rd("readTime").value!=="17:00"||!rd("compactForecastState").textContent.includes("17:00"))throw Error("split timeline desync");
+        const sample={_received:Date.now(),_source:"Open-Meteo",time:[planner.date+"T17:00"],cloud_cover_low:[0],cloud_cover_mid:[null],cloud_cover_high:[120],precipitation_probability:[55],wind_speed_10m:[10],visibility:[30520]};
+        renderCompactWeather(sample,planner.date,"17:00");
+        if(rd("compactLow").textContent!=="0%"||rd("compactMid").textContent!=="—"||rd("compactHigh").textContent!=="—"||rd("compactRain").textContent!=="55%"||rd("compactVisibility").textContent!=="30.52 km")throw Error("split number guard");
+        sample._received=Date.now()-31*60000;renderCompactWeather(sample,planner.date,"17:00");
+        if(rd("compactLow").textContent!=="—"||rd("compactVisibility").textContent!=="—"||!rd("compactForecastState").textContent.includes("過期"))throw Error("split stale value");
+        renderCompactWeather(currentWxData,planner.date,planner.clock);
+      });
+      // Preserve the user's manually panned view as well as the underlying
+      // selected (potentially GPS) coordinates across every shared-map layout.
+      const oldMapView=await p.evaluate(()=>({center:map.getCenter(),zoom:map.getZoom()}));
+      const anchor=await p.evaluate(()=>{
+        map.setView([planner.spot.lat+0.008,planner.spot.lon+0.006],15,{animate:false});
+        const center=map.getCenter(),spot=planner.spot,marker=observerMarker.getLatLng();
+        return {center:{lat:center.lat,lng:center.lng},zoom:map.getZoom(),spot:[spot.lat,spot.lon],marker:[marker.lat,marker.lng]};
+      });
+      const checkMapAnchor=async(label)=>{
+        await p.waitForFunction(()=>{
+          const el=rd("mapContainer"),size=map.getSize();
+          return el.clientWidth>0&&el.clientHeight>0&&size.x===el.clientWidth&&size.y===el.clientHeight;
+        });
+        // Include the deferred mobile-tab refresh, not merely the first frame.
+        await p.waitForTimeout(100);
+        const actual=await p.evaluate(({center,zoom})=>{
+          const now=map.getCenter(),spot=planner.spot,marker=observerMarker.getLatLng();
+          return {shift:map.project(now,zoom).distanceTo(map.project(center,zoom)),zoom:map.getZoom(),spot:[spot.lat,spot.lon],marker:[marker.lat,marker.lng]};
+        },anchor);
+        assert.ok(actual.shift<=3,label+" map center drift (pixels): "+actual.shift);
+        assert.equal(actual.zoom,anchor.zoom,label+" zoom changed");
+        assert.deepEqual(actual.spot,anchor.spot,label+" selected GPS/spot coordinates changed");
+        assert.deepEqual(actual.marker,anchor.marker,label+" observer marker moved");
+      };
+      await p.click("#readerMapToggle");
+      assert.equal(await p.locator("#visualStage").isVisible(),false);
+      assert.equal(await p.locator("#readerMapToggle").getAttribute("aria-expanded"),"false");
+      await p.click('[data-tab="astro"]');
+      assert.equal(await p.locator("#visualStage").isVisible(),false);
+      await p.waitForTimeout(100);
+      const hiddenSize=await p.evaluate(()=>({x:map.getSize().x,y:map.getSize().y}));
+      assert.ok(hiddenSize.x>0&&hiddenSize.y>0,"folded map discarded its last visible size");
+      await p.click('[data-tab="map"]');
+      assert.equal(await p.locator("#visualStage").isVisible(),true);
+      await checkMapAnchor("folded data to map");
+      await p.click('[data-tab="photo"]');
+      assert.equal(await p.locator("#visualStage").isVisible(),false);
+      await p.click("#readerMapToggle");
+      assert.equal(await p.locator("#visualStage").isVisible(),true);
+      assert.equal(await p.locator("#readerMapToggle").getAttribute("aria-expanded"),"true");
+      await checkMapAnchor("reopened shared map");
+      await p.click('[data-tab="weather"]');
+      await checkMapAnchor("weather");
+      await p.click('[data-tab="astro"]');
+      await checkMapAnchor("astro");
+      await p.click('[data-tab="map"]');
+      await checkMapAnchor("full map");
+      await p.evaluate(({center,zoom})=>map.setView(center,zoom,{animate:false}),oldMapView);
+      assert.equal(await p.locator(".control-panel").isVisible(),false);
+      assert.equal(await p.locator("#foldBtn").isVisible(),true);
+      // All timeline states reserve exactly the rendered height (incl. nav).
+      const timelineCheck=async(folded,expected)=>{
+        await p.waitForFunction(({folded,expected})=>{
+          const m=rd("visualStage").getBoundingClientRect(), n=rd("readingNav").getBoundingClientRect(), t=document.querySelector(".timeline-bar"),r=t.getBoundingClientRect();
+          const height=folded?0:r.height;
+          return Math.abs(height-expected)<=1&&Math.abs(m.bottom-(n.top-height))<=1&&(folded||Math.abs(r.bottom-n.top)<=1);
+        },{folded,expected});
+        const layering=await p.evaluate(()=>{
+          const z=s=>Number(getComputedStyle(document.querySelector(s)).zIndex);
+          return [z(".timeline-bar"),z("#readingNav"),z("#cctvPreviewModal"),z("#camModal"),z("#toastBox")];
+        });
+        assert.ok(layering.every((z,i)=>i===0||z>layering[i-1]),"timeline/nav/modal/satellite/toast ordering "+layering);
+      };
+      await timelineCheck(false,height<=490?78:100);
+      await p.click("#spotNudgeToggle");
+      await timelineCheck(false,150);
+      await p.click("#spotNudgeToggle");
+      await timelineCheck(false,height<=490?78:100);
+      await p.click("#foldBtn");
+      await timelineCheck(true,0);
+      await p.click("#foldBtn");
+      await timelineCheck(false,height<=490?78:100);
+      await p.click('[data-tab="photo"]');
+      await p.evaluate(
+        async ({ ids, towns, dates }) => {
+          const chk = (v, msg) => {
+            if (!v) throw Error(msg);
+          };
+          for (const date of dates)
+            for (const period of ["dawn", "dusk"]) {
+              document.querySelector("#compareDate").value = date;
+              document.querySelector("#comparePeriod").value = period;
+              renderSpotComparePanel();
+              const cards = [...document.querySelectorAll("article.spot-compare-card")].map(
+                (x) => x.innerText,
+              );
+              for (const i of ids) {
+                const c = cards.find((x) => x.includes(towns[i][0]));
+                chk(
+                  c &&
+                    c.includes(towns[i][1] + towns[i][2]) &&
+                    c.includes("18°C") &&
+                    c.includes("降雨機率 0%") &&
+                    c.includes(date) &&
+                    c.includes("條件分數"),
+                  c,
+                );
+              }
+              chk(document.documentElement.scrollWidth <= innerWidth, "overflow");
+            }
+          await Promise.all([inspectCompareSpot("builtin:0"), inspectCompareSpot("builtin:1")]);
+          chk(planner.spot.lat === TAIWAN_SPOTS[1].lat, "race");
+          for (const i of ids) {
+            const spot = TAIWAN_SPOTS[i];
+            planner.selectSpot(spot.lat, spot.lon, spot.elev, spot.name);
+            renderCwaNearestStations();
+            chk(
+              document.querySelector("#cwaStationsList").innerText.includes(towns[i][2]),
+              "missing station " + i,
+            );
+          }
+          const a = TAIWAN_SPOTS[1];
+          planner.selectSpot(a.lat, a.lon, a.elev, a.name);
+          readTab("weather");
+          renderCwaNearestStations();
+          chk(document.querySelector("#cwaStationsList").innerText.includes("北投區"), "station");
+          readTab("map");
+          if (!forecastCloudOverlayActive) toggleForecastCloudOverlay();
+        },
+        { ids, towns, dates: [0, 1, 2, 6].map(day) },
+      );
+      await p.waitForFunction(() => regionalWindCache.length > 0, null, { timeout: 5000 });
+      const rays = await p.evaluate(() => [
+        document.querySelectorAll('path[stroke="#facc15"],path[stroke="#f43f5e"]').length,
+        forecastCloudOverlayActive,
+        regionalWindCache.length,
+      ]);
+      assert(rays[0] >= 2 && rays[1] && rays[2], JSON.stringify(rays));
+      await p.evaluate(async () => {
+        const assertMap = (x, label) => {
+          if (!x) throw Error(label);
+        };
+        map.invalidateSize({ animate: false });
+        const origin = planner.spot;
+        const zoom = map.getZoom();
+        const center = map.getCenter();
+        const prev = localStorage.getItem(STORAGE_KEY_BASEMAP);
+        switchBaseMap("googleHybrid");
+        for (const z of [8, 14, 20]) {
+          map.setView([origin.lat, origin.lon], z, { animate: false });
+          const px = map.latLngToContainerPoint(
+            projectDestination(origin.lat, origin.lon, 90, mapGuideDistance(90)),
+          );
+          const x = map.latLngToContainerPoint([origin.lat, origin.lon]).x;
+          const width = map.getSize().x;
+          assertMap(
+            Math.abs(px.x - x - (width - x) * mapGuideFraction()) < 3,
+            "ray zoom " + z + " " + [px.x, x, width],
+          );
+        }
+        map.setView(center, zoom, { animate: false });
+        switchBaseMap(prev);
+        const stamp = windFieldHour();
+        const field = regionalWindCache[0];
+        const testField = {
+          ...field,
+          modelPoints: field.modelPoints.map(() => ({ lat: center.lat, lon: center.lng })),
+        };
+        changeForecastCloudField("cloud_cover_low");
+        renderRegionalWind(testField, stamp);
+        assertMap(
+          weatherGridKey && document.querySelector("#regionalWindStatus").textContent.includes("低雲"),
+          "low clouds",
+        );
+        renderRegionalWind(testField, "2099-12-31T12:00");
+        assertMap(!weatherGridKey && !regionalWindView, "stale grid");
+        assertMap(
+          weatherIndexForStamp({ time: ["2026-01-01T00:00"] }, "2026-01-01T01:00") === -1,
+          "wrong hour",
+        );
+        renderRegionalWind(testField, stamp);
+        const pt = map.getCenter();
+        map.fire("click", { latlng: pt });
+        await Promise.all([...weatherPointRequests.values()]);
+        await new Promise((r) => requestAnimationFrame(r));
+        assertMap(
+          planner.spot === origin &&
+            document.querySelector(".weather-point-card")?.innerText.includes("總雲量") && document.querySelector(".weather-point-card")?.innerText.includes("15 km"),
+          "popup",
+        );
+        await new Promise(r=>setTimeout(r,500));
+        const card = document.querySelector(".weather-point-card strong");
+        const bounds = card.getBoundingClientRect();
+        const hit = document.elementFromPoint(bounds.left + 10, bounds.top + 7);
+        assertMap(card.contains(hit), "popup heading obscured: " + JSON.stringify([innerWidth,innerHeight,bounds,hit?.className,map.getSize()]));
+        const mins = planner.minutes;
+        planner.selectTime(planner.date, (mins + 60) % 1440);
+        updateAll(true);
+        assertMap(!activeWeatherPopup, "popup time");
+        assertMap(!document.getElementById("visualStage").classList.contains("inspect-point"), "toolbar restore");
+        planner.selectTime(planner.date, mins);
+        setMapContentMode("weather");
+        renderRegionalWind(field, stamp);
+        assertMap(regionalWindView?.particles.length > 0 && regionalWindFrame !== null, "wind motion");
+        setWeatherLayer("clouds");
+        assertMap(regionalWindFrame === null, "stop wind");
+        setMapContentMode("spot");
+        assertMap(!weatherGridKey && !regionalWindView, "close layers");
+        readTab("photo");
+      });
+    }
+    await p.evaluate(async () => {
+      if (weatherPointKey(25.001, 121) === weatherPointKey(25.002, 121)) throw Error("point cache");
+      planner.selectTime("2026-12-31", 1439);
+      if (planner.clock !== "23:59" || planner.date !== "2026-12-31") throw Error("clock");
+      planner.selectTime("2027-01-01", 0);
+      if (planner.clock !== "00:00" || planner.date !== "2027-01-01") throw Error("midnight");
       planner.now();
       const before = planner.spot;
       const retry = retryDeadline(new Response(null, { headers: { "Retry-After": "120" } }));
@@ -857,6 +1471,30 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
     await p.setViewportSize({width:1200,height:800});
     await p.goto("https://test.invalid/");
     await p.waitForFunction(()=>currentWxData&&freshForecast(currentWxData));
+    await p.evaluate(() => {
+      const saved = {
+        lat: targetLat, lon: targetLon, elev: targetElev, hasTarget,
+        metrics: targetGeoMetrics, name: aimName, az: rd("camAzSlider").value,
+        center: map.getCenter(), zoom: map.getZoom(),
+      };
+      try {
+        const spot = planner.spot;
+        [targetLat, targetLon] = projectDestination(spot.lat, spot.lon, 315, 2);
+        targetElev = spot.elev;
+        hasTarget = true;
+        targetGeoMetrics = computeGeodesicMetrics(spot.lat, spot.lon, spot.elev, targetLat, targetLon, targetElev);
+        viewAim();
+        if (Number(rd("camAzSlider").value) !== Math.round(targetGeoMetrics.az) % 360)
+          throw Error("view target did not point camera and FOV at the target");
+      } finally {
+        targetLat = saved.lat; targetLon = saved.lon; targetElev = saved.elev;
+        hasTarget = saved.hasTarget; targetGeoMetrics = saved.metrics; aimName = saved.name;
+        rd("camAzSlider").value = saved.az;
+        map.setView(saved.center, saved.zoom, { animate: false });
+        updateAll(true);
+      }
+    });
+    console.log("PASS: viewing a target aligns the camera and FOV bearing");
     await p.evaluate(()=>{
       localStorage.removeItem("tw_outlook_week_v1");
       const original=window.setInterval;
