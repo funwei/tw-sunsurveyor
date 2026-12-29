@@ -16,7 +16,7 @@ function harness(){
  const freshForecast=w=>!!w?.fresh,hasForecastHour=(w,t)=>w?.time?.includes(t);
  const renderSpotComparePanel=()=>counts.compare++,renderMoonlessCalendar=()=>{},renderAdvancedWeatherPanel=()=>{};
  const ensureDailyAstroCache=()=>({sunRS:{}}),getSunPosition=()=>({alt:-2}),getMoonPosition=()=>({illum:0,isWaxing:true});
- const escapeHtmlStr=s=>s,updateCwaObservationSummary=()=>{},renderCwaTownCache=()=>{},renderTidePanel=()=>{},;
+ const escapeHtmlStr=s=>s,updateCwaObservationSummary=()=>{},renderCwaTownCache=()=>{},renderTidePanel=()=>{};
  const visibilityKmText=()=> "—",windDirectionText=()=> "—",getRemoteProbePoint=()=>null,getRemoteProbeForecast=()=>null;
  `,c);
  vm.runInContext(fs.readFileSync("js/photo/cloud-verdict.js","utf8"),c);
