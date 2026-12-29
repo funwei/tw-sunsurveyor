@@ -1131,4 +1131,5 @@
       #satStandaloneImg:not([hidden]) { width: 100% !important; max-width: 100% !important; height: auto !important; max-height: none !important; object-fit: contain !important; }
       .cwa-sat-controls { width: 100% !important; border-right: none !important; border-top: 1px solid #cbd5e1; overflow-y: visible !important; }
     }
-  
+
+.location-choice:not([hidden]){display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:10px 0}

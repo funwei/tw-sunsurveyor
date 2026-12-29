@@ -1321,6 +1321,11 @@ async function selectSpotFromDropdown() {
   const select = document.getElementById("spotSelect");
   const value = select.value;
   if(value==="current"){smartLocateUser();return;}
+  if(value==="last"){
+    const s=readLastSpot();
+    if(s)setLocation(s.lat,s.lon,s.elev,s.az,s.label,true);
+    return;
+  }
   const isCustom = value.startsWith("custom:");
   document.getElementById("updateSpotBtn").disabled = !isCustom;
   document.getElementById("deleteSpotBtn").disabled = !isCustom;
@@ -1478,17 +1483,27 @@ window.addEventListener("resize", () => {
 try{readSize(localStorage.getItem('tw_read_size'))}catch{readSize('18')}
 initLeafletMap();
 syncLayerCheckboxesUI();
-const mobileStart=isMobileViewport() || window.matchMedia("(pointer: coarse)").matches;
-rebuildSpotSelect(!mobileStart && customSpots.length > 0 ? "custom:0" : "builtin:0");
-if(mobileStart){
-  const first=TAIWAN_SPOTS[0];
-  planner.selectSpot(first.lat,first.lon,first.elev,"預設機位 · "+first.name);
-  const picker=rd("spotSelect");
-  picker.add(new Option("尚未指定機位","",true,true),0);
-  picker.options[0].disabled=true;
+function chooseStartupLocation(useGps) {
+  rd("locationChoice").hidden=true;
+  if(useGps)smartLocateUser();
 }
+const lastSpot=readLastSpot();
+rebuildSpotSelect(customSpots.length ? "custom:0" : "builtin:0");
 setNowTime();
-if(!mobileStart)selectSpotFromDropdown();
+if(lastSpot){
+  const picker=rd("spotSelect");
+  const customIndex=customSpots.findIndex(s=>s.lat===lastSpot.lat&&s.lon===lastSpot.lon&&s.name===lastSpot.label);
+  const builtinIndex=TAIWAN_SPOTS.findIndex(s=>s.lat===lastSpot.lat&&s.lon===lastSpot.lon&&s.name===lastSpot.label);
+  if(customIndex>=0)picker.value="custom:"+customIndex;
+  else if(builtinIndex>=0)picker.value="builtin:"+builtinIndex;
+  else {picker.add(new Option(lastSpot.label,"last"),0);picker.value="last";}
+  rd("updateSpotBtn").disabled=customIndex<0;
+  rd("deleteSpotBtn").disabled=customIndex<0;
+  setLocation(lastSpot.lat,lastSpot.lon,lastSpot.elev,lastSpot.az,lastSpot.label,true);
+} else {
+  selectSpotFromDropdown();
+}
 readTab("weather");
-if(mobileStart){showReading();smartLocateUser();}
+if(isMobileViewport() || window.matchMedia("(pointer: coarse)").matches)showReading();
+rd("locationChoice").hidden=false;
 installPhotoBrief(privateMode ? new URL("/api/brief",location.origin).href : "https://tw-sunsurveyor-ai.funwei-yu.workers.dev/brief");
