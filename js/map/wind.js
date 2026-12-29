@@ -70,7 +70,7 @@ function renderMapWind() {
 }
 
 const WIND_GRID_SIZE = 4;
-const WIND_COLORS = ["#ecfeff", "#67e8f9", "#fcd34d"];
+const WIND_COLORS = ["#34d399", "#38bdf8", "#fb923c"];
 const WIND_FIELD_TTL = 30 * 60000;
 const regionalWindCache = [];
 const reduceWindMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
