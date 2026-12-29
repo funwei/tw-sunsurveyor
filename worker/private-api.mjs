@@ -4,7 +4,7 @@ import { handleBrief } from "./brief.mjs";
 import {createTdxRelay,validSecret} from "./tdx.mjs";
 import { reservePrivateQuota,utcQuotaRetryAfter } from "./quota.mjs";
 
-const cwaIds = new Set(["O-A0001-001","O-A0003-001","F-A0021-001","F-D0047-095",
+const cwaIds = new Set(["O-A0001-001","O-A0003-001","F-A0021-001",
   ...Array.from({length:22},(_,i)=>"F-D0047-"+String(i*4+3).padStart(3,"0"))]);
 const publicData = new Set(["/data/photo-outlook.json","/data/thb-cameras.json"]);
 const publicRoot = "https://funwei.github.io/tw-sunsurveyor";
@@ -71,34 +71,13 @@ function tideHasEvents(records) {
       .some(d=>array(prop(d,"Time")).some(validEvent))));
 }
 
-// Reject unsupported coastal response formats/empty lists before caching.
-// The client also verifies exact timestamps, coordinates and field values.
-function marineHasSamples(records) {
-  const list=v=>Array.isArray(v)?v:v&&typeof v==="object"?[v]:[];
-  const prop=(o,k)=>o?.[k]??o?.[k[0].toLowerCase()+k.slice(1)];
-  const numeric=(v,lo,hi)=>
-    (typeof v==="number"||typeof v==="string"&&/^[+-]?\d+(?:\.\d+)?$/.test(v.trim()))&&Number.isFinite(Number(v))&&Number(v)>=lo&&Number(v)<=hi;
-  const direction=v=>typeof v==="string"&&/^(?:(?:正?[東南西北]|東北|東南|西北|西南)(?:風|浪)?|N|NE|E|SE|S|SW|W|NW)$/.test(v.trim());
-  const timestamp=v=>{
-    if(typeof v!=="string"||!/^\d{4}-\d\d-\d\dT\d\d:00(?::00)?\+08:00$/.test(v)||Number(v.slice(11,13))%3!==0)return false;
-    const time=Date.parse(v);
-    return Number.isFinite(time)&&new Date(time+28800000).toISOString().slice(0,16)===v.slice(0,16);
-  };
-  return list(prop(records,"Locations")).flatMap(g=>list(prop(g,"Location"))).some(l=>
-    typeof prop(l,"Geocode")==="string"&&/^\d{8}$/.test(prop(l,"Geocode"))&&
-    numeric(prop(l,"Latitude"),20,28)&&numeric(prop(l,"Longitude"),115,124)&&
-    list(prop(l,"WeatherElement")).flatMap(e=>list(prop(e,"Time"))).some(t=>
-      timestamp(prop(t,"DataTime"))&&list(prop(t,"ElementValue")).some(v=>
-        numeric(prop(v,"WaveHeight"),0,30)||numeric(prop(v,"WavePeriod"),0,40)||
-        numeric(prop(v,"WindSpeed"),0,100)||direction(prop(v,"WaveDirection"))||direction(prop(v,"WindDirection")))));
-}
 const cwaKey=key=>typeof key==="string"?key.trim():"";
 const cwaKeyConfigured=key=>/^CW[AB]-[A-Za-z0-9-]{20,100}$/.test(cwaKey(key));
 // Fixed codes only: distinguish provider failures from Cloudflare Access denial.
 const cwaUnavailable=code=>new Response(null,{status:503,headers:{...responseHeaders,"X-CWA-Error":code}});
 function cwaCacheTTL(id,requestedAt,now=Date.now()){
   if(id==="F-A0021-001")return 3600;
-  if(!/^F-D0047-\d+$/.test(id)||id==="F-D0047-095")return 300;
+  if(!/^F-D0047-\d+$/.test(id))return 300;
   // Never cache the previous township forecast across a scheduled CWA release.
   const cycle=21600000,offset=12600000;
   const next=(Math.floor((requestedAt-offset)/cycle)+1)*cycle+offset;
@@ -146,7 +125,7 @@ async function serveCwa(req,env,id,account) {
     const raw=await boundedText(upstream,12*1024*1024);
     const data=JSON.parse(raw), records=data?.records;
     const rows=id.startsWith("O-")?records?.Station??records?.station:records?.Locations??records?.locations;
-    const nonempty=id==="F-A0021-001"?tideHasEvents(records):id==="F-D0047-095"?marineHasSamples(records):Array.isArray(rows)&&rows.length>0;
+    const nonempty=id==="F-A0021-001"?tideHasEvents(records):Array.isArray(rows)&&rows.length>0;
     if(!(data?.success===true||data?.success==="true")||!nonempty) return deny(502);
     const body=JSON.stringify({success:"true",records});
     // The service should never echo the credential, even in a malformed payload.

@@ -93,18 +93,7 @@
     <select id="tideDatum" onchange="renderTidePanel()" style="width:100%;max-width:100%"><option value="msl">相對當地平均海平面</option><option value="chart">相對海圖基準面</option><option value="twvd">相對台灣高程基準</option></select>
   </div>
   <div id="tideResults" role="status"></div>
-  <p class="readMeta">只列官方滿、乾潮事件，代表點與機位可能不同。不推算逐時潮高；海象請查下方風浪預報；湧浪、封閉警示須另查，非岸際通行或下水安全依據。</p>
-</details>
-<details id="marinePanel" class="readCard" ontoggle="renderMarinePanel()">
-  <summary>海岸攝影｜沿海風浪預報</summary>
-  <button id="marineLoad" class="readerBtn" type="button" onclick="loadMarineForecast()">載入／更新海象</button>
-  <div id="marineStatus" class="readMeta" role="status"></div>
-  <div id="marineControls" hidden>
-    <label for="marineStation">沿海預報代表點</label>
-    <select id="marineStation" onchange="selectMarineLocation(this.value)" style="width:100%;max-width:100%"></select>
-  </div>
-  <div id="marineResults"></div>
-  <p class="readMeta">中央氣象署未來72小時逐3小時沿海預報，非潮位實測、岸邊浪高或通行安全判斷。勿只依浪高或週期決定是否靠岸；務必查當地警示及現場狀況。</p>
+  <p class="readMeta">只列官方滿、乾潮事件，代表點與機位可能不同。不推算逐時潮高；湧浪、封閉警示須另查，非岸際通行或下水安全依據。</p>
 </details>
 <details id="advancedWeatherPanel" class="readCard" ontoggle="renderAdvancedWeatherPanel()">
   <summary>進階氣象｜低空風場與大氣條件</summary>
@@ -788,15 +777,13 @@
 <script src="./js/api/forecast-schema.js?v=20261221ifsday"></script>
 <script src="./js/api/cache.js?v=20261221ifsday"></script>
 <script src="./js/photo/tide.js?v=20261220tidemoon"></script>
-<script src="./js/photo/marine.js?v=20261220marine"></script>
-<script src="./js/api/cwa.js?v=20261226beta32"></script>
+<script src="./js/api/cwa.js?v=20261229nomarine"></script>
 <script src="./js/api/openmeteo.js?v=20261222targethour"></script>
 <script src="./js/ui/weather.js?v=20261222batchhour"></script>
 <script src="./js/photo/cloud-sea.js?v=20261220mountains"></script>
 <script src="./js/ui/jma.js?v=20261222jmacancel"></script>
-<script src="./js/ui/cwa.js?v=20261228mobileclear"></script>
+<script src="./js/ui/cwa.js?v=20261229nomarine"></script>
 <script src="./js/ui/tide.js?v=20261220tidemoon"></script>
-<script src="./js/ui/marine.js?v=20261220marine"></script>
 <script src="./js/map/core.js?v=20261229aimtarget"></script>
 <script src="./js/map/light.js?v=20261229eventtoggles"></script>
 <script src="./js/map/clouds.js?v=20261226beta32"></script>
@@ -815,7 +802,7 @@
 <script src="./js/ui/advanced-weather.js?v=20261220windheight"></script>
 <script src="./js/photo/cloud-verdict.js?v=20261227compact"></script>
 <script src="./js/photo/framing.js?v=20261228mapfov"></script>
-<script src="./js/ui/reader.js?v=20261228mobileclear"></script>
+<script src="./js/ui/reader.js?v=20261229nomarine"></script>
 <dialog id="sceneDialog" aria-label="全台景點鏡頭">
   <div class="scene-top">
     <div class="scene-head"><h2>全台景點鏡頭</h2><button type="button" id="sceneClose">關閉</button></div>
@@ -854,7 +841,7 @@
 <script src="./js/photo/outlook-data.js?v=20261228buttons"></script>
 <script src="./js/data/outlines.js?v=20261219ui"></script>
 <script src="./js/ui/outlook.js?v=20261228buttons"></script>
-<script src="./js/app/main.js?v=20261228save"></script>
+<script src="./js/app/main.js?v=20261229nomarine"></script>
 <script src="./js/photo/star-chart.js?v=1"></script>
 <script src="./js/ui/star-chart.js?v=1"></script>
 <script src="./js/ui/star-outlook-summary.js?v=20261228action2"></script>
