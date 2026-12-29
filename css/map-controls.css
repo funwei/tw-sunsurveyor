@@ -133,3 +133,12 @@ body[data-view]:not([data-view=map]) #visualStage{container-type:inline-size}
   #visualStage .map-command svg{width:18px;height:18px}
   #visualStage #mapClickModeGroup button{padding:0 2px}
 }
+
+#visualStage #compassOverlay:not([hidden]){
+  position:absolute;right:9px;bottom:60px;z-index:var(--layer-map-hud);
+  width:min(270px,calc(100% - 18px));padding:8px;background:#0b1728f5;
+  border:1px solid #49647b;border-radius:14px;box-shadow:0 4px 18px #0006;
+}
+.compass-overlay-head{display:flex;align-items:center;justify-content:space-between;color:#e2e8f0}
+.compass-overlay-head button{min-width:36px;min-height:36px;border:0;border-radius:8px;background:#1c344b;color:#fff}
+#compassOverlayCanvas{display:block;width:100%;aspect-ratio:1;touch-action:auto}

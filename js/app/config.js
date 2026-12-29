@@ -53,6 +53,12 @@ if (layerPrefs.defaultsVersion !== 2) {
   try { localStorage.setItem(STORAGE_KEY_LAYERS, JSON.stringify(layerPrefs)); } catch (e) {}
 }
 
+// Enable the geographic planning overlays once for users upgrading from v2.
+if (layerPrefs.defaultsVersion === 2) {
+  Object.assign(layerPrefs, { sun:true, moon:true, milkyway:true, fov:true, target:true, defaultsVersion:3 });
+  try { localStorage.setItem(STORAGE_KEY_LAYERS, JSON.stringify(layerPrefs)); } catch (e) {}
+}
+
 function saveLayerPrefs() {
   try { localStorage.setItem(STORAGE_KEY_LAYERS, JSON.stringify(layerPrefs)); } catch (e) {}
 }

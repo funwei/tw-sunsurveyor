@@ -2,6 +2,7 @@
 let mapPickRevision = 0;
 
 let visualMode = "map";
+let compassOverlayOpen = false;
 let mapContentMode = "spot";
 let mapClickMode = "camera";
 
@@ -63,6 +64,9 @@ function switchBaseMap(key) {
     map.removeLayer(activeBaseLayer);
   }
   activeBaseLayer = BASE_TILE_LAYERS[targetKey]().addTo(map);
+  activeBaseKey = targetKey;
+  const baseButton = document.getElementById("baseQuickToggle");
+  if (baseButton) baseButton.textContent = targetKey === "esriSat" || targetKey === "googleHybrid" ? "街道" : "衛星";
   activeBaseLayer.bringToBack();
   try {
     localStorage.setItem(STORAGE_KEY_BASEMAP, targetKey);
@@ -72,6 +76,24 @@ function switchBaseMap(key) {
   });
 }
 
+// Keep the geographic map visible while inspecting the sky compass.
+function toggleCompassOverlay() {
+  closeMapPanels();
+  compassOverlayOpen = !compassOverlayOpen;
+  const panel = document.getElementById("compassOverlay");
+  panel.hidden = !compassOverlayOpen;
+  const toggle = document.getElementById("btnModeRadar");
+  toggle.setAttribute("aria-pressed", String(compassOverlayOpen));
+  toggle.classList.toggle("active", compassOverlayOpen);
+  if (compassOverlayOpen) updateAll(true);
+}
+
+function toggleStreetSatellite() {
+  if (!map) return;
+  switchBaseMap(activeBaseKey === "esriSat" || activeBaseKey === "googleHybrid" ? "nlsc" : "esriSat");
+}
+
+let activeBaseKey = "nlsc";
 function initLeafletMap() {
   // The application's resize handler knows whether the shared map is visible.
   // Leaflet's independent window resize handler would also resize hidden maps.
@@ -326,6 +348,7 @@ function toggleSpotNudges() {
 }
 
 function setMapContentMode(mode) {
+  if (mode !== "spot" && compassOverlayOpen) toggleCompassOverlay();
   invalidateWeatherPopup(true);
   mapContentMode = mode;
   syncSpotMapLayout();
@@ -379,6 +402,7 @@ function setMapContentMode(mode) {
 function switchVisualMode(mode) {
   invalidateWeatherPopup(true);
   visualMode = mode;
+  if (mode === "radar" && compassOverlayOpen) toggleCompassOverlay();
   closeMapPanels();
   for (const id of [
     "mapContentModeGroup",
