@@ -54,6 +54,25 @@ function nudgeMinutes(delta) {
   scheduleRender();
 }
 
+// Remember the selected shooting spot locally. GPS is requested only by a user action.
+function readLastSpot() {
+  try {
+    const s = JSON.parse(localStorage.getItem(STORAGE_KEY_LAST_STATE) || "null");
+    if (!s || !Number.isFinite(s.lat) || !Number.isFinite(s.lon) ||
+        Math.abs(s.lat) > 90 || Math.abs(s.lon) > 180 ||
+        typeof s.label !== "string" || !s.label.trim()) return null;
+    return {lat:s.lat, lon:s.lon, elev:Number.isFinite(s.elev) ? s.elev : null,
+      az:Number.isFinite(s.az) && s.az >= 0 && s.az <= 360 ? s.az : null,
+      label:s.label.slice(0, 200)};
+  } catch { return null; }
+}
+
+function rememberSpot(lat, lon, elev, az, label) {
+  try {
+    localStorage.setItem(STORAGE_KEY_LAST_STATE, JSON.stringify({lat, lon, elev, az, label}));
+  } catch {}
+}
+
 function setLocation(lat, lon, elev, az, labelName, panMap, skipForecast = false) {
   if (!skipForecast && compareTask) {
     compareTask.controller.abort();
@@ -68,6 +87,7 @@ function setLocation(lat, lon, elev, az, labelName, panMap, skipForecast = false
     activeWeatherRequest?.controller.abort();
   }
   planner.selectSpot(lat, lon, elev, labelName);
+  rememberSpot(lat, lon, elev, az, planner.spot.label);
 
   ++mapPickRevision;
 

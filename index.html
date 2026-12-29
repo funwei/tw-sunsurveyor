@@ -6,10 +6,11 @@
   <title>TW-SunSurveyor Pro｜台灣風景與天文光路規劃儀</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
-  <link rel="stylesheet" href="./css/base.css?v=20261229eventtoggles">
+  <link rel="stylesheet" href="./css/base.css?v=20261229location">
 <link rel="stylesheet" href="./css/mobile-reader.css?v=20261226beta32b">
 <link rel="stylesheet" href="./css/overlays.css?v=20261220cctv"><link rel="stylesheet" href="./css/outlook.css?v=20261228direct"><link rel="stylesheet" href="./css/map-controls.css?v=20261229eventtoggles">
-<link rel="stylesheet" href="./css/scenic-cameras.css?v=20261226scene4"></head>
+<link rel="stylesheet" href="./css/scenic-cameras.css?v=20261226scene4">
+</head>
 <body class="mobile-tab-map spot-map-wide">
 
 <div id="toastBox" class="toast-msg"></div>
@@ -41,6 +42,11 @@
       </div>
     </div>
 <div class="readTools"><label for="readSize">字級</label><select id="readSize" onchange="readSize(this.value)"><option value="16">標準 16</option><option value="18" selected>大字 18</option><option value="20">特大 20</option></select><button class="readerBtn" onclick="setNowTime()">現在</button></div>
+<div id="locationChoice" hidden role="group" aria-label="是否使用目前位置" class="location-choice">
+  <span>要使用目前位置嗎？</span>
+  <button class="readerBtn" onclick="chooseStartupLocation(true)">使用定位</button>
+  <button class="readerBtn" onclick="chooseStartupLocation(false)">保留機位</button>
+</div>
 <div id="gpsNotice" hidden role="status" style="font-size:16px;line-height:1.6;color:#fbbf24"><span></span> <button hidden class="readerBtn" onclick="smartLocateUser()">重新定位</button></div>
 <details id="readPlace"><summary class="readSummary" id="whereRead">選擇機位</summary>    <div class="section-title">
       <span>🏔️ 拍攝機位選擇</span>
@@ -784,7 +790,7 @@
 <script src="./js/app/custom-spots.js?v=20261229eventtoggles"></script>
 <script src="./js/app/config.js?v=20261229eventtoggles"></script>
 <script src="./js/ui/common.js?v=20261229eventtoggles"></script>
-<script src="./js/state.js?v=20261222targethour"></script>
+<script src="./js/state.js?v=20261229location"></script>
 <script src="./js/api/forecast-schema.js?v=20261221ifsday"></script>
 <script src="./js/api/cache.js?v=20261221ifsday"></script>
 <script src="./js/photo/tide.js?v=20261220tidemoon"></script>
@@ -854,7 +860,7 @@
 <script src="./js/photo/outlook-data.js?v=20261228buttons"></script>
 <script src="./js/data/outlines.js?v=20261219ui"></script>
 <script src="./js/ui/outlook.js?v=20261228buttons"></script>
-<script src="./js/app/main.js?v=20261228save"></script>
+<script src="./js/app/main.js?v=20261229location"></script>
 <script src="./js/photo/star-chart.js?v=1"></script>
 <script src="./js/ui/star-chart.js?v=1"></script>
 <script src="./js/ui/star-outlook-summary.js?v=20261228action2"></script>
