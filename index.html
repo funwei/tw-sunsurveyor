@@ -9,7 +9,17 @@
   <link rel="stylesheet" href="./css/base.css?v=20261229eventtoggles">
 <link rel="stylesheet" href="./css/mobile-reader.css?v=20261226beta32b">
 <link rel="stylesheet" href="./css/overlays.css?v=20261220cctv"><link rel="stylesheet" href="./css/outlook.css?v=20261228direct"><link rel="stylesheet" href="./css/map-controls.css?v=20261229eventtoggles">
-<link rel="stylesheet" href="./css/scenic-cameras.css?v=20261226scene4"></head>
+<link rel="stylesheet" href="./css/scenic-cameras.css?v=20261226scene4"><style>
+.cloud-legacy-select { display:none !important; }
+.cloud-map-picker { width:100%; display:grid; gap:7px; }
+.cloud-map-picker .cloud-options { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:5px; }
+.cloud-map-picker button { min-height:40px; padding:5px; color:#e2e8f0; background:#17263a; border:1px solid #43566e; border-radius:9px; font:inherit; cursor:pointer; }
+.cloud-map-picker button[aria-pressed="true"] { background:#164e63; border-color:#22d3ee; color:#fff; font-weight:700; }
+#cloudMapDescription { color:#e2e8f0; font-size:13px; line-height:1.5; }
+.cloud-map-key { display:flex; flex-wrap:wrap; gap:5px 12px; font-size:12px; }
+.cloud-map-key span::before { content:""; display:inline-block; width:9px; height:9px; margin-right:4px; border-radius:50%; background:var(--cloud-color); }
+</style>
+</head>
 <body class="mobile-tab-map spot-map-wide">
 
 <div id="toastBox" class="toast-msg"></div>
@@ -453,7 +463,7 @@
           <button type="button" id="btnSpotContent" class="mode-btn active" aria-pressed="true" onclick="setMapContentMode('spot')">機位</button>
           <button type="button" id="btnWeatherContent" class="mode-btn" aria-pressed="false" onclick="setMapContentMode('weather')">天氣</button>
           <button type="button" id="btnForecastCloudOverlay" class="mode-btn" aria-pressed="false" onclick="toggleForecastCloudOverlay()">☁️ 預報雲點</button>
-          <label id="spotCloudFieldControl" class="mode-btn" hidden>雲層 <select id="spotCloudFieldSelect" aria-label="預報雲層" onchange="changeForecastCloudField(this.value)"><option value="cloud_cover">總雲量</option><option value="cloud_cover_low">低雲</option><option value="cloud_cover_mid">中雲</option><option value="cloud_cover_high">高雲</option></select></label>
+          <label id="spotCloudFieldControl" class="mode-btn cloud-legacy-select" hidden>雲層 <select id="spotCloudFieldSelect" aria-label="預報雲層" onchange="changeForecastCloudField(this.value)"><option value="cloud_cover">總雲量</option><option value="cloud_cover_low">低雲</option><option value="cloud_cover_mid">中雲</option><option value="cloud_cover_high">高雲</option></select></label>
         </div>
         <div class="hud-pill" id="mapAzPill"><strong style="color:#22d3ee;" id="hudAzVal">90° (正東 E)</strong></div>
         <button type="button" class="btn-tool" id="spotDashboardToggle" aria-expanded="false" onclick="toggleSpotDashboard()">顯示儀表</button>
@@ -462,7 +472,7 @@
         <button type="button" class="mode-btn" id="btnWindGrid" aria-pressed="false" onclick="setWeatherLayer('wind')">💨 風場</button>
         <button type="button" class="mode-btn" id="btnRainGrid" aria-pressed="false" onclick="setWeatherLayer('rain')">🌧️ 雨雲</button>
         <button type="button" class="mode-btn" id="btnCloudGrid" aria-pressed="false" onclick="setWeatherLayer('clouds')">☁️ 雲量</button>
-        <label class="mode-btn" id="cloudFieldControl" hidden>雲層 <select id="cloudFieldSelect" aria-label="選擇雲層" onchange="changeCloudField(this.value)"><option value="cloud_cover">總雲量</option><option value="cloud_cover_low">低雲</option><option value="cloud_cover_mid">中雲</option><option value="cloud_cover_high">高雲</option></select></label>
+        <label class="mode-btn cloud-legacy-select" id="cloudFieldControl" hidden>雲層 <select id="cloudFieldSelect" aria-label="選擇雲層" onchange="changeCloudField(this.value)"><option value="cloud_cover">總雲量</option><option value="cloud_cover_low">低雲</option><option value="cloud_cover_mid">中雲</option><option value="cloud_cover_high">高雲</option></select></label>
         <button type="button" class="mode-btn" id="btnVisibilityGrid" aria-pressed="false" onclick="setWeatherLayer('visibility')">👁️ 能見度</button>
         <button type="button" class="mode-btn" id="btnTempHumidityGrid" aria-pressed="false" onclick="setWeatherLayer('tempHumidity')">🌡️ 溫濕度</button>
       </div>
@@ -532,7 +542,18 @@
         <span><b style="--wind-swatch:#fcd34d;">━</b> 30 以上 km/h</span>
       </div>
       <div id="regionalRainScale" class="regional-wind-scale" hidden aria-label="Open-Meteo 降雨與雲量色階"><span>藍綠：少雨</span><span>黃：中雨</span><span>紅：較強雨勢</span><span>標籤：mm／雨率／雲量</span></div>
-      <div id="regionalCloudScale" class="regional-wind-scale" hidden aria-label="Open-Meteo 雲量色階"><span>藍點 0–24%</span><span>青點 25–49%</span><span>黃點 50–74%</span><span>白點 75–100%</span><span>ECMWF IFS HRES 原生約 9 km；顯示 API 格點座標、不內插，非衛星影像</span></div>
+      <div id="regionalCloudScale" class="regional-wind-scale" hidden aria-label="Open-Meteo 雲量色階"><div class="cloud-map-picker">
+<strong id="cloudMapTitle">雲量圖層｜總雲量</strong>
+<div class="cloud-options" role="group" aria-label="切換雲量圖層">
+<button type="button" data-cloud-field="cloud_cover" aria-pressed="true" onclick="changeCloudField(this.dataset.cloudField)">總雲量</button>
+<button type="button" data-cloud-field="cloud_cover_low" aria-pressed="false" onclick="changeCloudField(this.dataset.cloudField)">低雲</button>
+<button type="button" data-cloud-field="cloud_cover_mid" aria-pressed="false" onclick="changeCloudField(this.dataset.cloudField)">中雲</button>
+<button type="button" data-cloud-field="cloud_cover_high" aria-pressed="false" onclick="changeCloudField(this.dataset.cloudField)">高雲</button>
+</div>
+<div id="cloudMapDescription" aria-live="polite">整個天空被雲遮住的比例。各層可能重疊，不能相加。</div>
+<div class="cloud-map-key"><span style="--cloud-color:#38bdf8">藍 0–24%</span><span style="--cloud-color:#22d3ee">青 25–49%</span><span style="--cloud-color:#fbbf24">黃 50–74%</span><span style="--cloud-color:#f8fafc">白 75–100%</span></div>
+<small>數字為所選圖層的預報雲量。ECMWF IFS HRES 約 9 km 格點，非衛星影像。</small>
+</div></div>
       <div id="regionalVisibilityScale" class="regional-wind-scale" hidden aria-label="Open-Meteo 能見度色階"><span>紅：低於 1 km</span><span>黃：1–5 km</span><span>灰：5–10 km</span><span>青：10 km 以上</span></div>
       <div id="regionalTempHumidityScale" class="regional-wind-scale" hidden aria-label="Open-Meteo 溫度濕度色階"><span>藍：低溫</span><span>綠：舒適</span><span>黃／紅：高溫</span><span>標籤：°C／%RH</span></div>
     </div>
@@ -799,7 +820,7 @@
 <script src="./js/ui/marine.js?v=20261220marine"></script>
 <script src="./js/map/core.js?v=20261229aimtarget"></script>
 <script src="./js/map/light.js?v=20261229eventtoggles"></script>
-<script src="./js/map/clouds.js?v=20261226beta32"></script>
+<script src="./js/map/clouds.js?v=20261229cloudlayers"></script>
 <script src="./js/map/wind.js?v=20261229arrows"></script>
 <script src="./js/map/astronomy.js?v=20261219ui"></script>
 <script src="./js/ui/photo-brief.js?v=20261220singleflight"></script>
