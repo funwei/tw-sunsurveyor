@@ -40,6 +40,7 @@
   font:inherit;border:0;color:inherit;background:transparent;white-space:nowrap;
   min-height:42px;min-width:42px;padding:0 8px;cursor:pointer;border-radius:9px;
 }
+#visualStage #btnQuickSaveSpot{padding:0 7px;font-size:13px;flex:none}
 #visualStage #mapClickModeGroup{flex:1;padding:0;gap:0;box-shadow:none;background:#06182a;border:none}
 #visualStage #mapClickModeGroup button{flex:1;padding:0 3px}
 #visualStage .map-command :is(.active,.target-active,button[aria-expanded=true]),#visualStage #quickToggle[aria-expanded=true],#visualStage #mapDetailsToggle[aria-expanded=true]{background:#186056;color:#a2ffeb}
