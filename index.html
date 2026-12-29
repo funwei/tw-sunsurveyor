@@ -8,7 +8,7 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   <link rel="stylesheet" href="./css/base.css?v=20261229eventtoggles">
 <link rel="stylesheet" href="./css/mobile-reader.css?v=20261229spotpicker">
-<link rel="stylesheet" href="./css/overlays.css?v=20261220cctv"><link rel="stylesheet" href="./css/outlook.css?v=20261228direct"><link rel="stylesheet" href="./css/map-controls.css?v=20261229cloudclose">
+<link rel="stylesheet" href="./css/overlays.css?v=20261220cctv"><link rel="stylesheet" href="./css/outlook.css?v=20261228direct"><link rel="stylesheet" href="./css/map-controls.css?v=20261229cloudcollapse">
 <link rel="stylesheet" href="./css/scenic-cameras.css?v=20261226scene4"></head>
 <body class="mobile-tab-map spot-map-wide">
 
@@ -419,6 +419,7 @@
         <button type="button" id="stageHudToggle" aria-controls="stageHudControls" aria-expanded="false" onclick="toggleMapPanel('tools')"><svg viewBox="0 0 24 24"><path d="M3 7h5m4 0h9M3 17h10m4 0h4"/><circle cx="10" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></svg>工具</button>
       </div>
       <div class="cloud-map-picker" id="mapCloudPicker">
+<details class="cloud-picker-details"><summary>雲量圖層設定</summary>
 <div class="cloud-picker-heading"><button type="button" id="closeMapCloud" hidden onclick="closeMapCloudLayers()">關閉</button><strong id="cloudMapTitle">雲量圖層｜選擇雲層</strong></div>
 <div class="cloud-options" role="group" aria-label="切換雲量圖層">
 <button type="button" data-cloud-field="cloud_cover" aria-pressed="true" onclick="selectMapCloudLayer(this.dataset.cloudField)">總雲量</button>
@@ -429,6 +430,7 @@
 <div id="cloudMapDescription" aria-live="polite">點選總雲量或高中低雲，即可在地圖顯示百分比。</div>
 <div class="cloud-map-key"><span style="--cloud-color:#38bdf8">藍 0–24%</span><span style="--cloud-color:#22d3ee">青 25–49%</span><span style="--cloud-color:#fbbf24">黃 50–74%</span><span style="--cloud-color:#f8fafc">白 75–100%</span></div>
 <small>數字為所選圖層的預報雲量。ECMWF IFS HRES 約 9 km 格點，非衛星影像。</small>
+</details>
 </div>
       <div id="mapSearchDock" hidden class="map-search-dock">
         <div class="map-search-panel">
