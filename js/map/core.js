@@ -154,6 +154,18 @@ function viewAim() {
   if (!hasTargetBearing()) return;
   layerPrefs.target = true;
   syncLayerCheckboxesUI();
+  const targetAz = computeGeodesicMetrics(
+    planner.spot.lat,
+    planner.spot.lon,
+    planner.spot.elev,
+    targetLat,
+    targetLon,
+    targetElev,
+  ).az;
+  if (Number.isFinite(targetAz)) {
+    rd("camAzSlider").value = String(Math.round(targetAz) % 360);
+    onAzimuthInput();
+  }
   aimMap();
   requestAnimationFrame(() => {
     if (!map || !hasTargetBearing() || document.body.dataset.view !== "map") return;
