@@ -192,6 +192,7 @@ function toggleForecastCloudOverlay() {
   if (forecastCloudOverlayActive) {
     selectedWeatherLayer = "clouds";
     selectedCloudField = document.getElementById("spotCloudFieldSelect").value || "cloud_cover";
+    syncCloudFieldControls();
   } else {
     selectedWeatherLayer = "";
     clearWeatherGrid();
@@ -204,6 +205,7 @@ function toggleForecastCloudOverlay() {
 function changeForecastCloudField(field) {
   if (!["cloud_cover", "cloud_cover_low", "cloud_cover_mid", "cloud_cover_high"].includes(field)) return;
   selectedCloudField = field;
+  syncCloudFieldControls();
   clearWeatherGrid();
   clearRegionalWind();
   syncRegionalWind();
@@ -238,6 +240,27 @@ function changeCloudField(field) {
   clearWeatherGrid();
   clearRegionalWind();
   syncRegionalWind();
+}
+
+function syncCloudFieldControls() {
+  const descriptions = {
+    cloud_cover: ["總雲量", "整個天空被雲遮住的比例。各層可能重疊，不能相加。"],
+    cloud_cover_low: ["低雲", "靠近地面的雲層。低雲多時，可能遮住山景或日出日落方向。"],
+    cloud_cover_mid: ["中雲", "中層雲的覆蓋比例。中雲可能遮擋陽光，仍需看雲的厚度與位置。"],
+    cloud_cover_high: ["高雲", "高層雲的覆蓋比例。日出日落時可能受光呈現霞色。"],
+  };
+  const [label, description] = descriptions[selectedCloudField] || descriptions.cloud_cover;
+  for (const id of ["spotCloudFieldSelect", "cloudFieldSelect"]) {
+    const select = document.getElementById(id);
+    if (select) select.value = selectedCloudField;
+  }
+  document.querySelectorAll("[data-cloud-field]").forEach((button) => {
+    button.setAttribute("aria-pressed", String(button.dataset.cloudField === selectedCloudField));
+  });
+  const title = document.getElementById("cloudMapTitle");
+  const detail = document.getElementById("cloudMapDescription");
+  if (title) title.textContent = "雲量圖層｜" + label;
+  if (detail) detail.textContent = description;
 }
 
 function clearWeatherGrid() {
