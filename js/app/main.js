@@ -1217,8 +1217,10 @@ async function placeMapSearchResult(item, mode) {
     setLocation(item.lat, item.lon, elev, item.az, item.title, true);
     showToast(`已設定機位：${item.title}`);
     if (!Number.isFinite(elev)) {
+      // setLocation advances mapPickRevision, even when selecting the same coordinates.
+      const spotRevision = mapPickRevision;
       fetchPointElevation(item.lat, item.lon, null).then(height => {
-        if (!Number.isFinite(height) || revision !== mapPickRevision ||
+        if (!Number.isFinite(height) || spotRevision !== mapPickRevision ||
             planner.spot.lat !== item.lat || planner.spot.lon !== item.lon) return;
         planner.selectSpot(item.lat, item.lon, height, planner.spot.label);
         rd("coordDisplay").textContent = `${item.lat.toFixed(4)}°N, ${item.lon.toFixed(4)}°E ｜ ${formatSpotElevation(height)}`;
