@@ -413,6 +413,7 @@
         <div class="mode-switch-group" id="mapClickModeGroup">
           <button id="btnClickCam" class="mode-btn active" onclick="setMapClickMode('camera')">自選機位</button>
           <button id="btnClickTarget" class="mode-btn" onclick="setMapClickMode('target')">設目標</button>
+          <button id="btnClickWeather" class="mode-btn" onclick="setMapClickMode('inspect')">查天氣</button>
         </div>
         <button type="button" id="btnQuickSaveSpot" aria-label="收藏目前機位並設定名稱" title="收藏目前機位並設定名稱" onclick="openSaveSpotModal()">☆ 收藏</button>
         <button type="button" id="mapModeReturn" hidden onclick="restoreSpotView()">回機位</button>
@@ -805,7 +806,7 @@
 <script src="./js/ui/cwa.js?v=20261228mobileclear"></script>
 <script src="./js/ui/tide.js?v=20261220tidemoon"></script>
 <script src="./js/ui/marine.js?v=20261220marine"></script>
-<script src="./js/map/core.js?v=20261230targetweather"></script>
+<script src="./js/map/core.js?v=20261230pointinspect"></script>
 <script src="./js/map/light.js?v=20261229eventtoggles"></script>
 <script src="./js/map/clouds.js?v=20261230pickfix"></script>
 <script src="./js/map/wind.js?v=20261229arrows"></script>
