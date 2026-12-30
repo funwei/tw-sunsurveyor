@@ -17,7 +17,7 @@ function windToDegrees(from) {
 }
 
 function windBearingText(degrees) {
-  return validWindDirection(degrees) ? getCompassDirName(degrees).split(" ")[0] + " " + degrees + "°" : "無資料";
+  return validWindDirection(degrees) ? getCompassDirName(degrees).split(" ")[0] + " " + Number(degrees.toFixed(1)) + "°" : "無資料";
 }
 
 function validWindSpeed(speed) {
@@ -40,7 +40,7 @@ function isCalmWind(speed, unit = "km/h") {
 
 function windDirectionText(from, speed, unit = "km/h") {
   if (isCalmWind(speed, unit)) return "近靜風（方向不定）";
-  return validWindDirection(from) ? getCompassDirName(from).split(" ")[0] + "風 " + from + "°" : "無資料";
+  return validWindDirection(from) ? getCompassDirName(from).split(" ")[0] + "風 " + Number(from.toFixed(1)) + "°" : "無資料";
 }
 
 function showToast(msg) {
