@@ -78,7 +78,7 @@ function starMoonTargetSeparation(moon,target){
 }
 // Independent observing estimate. Require three consecutive hourly samples
 // with complete weather, astronomical darkness and the Moon below horizon.
-function assessStarNight(samples,positions){
+function assessStarNight(samples,positions,now=-Infinity){
   const windows=[];
   let run=[];
   const finish=()=>{
@@ -91,8 +91,9 @@ function assessStarNight(samples,positions){
     run=[];
   };
   for(let s of Array.isArray(samples)?samples:[]){
-    const ms=Date.parse(s.stamp+"+08:00");
-    if(!Number.isFinite(ms)||!Number.isFinite(s.cloud)||s.cloud<0||s.cloud>20||
+    // An absent hourly record breaks continuity, including at midnight.
+    const ms=typeof s?.stamp==="string"?Date.parse(s.stamp+"+08:00"):NaN;
+    if(!Number.isFinite(ms)||ms<now||!Number.isFinite(s.cloud)||s.cloud<0||s.cloud>20||
        !Number.isFinite(s.rain)||s.rain<0||s.rain>20){finish();continue}
     const p=positions(new Date(ms));
     const impact=starMoonImpact(p?.moon,p?.illum);
@@ -121,8 +122,7 @@ function findStarRecommendations(spots,data,selected,now,positions){
     for(const spot of spots){
       const point=data.points[spot.lat+"_"+spot.lon];
       const samples=point?.nights?.[date];
-      const future=Array.isArray(samples)?samples.filter(x=>Date.parse(x.stamp+"+08:00")>=now):null;
-      const win=assessStarNight(future,t=>positions(spot,t));
+      const win=assessStarNight(samples,t=>positions(spot,t),now);
       if(win)rows.push({spot,win,date});
     }
     rows.sort((a,b)=>b.win.hours-a.win.hours||a.win.cloud-b.win.cloud||a.win.rain-b.win.rain);

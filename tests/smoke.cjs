@@ -111,6 +111,21 @@ assert.match(run('lightBrief(brief,"2026-06-01",dawnDusk,now)'),/優先考慮夕
 assert.doesNotMatch(run('lightBrief(brief,"2026-06-01",dawnDusk,now+1800000)'),/優先考慮/);
 assert.match(run('lightBrief(brief,"2026-06-01",dawnDusk,now+86400000)'),/已過/);
 run(src('js/photo/outlook-data.js'));
+// Missing hourly rows must not abort other spots or bridge a gap at midnight.
+run(`
+  const gapNight="2026-12-31", gapNow=Date.parse(gapNight+"T22:00:00+08:00");
+  const gapSky=()=>({sun:-25,moon:-10,illum:15});
+  const gapHours=["2026-12-31T22:00","2026-12-31T23:00","2027-01-01T00:00","2027-01-01T01:00"]
+    .map(stamp=>({stamp,cloud:0,rain:0}));
+  const gapRows=[gapHours[0],gapHours[1],null,gapHours[3]];
+  const gapData={days:[gapNight],received:gapNow,points:{
+    "25_121":{nights:{[gapNight]:gapRows}},
+    "24_121":{nights:{[gapNight]:gapHours}}
+  }};
+`);
+assert.equal(run('assessStarNight(gapRows,gapSky,gapNow)'),null);
+assert.equal(run('assessStarNight(gapHours,gapSky,gapNow+3600001)'),null);
+assert.equal(run('findStarRecommendations([{lat:25,lon:121},{lat:24,lon:121}],gapData,gapNight,gapNow,gapSky).map(r=>r.spot.lat+":"+r.win.end).join()'),"24:2027-01-01T01:00");
 run('const example=newOutlook(now); const fmtMinToHHMM=n=>String(n)');
 assert.throws(()=>run('addOutlookBatch(example,[TAIWAN_SPOTS[0]],[])'));
 run('const hours={};for(const k of Object.keys(w))hours[k]=Array.from({length:24},(_,i)=>k==="time"?"2026-06-01T"+String(i).padStart(2,"0")+":00":w[k][0]);');
