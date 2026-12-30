@@ -126,16 +126,14 @@ function initLeafletMap() {
       return;
     }
     const mode = mapClickMode;
-    const elev = mode === "target" ? null : await fetchPointElevation(lat, lng, null);
-    if (revision !== mapPickRevision) return;
     if (mode === "camera") {
-      setLocation(lat, lng, elev, null, `自選機位 (${lat.toFixed(4)}, ${lng.toFixed(4)})`, false);
-      showToast(`📍 已更新機位 (${lat.toFixed(4)}, ${lng.toFixed(4)} / ${formatSpotElevation(elev)})`);
-    } else {
-      setMapTarget(lat, lng, elev);
-      if (hasTargetBearing()) viewAim();
-      showToast(`🎯 已設定目標物 (${lat.toFixed(4)}, ${lng.toFixed(4)} / ${formatSpotElevation(elev)})`);
+      selectMapCameraPoint(lat, lng);
+      return;
     }
+    const elev = null;
+    setMapTarget(lat, lng, elev);
+    if (hasTargetBearing()) viewAim();
+    showToast(`已設定目標物 (${lat.toFixed(4)}, ${lng.toFixed(4)})`);
   });
 }
 
@@ -408,3 +406,22 @@ function setMapClickMode(mode) {
   document.getElementById("btnClickTarget").classList.toggle("target-active", mode === "target");
   showToast(mode === "camera" ? "📍 點擊地圖可設定拍攝機位" : "🎯 點擊地圖可設定目標物（懸日/懸月）");
 }
+
+ // Apply coordinates immediately. A slow elevation request must never block picking.
+ function selectMapCameraPoint(lat, lon) {
+   if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
+   map?.closePopup();
+   if (forecastCloudOverlayActive) toggleForecastCloudOverlay();
+   if (mapContentMode !== "spot") setMapContentMode("spot");
+   setMapClickMode("camera");
+   setLocation(lat, lon, null, null, `自選機位 (${lat.toFixed(4)}, ${lon.toFixed(4)})`, true);
+   const revision = mapPickRevision;
+   showToast("已設定自選機位，海拔查詢中");
+   fetchPointElevation(lat, lon, null).then(elev => {
+     if (revision !== mapPickRevision || planner.spot.lat !== lat || planner.spot.lon !== lon || !Number.isFinite(elev)) return;
+     planner.selectSpot(lat, lon, elev, planner.spot.label);
+     rd("coordDisplay").textContent = `${lat.toFixed(4)}°N, ${lon.toFixed(4)}°E ｜ ${formatSpotElevation(elev)}`;
+     computeTerrainHorizon(lat, lon, elev, parseInt(rd("camAzSlider").value, 10));
+     updateAll(true);
+   }).catch(() => {});
+ }
