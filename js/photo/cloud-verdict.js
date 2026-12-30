@@ -43,6 +43,7 @@
     const floor = Math.floor(ms / 3600000) * 3600000;
     const times = [...new Set([floor, Math.ceil(ms / 3600000) * 3600000])]
       .map(t => new Date(t + 8 * 3600000).toISOString().slice(0, 16));
+    if (!Number.isFinite(sunAlt)) return { ...judge(null, null), times };
     const results = times.map(t => judge(atTime(local, t), atTime(remote, t)));
     const blocked = results.find(v => v.code === 'blocked');
     let result = results.some(v => v.code === 'nodata') ? judge(null, null)
@@ -56,7 +57,7 @@
   // Leave historical/offline scoring unchanged. Live霞光 guidance may not
   // present a high index as a recommendation when the common screen disagrees.
   function liveScore(score, verdict, night, sunAlt) {
-    if (night || !(sunAlt >= -12 && sunAlt <= 6) || !score?.dataValid ||
+    if (night || (Number.isFinite(sunAlt) && (sunAlt < -12 || sunAlt > 6)) || !score?.dataValid ||
       verdict.code === 'promising' || score.fireScore < 72 ||
       (score.seaScore !== null && score.seaScore >= score.fireScore) ||
       !score.tag.includes('晨昏霞光條件值得留意')) return score;
