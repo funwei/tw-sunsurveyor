@@ -1204,7 +1204,7 @@ function closeMapSearchDropdown() {
 async function placeMapSearchResult(item, mode) {
   closeMapPanels();
   const revision = ++mapPickRevision;
-  const elev = item.elev ?? (mode === "target" ? null : await fetchPointElevation(item.lat, item.lon, null));
+  const elev = item.elev ?? null;
   if (revision !== mapPickRevision) return;
   if (mode === "target") {
     setMapTarget(item.lat, item.lon, elev,item.title);
@@ -1213,6 +1213,16 @@ async function placeMapSearchResult(item, mode) {
   } else {
     setLocation(item.lat, item.lon, elev, item.az, item.title, true);
     showToast(`已設定機位：${item.title}`);
+    if (!Number.isFinite(elev)) {
+      fetchPointElevation(item.lat, item.lon, null).then(height => {
+        if (!Number.isFinite(height) || revision !== mapPickRevision ||
+            planner.spot.lat !== item.lat || planner.spot.lon !== item.lon) return;
+        planner.selectSpot(item.lat, item.lon, height, planner.spot.label);
+        rd("coordDisplay").textContent = `${item.lat.toFixed(4)}°N, ${item.lon.toFixed(4)}°E ｜ ${formatSpotElevation(height)}`;
+        computeTerrainHorizon(item.lat, item.lon, height, parseInt(rd("camAzSlider").value, 10));
+        updateAll(true);
+      }).catch(() => {});
+    }
   }
 }
 
