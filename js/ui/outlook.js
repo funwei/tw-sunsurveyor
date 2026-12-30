@@ -39,8 +39,7 @@
       const cacheKey=key(spot)+"/"+date+"/"+(fresh?starSnapshot.received:0)+"/"+(saved?._received??0)+"/"+Math.floor(Date.now()/60000);
       if(!starCache.has(cacheKey)){
         const samples=fresh?point.nights?.[date]:null;
-        const filtered=Array.isArray(samples)?samples.filter(x=>Date.parse(x.stamp+"+08:00")>=Date.now()):null;
-        const win=assessStarNight(filtered,t=>{const m=getMoonPosition(spot.lat,spot.lon,t);return {sun:getSunPosition(spot.lat,spot.lon,t).alt,moon:m.alt,illum:m.illum}});
+        const win=assessStarNight(samples,t=>{const m=getMoonPosition(spot.lat,spot.lon,t);return {sun:getSunPosition(spot.lat,spot.lon,t).alt,moon:m.alt,illum:m.illum}},Date.now());
         if(starCache.size>400)starCache.clear();
         starCache.set(cacheKey,win);
       }
