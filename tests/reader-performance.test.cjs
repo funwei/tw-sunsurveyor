@@ -17,8 +17,9 @@ function harness(){
  const renderSpotComparePanel=()=>counts.compare++,renderMoonlessCalendar=()=>{},renderAdvancedWeatherPanel=()=>{};
  const ensureDailyAstroCache=()=>({sunRS:{}}),getSunPosition=()=>({alt:-2}),getMoonPosition=()=>({illum:0,isWaxing:true});
  const escapeHtmlStr=s=>s,updateCwaObservationSummary=()=>{},renderCwaTownCache=()=>{},renderTidePanel=()=>{},renderMarinePanel=()=>{};
- const visibilityKmText=()=> "—",windDirectionText=()=> "—",getRemoteProbePoint=()=>null,getRemoteProbeForecast=()=>null;
+ const getRemoteProbePoint=()=>null,getRemoteProbeForecast=()=>null;
  `,c);
+ vm.runInContext(fs.readFileSync("js/ui/common.js","utf8"),c);
  vm.runInContext(fs.readFileSync("js/photo/cloud-verdict.js","utf8"),c);
  vm.runInContext(fs.readFileSync("js/ui/reader.js","utf8"),c);
  vm.runInContext(`
@@ -71,4 +72,18 @@ test("Taiwan midnight and new day invalidate the weekly selection without stale 
  assert.equal(run("counts.hourRows"),2);
  assert.equal(run("counts.weekRows"),3);
  assert.match(run('rd("weekRows").innerHTML'),/aria-pressed="true" data-date="2026-12-27"/);
+});
+
+test("compact wind follows the selected hour across midnight and clears expired values",()=>{
+ const run=harness();
+ run('w.wind_speed_10m=[];w.wind_direction_10m=[];w.wind_speed_10m[23]=4.8;w.wind_direction_10m[23]=45;w.wind_speed_10m[24]=0;w.wind_direction_10m[24]=90');
+ const wind=()=>run('rd("compactWindFrom").textContent+" / "+rd("compactWind").textContent');
+ run('planner.clock="23:59";planner.minutes=1439;showReading(true)');
+ assert.equal(wind(),"東北風 45° / 4.8 km/h");
+ run('planner.date="2026-12-27";planner.clock="00:00";planner.minutes=0;showReading(true)');
+ assert.equal(wind(),"近靜風 / 0 km/h");
+ run('w.wind_speed_10m[24]=10;w.wind_direction_10m[24]=null;showReading(true)');
+ assert.equal(wind(),"風向 — / 10 km/h");
+ run('w.fresh=false;showReading(true)');
+ assert.equal(wind(),"風向 — / —");
 });

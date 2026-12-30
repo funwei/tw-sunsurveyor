@@ -173,6 +173,10 @@ function renderCompactWeather(w,date,clock){
    const value=valid?w[key]?.[i]:null;
    rd(id).textContent=Number.isFinite(value)&&value>=min&&value<=max?Number(value.toFixed(1))+unit:"—";
  }
+ const speed=valid?w.wind_speed_10m?.[i]:null;
+ const from=valid?w.wind_direction_10m?.[i]:null;
+ rd("compactWindFrom").textContent=isCalmWind(speed)?"近靜風":
+   validWindDirection(from)?windDirectionText(from,speed):"風向 —";
  const local=valid?CloudVerdict.atTime(w,date+"T"+hour):null;
  const probe=getRemoteProbePoint(planner.spot.lat,planner.spot.lon,date,planner.minutes);
  const far=getRemoteProbeForecast(probe);
