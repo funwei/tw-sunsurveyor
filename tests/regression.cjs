@@ -1060,6 +1060,26 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
         assertMap(regionalWindFrame === null, "stop wind");
         setMapContentMode("spot");
         assertMap(!weatherGridKey && !regionalWindView, "close layers");
+        const previousMode = mapClickMode;
+        const previousTarget = [hasTarget, targetLat, targetLon];
+        const candidates = lastMapCandidates;
+        const inspect = document.getElementById("btnClickWeather");
+        assertMap(inspect.getBoundingClientRect().width > 0, "point query control");
+        inspect.click();
+        const checkPoint = () => {
+          assertMap(activeWeatherPopup?.popup.getLatLng().equals(pt), "point weather at requested location");
+          assertMap(planner.spot === origin && [hasTarget, targetLat, targetLon].every(
+            (v, i) => Object.is(v, previousTarget[i])), "inspection changed camera or target");
+          map.closePopup();
+        };
+        map.fire("click", {latlng: pt});
+        checkPoint();
+        lastMapCandidates = [{sourceTag:"收藏", lat:pt.lat, lon:pt.lng, title:"測試點"}];
+        await selectMapSearchCandidate(0);
+        checkPoint();
+        lastMapCandidates = candidates;
+        setMapClickMode(previousMode);
+        map.setView(center, zoom, {animate:false});
         readTab("photo");
       });
     }

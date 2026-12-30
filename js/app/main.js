@@ -1204,8 +1204,11 @@ function closeMapSearchDropdown() {
 async function placeMapSearchResult(item, mode) {
   closeMapPanels();
   const revision = ++mapPickRevision;
+  if (mode === "inspect") {
+    map.setView([item.lat, item.lon], Math.max(map.getZoom(), 12), { animate: false });
+    return showWeatherPointPopup(item.lat, item.lon, revision);
+  }
   const elev = item.elev ?? null;
-  if (revision !== mapPickRevision) return;
   if (mode === "target") {
     setMapTarget(item.lat, item.lon, elev,item.title);
     viewAim();
@@ -1231,7 +1234,7 @@ async function selectMapSearchCandidate(index) {
   if (!item) return;
   closeMapSearchDropdown();
   const isSpot = ["收藏", "台灣機位", "⭐ 收藏", "🏔️ 內建"].includes(item.sourceTag);
-  await placeMapSearchResult(item, isSpot ? "spot" : mapClickMode);
+  await placeMapSearchResult(item, isSpot && mapClickMode !== "inspect" ? "spot" : mapClickMode);
 }
 
 async function submitMapSearch(event) {

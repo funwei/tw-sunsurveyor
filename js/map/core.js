@@ -126,6 +126,10 @@ function initLeafletMap() {
       return;
     }
     const mode = mapClickMode;
+    if (mode === "inspect") {
+      showWeatherPointPopup(lat, lng, revision);
+      return;
+    }
     if (mode === "camera") {
       selectMapCameraPoint(lat, lng);
       return;
@@ -405,7 +409,8 @@ function setMapClickMode(mode) {
   mapClickMode = mode;
   document.getElementById("btnClickCam").classList.toggle("active", mode === "camera");
   document.getElementById("btnClickTarget").classList.toggle("target-active", mode === "target");
-  showToast(mode === "camera" ? "📍 點擊地圖可設定拍攝機位" : "🎯 點擊地圖可設定目標物（懸日/懸月）");
+  document.getElementById("btnClickWeather")?.classList.toggle("active", mode === "inspect");
+  showToast(mode === "inspect" ? "點擊地圖查詢天氣" : mode === "camera" ? "點擊地圖設定拍攝機位" : "點擊地圖設定目標物");
 }
 
  // Apply coordinates immediately. A slow elevation request must never block picking.
