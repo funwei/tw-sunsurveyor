@@ -1,6 +1,9 @@
 // Local custom-spot JSON: project known fields only. No upload, no URL lookup.
 const MAX_CUSTOM_SPOTS=500,MAX_SPOT_JSON_BYTES=512*1024,MAX_SPOT_NAME=120;
 const CUSTOM_FOCALS=new Set(["14","16","24","35","50","70","105","200","400"]);
+function supportedSpotFocal(value){
+  return value!==null&&value!==undefined&&CUSTOM_FOCALS.has(String(value))?String(value):null;
+}
 function normalizeCustomSpot(s){
   if(!s||typeof s!=="object"||Array.isArray(s))throw Error("機位必須為物件");
   const name=typeof s.name==="string"?s.name.trim():"";

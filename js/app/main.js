@@ -1379,7 +1379,8 @@ async function selectSpotFromDropdown() {
   if (!spot || !Number.isFinite(spot.lat) || !Number.isFinite(spot.lon)) return;
 
   const revision = ++mapPickRevision;
-  if (spot.focal) document.getElementById("focalSelect").value = String(spot.focal);
+  const focal=supportedSpotFocal(spot.focal);
+  if (focal) document.getElementById("focalSelect").value = focal;
   setLocation(spot.lat, spot.lon, spot.elev, spot.az ?? (isCustom ? 90 : null), spot.name, true);
 
   if (Number.isFinite(spot.elev)) return;
@@ -1402,7 +1403,7 @@ function openSaveSpotModal() {
 
 function currentCustomSpotParams(spot,name){
   return normalizeCustomSpot({name,lat:spot?.lat,lon:spot?.lon,elev:spot?.elev,
-    az:rd("camAzSlider").valueAsNumber,focal:rd("focalSelect").value});
+    az:rd("camAzSlider").valueAsNumber,focal:supportedSpotFocal(rd("focalSelect").value)});
 }
 function selectedCustomIndex(){
   const value=rd("spotSelect").value;
