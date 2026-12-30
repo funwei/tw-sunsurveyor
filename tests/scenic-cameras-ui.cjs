@@ -80,6 +80,24 @@ const shots=process.env.SHOTS;
   const hidden=()=>p.evaluate(()=>{Object.defineProperty(document,"hidden",{value:true,configurable:true});document.dispatchEvent(new Event("visibilitychange"));delete document.hidden;document.dispatchEvent(new Event("visibilitychange"))});
   const startCard=async()=>{await pick(24.5786,121.3347,"司馬庫斯");await pick(22.3758,120.9083,"多良車站");await p.locator("#sceneCard .scene-play").evaluate(b=>b.click())};
   const startList=async()=>{await pick(22.3758,120.9083,"多良車站");await p.evaluate(()=>{const d=document.querySelector("#sceneDialog");if(!d.open)document.querySelector("#sceneCard .scene-all:not(.scene-near)").click()});await p.locator("#sceneList .scene-play").first().evaluate(b=>b.click())};
+  // Start the next player before the browser dispatches the previous close event.
+  for(const reopen of [false,true]){
+   await startList();
+   await p.evaluate(async reopen=>{
+    const dialog=document.querySelector("#sceneDialog");
+    const closed=new Promise(resolve=>dialog.addEventListener("close",resolve,{once:true}));
+    dialog.close();
+    if(reopen)document.querySelector("#sceneCard .scene-all:not(.scene-near)").click();
+    document.querySelector(reopen?"#sceneList .scene-play":"#sceneCard .scene-play").click();
+    await closed;
+   },reopen);
+   const host=reopen?"#sceneList":"#sceneCard";
+   assert.equal(await p.locator(host+" iframe,"+host+" img").count(),1,"late close must not stop "+host);
+   if(reopen)await p.keyboard.press("Escape");
+   else await p.locator("#sceneCard .scene-play").evaluate(b=>b.click());
+   await p.locator("#sceneDialog iframe,#sceneDialog img").first().waitFor({state:"detached",timeout:2000});
+   assert.equal(await media(),0,"explicit stop still works");
+  }
   for(const [where,start] of [["card",startCard],["list",startList]]){
    const before=embeds.length+snaps.length;
    for(const [how,act] of [["spot change",()=>pick(23.4182,120.6698,"二延平步道隙頂")],["page change",()=>p.evaluate(()=>readTab("map"))],["background",hidden],["pagehide",()=>p.evaluate(()=>dispatchEvent(new Event("pagehide")))]]){
