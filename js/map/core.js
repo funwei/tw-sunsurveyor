@@ -134,6 +134,7 @@ function initLeafletMap() {
     setMapTarget(lat, lng, elev);
     if (hasTargetBearing()) viewAim();
     showToast(`已設定目標物 (${lat.toFixed(4)}, ${lng.toFixed(4)})`);
+    showWeatherPointPopup(lat, lng, revision);
   });
 }
 
