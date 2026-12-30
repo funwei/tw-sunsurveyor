@@ -858,7 +858,22 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
         const sample={_received:Date.now(),_source:"Open-Meteo",time:[planner.date+"T17:00"],cloud_cover_low:[0],cloud_cover_mid:[null],cloud_cover_high:[120],precipitation_probability:[55],wind_speed_10m:[10],visibility:[30520]};
         renderCompactWeather(sample,planner.date,"17:00");
         if(rd("compactLow").textContent!=="0%"||rd("compactMid").textContent!=="—"||rd("compactHigh").textContent!=="—"||rd("compactRain").textContent!=="55%"||rd("compactVisibility").textContent!=="30.52 km")throw Error("split number guard");
+        const windCheck=(direction,speed)=>{
+          if(rd("compactWindFrom").textContent!==direction||rd("compactWind").textContent!==speed)
+            throw Error("compact wind mismatch: "+rd("compactWindFrom").textContent+" / "+rd("compactWind").textContent);
+        };
+        windCheck("風向 —","10 km/h");
+        sample.wind_speed_10m=[4.8];sample.wind_direction_10m=[45];
+        renderCompactWeather(sample,planner.date,"17:00");
+        windCheck("東北風 45°","4.8 km/h");
+        sample.wind_speed_10m=[0];
+        renderCompactWeather(sample,planner.date,"17:00");
+        windCheck("近靜風","0 km/h");
+        sample.wind_speed_10m=[10];sample.wind_direction_10m=[0];
+        renderCompactWeather(sample,planner.date,"17:00");
+        windCheck("正北風 0°","10 km/h");
         sample._received=Date.now()-31*60000;renderCompactWeather(sample,planner.date,"17:00");
+        windCheck("風向 —","—");
         if(rd("compactLow").textContent!=="—"||rd("compactVisibility").textContent!=="—"||!rd("compactForecastState").textContent.includes("過期"))throw Error("split stale value");
         renderCompactWeather(currentWxData,planner.date,planner.clock);
       });
