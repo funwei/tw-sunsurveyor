@@ -148,3 +148,22 @@ body[data-view]:not([data-view=map]) #visualStage{container-type:inline-size}
 #cloudMapDescription { color:#e2e8f0; font-size:13px; line-height:1.5; }
 .cloud-map-key { display:flex; flex-wrap:wrap; gap:5px 12px; font-size:12px; }
 .cloud-map-key span::before { content:""; display:inline-block; width:9px; height:9px; margin-right:4px; border-radius:50%; background:var(--cloud-color); }
+
+/* Keep map controls inside the stage on narrow mobile viewports. */
+#visualStage .stage-hud-top { min-width:0; box-sizing:border-box; }
+#visualStage .map-command { box-sizing:border-box; width:100%; min-width:0; }
+#visualStage #mapSearchDock { box-sizing:border-box; width:min(410px,calc(100% - 16px)); }
+#visualStage #mapSearchDock .map-search-row {
+  display:flex; align-items:center; gap:4px; width:100%; min-width:0; box-sizing:border-box;
+}
+#visualStage #mapSearchDock #mapSearchInput {
+  flex:1 1 0; width:0; min-width:0; font-size:16px; box-sizing:border-box;
+}
+#visualStage #mapSearchDock .map-search-row button { flex:0 0 auto; }
+@container (max-width:340px) {
+  #visualStage .map-command button { padding-inline:3px; min-width:36px; }
+}
+@media (max-width:480px) {
+  #visualStage .map-command { gap:2px; }
+  #visualStage .map-command button { padding-inline:4px; font-size:14px; }
+}
