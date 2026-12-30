@@ -363,7 +363,11 @@
   byId("sceneUseGPS").addEventListener("click", useNearbyGPS);
   byId("sceneSearch").addEventListener("input", renderList);
   byId("sceneClose").addEventListener("click", () => byId("sceneDialog").close());
-  byId("sceneDialog").addEventListener("close", stop);
+  byId("sceneDialog").addEventListener("close", event => {
+    // A queued close can arrive after card playback starts or the list reopens.
+    const dialog = event.currentTarget;
+    if (!dialog.open && active && dialog.contains(active.stage)) stop();
+  });
   // 換頁或切到背景時停止，避免持續耗流量。
   new MutationObserver(sync).observe(document.body, { attributes: true, attributeFilter: ["data-view"] });
   document.addEventListener("visibilitychange", () => { if (document.hidden) stop(); });
