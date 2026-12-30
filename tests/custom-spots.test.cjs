@@ -39,3 +39,14 @@ test("storage failure is atomic and preserves both stored and in-memory spots",(
   assert.throws(()=>run("commitCustomSpots([...customSpots,b])"),/儲存失敗/);
   assert.equal(storage.get(KEY),raw);assert.equal(run("customSpots.length"),1);assert.equal(run("customSpots[0].name"),A.name);
 });
+
+test("unsupported or empty focal never prevents saving a spot",()=>{
+  const {run}=context();
+  for(const value of ["14","16","24","35","50","70","105","200","400"]){
+    assert.equal(run("supportedSpotFocal("+JSON.stringify(value)+")"),value);
+  }
+  for(const value of ["","85",null,undefined,NaN]){
+    assert.equal(run("supportedSpotFocal("+String(JSON.stringify(value))+")"),null);
+  }
+  assert.equal(run('normalizeCustomSpot({name:"test",lat:25,lon:121,focal:supportedSpotFocal("")}).focal'),null);
+});
