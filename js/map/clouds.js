@@ -1,3 +1,19 @@
+function weatherPointContent(html, lat, lon) {
+  const container = document.createElement("div");
+  container.innerHTML = html;
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = "設為自選機位";
+  button.style.cssText = "display:block;width:100%;min-height:44px;margin-top:10px;font-size:16px;font-weight:600;cursor:pointer";
+  button.addEventListener("click", event => {
+    event.preventDefault();
+    event.stopPropagation();
+    selectMapCameraPoint(lat, lon);
+  });
+  container.appendChild(button);
+  return container;
+}
+
 // 預報格點、圖例切換、單點查詢與火燒雲光路。
 let activeWeatherPopup = null;
 function invalidateWeatherPopup(force = false) {
@@ -79,6 +95,7 @@ async function loadWeatherPointData(lat, lon, stamp) {
 }
 
 async function showWeatherPointPopup(lat, lon, revision, retryAfterCooldown = true) {
+  const pointContent = html => weatherPointContent(html, lat, lon);
   const stage = document.getElementById("visualStage");
   const size = map.getSize();
   const popup = L.popup({
@@ -89,9 +106,7 @@ async function showWeatherPointPopup(lat, lon, revision, retryAfterCooldown = tr
     className: "forecast-popup",
   })
     .setLatLng([lat, lon])
-    .setContent(
-      `<div class="weather-point-card"><strong>📍 ${lat.toFixed(4)}°, ${lon.toFixed(4)}°</strong><div>正在查詢 Open‑Meteo ECMWF…</div></div>`,
-    )
+    .setContent(pointContent(`<div class="weather-point-card"><strong>📍 ${lat.toFixed(4)}°, ${lon.toFixed(4)}°</strong><div>正在查詢 Open‑Meteo ECMWF…</div></div>`))
     .openOn(map);
   stage.classList.add("inspect-point");
   popup.once("remove", () => {
@@ -139,16 +154,14 @@ async function showWeatherPointPopup(lat, lon, revision, retryAfterCooldown = tr
         ? `｜模式格點 ${point.gridLatitude.toFixed(3)}, ${point.gridLongitude.toFixed(3)}`
         : "";
     const content = `<div class="weather-point-card"><strong>📍 點選位置 ${lat.toFixed(4)}°, ${lon.toFixed(4)}°</strong><div class="weather-point-time">${stamp}（預報有效時間）｜${point.source}｜${point.model || "ECMWF IFS"}${gridLabel}<br>取得於 ${sampledAt}</div><div class="weather-point-rows">${rows.map(([label, result]) => `<div><span>${label}</span><b>${result}</b></div>`).join("")}</div></div>`;
-    popup.setContent(content);
+    popup.setContent(pointContent(content));
   } catch (error) {
     if (revision !== mapPickRevision || requestedStamp !== windFieldHour() || !map.hasLayer(popup))
       return;
     const detail = String(error?.message || "");
     if (retryAfterCooldown && (detail.includes("限流冷卻") || detail.includes("HTTP 429"))) {
       const waitMs = Math.max(1000, openMeteoCooldownUntil - Date.now() + 300);
-      popup.setContent(
-        `<div class="weather-point-card"><strong>📍 ${lat.toFixed(4)}°, ${lon.toFixed(4)}°</strong><div>Open‑Meteo 正在限流，已排定冷卻結束後重試。</div><small>約 ${Math.ceil(waitMs / 1000)} 秒後自動更新；保持此視窗開啟即可。</small></div>`,
-      );
+      popup.setContent(pointContent(`<div class="weather-point-card"><strong>📍 ${lat.toFixed(4)}°, ${lon.toFixed(4)}°</strong><div>Open‑Meteo 正在限流，已排定冷卻結束後重試。</div><small>約 ${Math.ceil(waitMs / 1000)} 秒後自動更新；保持此視窗開啟即可。</small></div>`));
       setTimeout(() => {
         if (revision === mapPickRevision && map.hasLayer(popup))
           showWeatherPointPopup(lat, lon, revision, false);
@@ -156,9 +169,7 @@ async function showWeatherPointPopup(lat, lon, revision, retryAfterCooldown = tr
       return;
     }
     const message = String(error?.message || "連線失敗").replace(/[<>&"']/g, "");
-    popup.setContent(
-      `<div class="weather-point-card"><strong>📍 ${lat.toFixed(4)}°, ${lon.toFixed(4)}°</strong><div>該點預報暫時無法取得：${message}</div><small>目前不以鄰近點或估算值冒充該點資料。</small></div>`,
-    );
+    popup.setContent(pointContent(`<div class="weather-point-card"><strong>📍 ${lat.toFixed(4)}°, ${lon.toFixed(4)}°</strong><div>該點預報暫時無法取得：${message}</div><small>目前不以鄰近點或估算值冒充該點資料。</small></div>`));
   }
 }
 
