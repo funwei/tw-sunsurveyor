@@ -63,6 +63,25 @@ test('非整點檢查前後整點、跨日、安全降級，不補造缺值', ()
   assert.deepEqual(assess(w,w,'2026-12-26','23:59',-3).times,time);
   assert.equal(assess(w,{...w,time:[time[0]]},'2026-12-26','23:59',-3).code,'nodata');
 });
+test('缺少太陽高度不可當成地平線，正常 0° 及晨昏邊界仍可評估', () => {
+  const {window:assess,liveScore,compactLabel}=require('../js/photo/cloud-verdict.js');
+  const time=['2026-12-31T06:00','2026-12-31T07:00'];
+  const w={time,cloud_cover:[60,60],cloud_cover_low:[10,10],cloud_cover_mid:[20,20],cloud_cover_high:[50,50]};
+  const check=alt=>assess(w,w,'2026-12-31','06:39',alt);
+  const fire={dataValid:true,score:90,fireScore:90,seaScore:40,tag:'晨昏霞光條件值得留意'};
+  const sea={...fire,seaScore:95,tag:'高山雲海潛力'};
+  for(const alt of [null,undefined,NaN,Infinity,false,'','0']){
+    const v=check(alt);
+    assert.equal(v.code,'nodata');
+    assert.deepEqual(v.times,time);
+    assert.equal(compactLabel(v,null,alt).label,'太陽位置未取得');
+    assert.equal(liveScore(fire,v,false,alt).score,null);
+    assert.equal(liveScore(sea,v,false,alt),sea);
+    assert.equal(liveScore(fire,v,true,alt),fire);
+  }
+  for(const alt of [-6,0,6])assert.equal(check(alt).code,'promising');
+});
+
 test('高霞光分數不得覆蓋共同光路風險；雲海及星空維持原分數', () => {
   const {liveScore}=require('../js/photo/cloud-verdict.js');
   const score={dataValid:true,score:99,fireScore:99,seaScore:15,astroScore:0,tag:'🔥 晨昏霞光條件值得留意',verdict:'原文字'};
