@@ -177,6 +177,8 @@ windRun('let status={textContent:""},projected=[],cleared=0;const document={getE
 windRun('renderMapWind()');
 assert.equal(windRun('projected[0]'),225);
 assert.match(windRun('status.textContent'),/東北風 45°.*西南 225°/);
+windRun('currentWxData.wind_direction_10m[0]=357.9;currentWxData.wind_speed_10m[0]=13.7;renderMapWind()');
+assert.equal(windRun('status.textContent'),'風向｜03:00 正北風 357.9° 13.7 km/h → 正南 177.9°');
 windRun('currentWxData.wind_speed_10m[0]=3.59;renderMapWind()');
 assert.equal(windRun('mapWindRenderKey'),'');
 assert.match(windRun('status.textContent'),/近靜風/);
