@@ -55,9 +55,37 @@ async function loadCompareOpenMeteo(spot, force = false, signal) {
   return result;
 }
 
+// Store only the deadline. Reloading or opening a second tab must not reset Retry-After.
+const OPEN_METEO_RETRY_KEY = "tw-sunsurveyor:open-meteo:retry-until";
+const openMeteoPending = new Map();
+function syncOpenMeteoCooldown(deadline = 0) {
+  let saved = 0;
+  try {
+    const value = Number(localStorage.getItem(OPEN_METEO_RETRY_KEY));
+    if (Number.isSafeInteger(value)) saved = value;
+  } catch {}
+  openMeteoCooldownUntil = Math.max(openMeteoCooldownUntil, saved, deadline);
+  if (deadline && openMeteoCooldownUntil > saved) {
+    try { localStorage.setItem(OPEN_METEO_RETRY_KEY, String(openMeteoCooldownUntil)); } catch {}
+  }
+  return openMeteoCooldownUntil;
+}
+
 async function safeOpenMeteoFetch(url, timeoutMs = 7000, signal) {
   if (!isBrowserOnline) throw Error("離線，未發送請求");
-  if (Date.now() < openMeteoCooldownUntil) throw new Error("Open-Meteo 限流冷卻中");
+  if (Date.now() < syncOpenMeteoCooldown())
+    throw Object.assign(Error("Open-Meteo 限流冷卻中"), {status: 429});
+  // A caller with its own cancellation signal must not cancel someone else's request.
+  if (signal) return requestOpenMeteo(url, timeoutMs, signal);
+  const key = timeoutMs + ":" + url;
+  if (openMeteoPending.has(key)) return openMeteoPending.get(key);
+  const pending = requestOpenMeteo(url, timeoutMs);
+  openMeteoPending.set(key, pending);
+  try { return await pending; }
+  finally { openMeteoPending.delete(key); }
+}
+
+async function requestOpenMeteo(url, timeoutMs, signal) {
   const controller = new AbortController();
   if (signal?.aborted) throw Error("已取消");
   const abort=()=>controller.abort();
@@ -67,8 +95,8 @@ async function safeOpenMeteoFetch(url, timeoutMs = 7000, signal) {
     const res = await fetch(url, { signal: controller.signal });
 
     if (res.status === 429) {
-      openMeteoCooldownUntil = retryDeadline(res);
-      throw new Error("HTTP 429 請求過頻");
+      syncOpenMeteoCooldown(retryDeadline(res));
+      throw Object.assign(Error("HTTP 429 請求過頻"), {status: 429});
     }
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     return await res.json();

@@ -73,7 +73,22 @@ async function loadWeatherPointData(lat, lon, stamp) {
         .finally(() => weatherPointRequests.delete(cacheKey));
       weatherPointRequests.set(cacheKey, pending);
     }
-    data = await pending;
+    try {
+      data = await pending;
+    } catch (error) {
+      if (error?.status !== 429) throw error;
+      // Reuse the spot cache or its in-flight fallback, without changing the camera.
+      try {
+        const w = await fetchHourlyWithFallback(lat, lon, {targetHour: stamp});
+        const point = forecastWeatherPoint(w, lat, lon, stamp);
+        if (!Object.values(point.values).some(Number.isFinite)) throw error;
+        point.model = w._source === "MET Norway" ? "備援（Open‑Meteo 限流）" : "ECMWF IFS 快取";
+        return point;
+      } catch {
+        // Keep the existing single retry for an unavailable or missing forecast hour.
+        throw error;
+      }
+    }
   }
   const hourly = data?.hourly;
   const index = weatherIndexForStamp(hourly, stamp);
@@ -98,7 +113,10 @@ async function loadWeatherPointData(lat, lon, stamp) {
 
 async function cameraWeatherPoint(lat, lon, stamp) {
   await activeWeatherRequest?.localReady;
-  const w = currentWxData;
+  return forecastWeatherPoint(currentWxData, lat, lon, stamp);
+}
+
+function forecastWeatherPoint(w, lat, lon, stamp) {
   if (!w || !freshForecast(w) || w._requestLat !== lat || w._requestLon !== lon)
     throw Error("機位預報未取得，請稍後再試");
   const i = weatherIndexForStamp(w, stamp);
