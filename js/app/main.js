@@ -1201,7 +1201,7 @@ function closeMapSearchDropdown() {
   document.getElementById("mapSearchResults").style.display = "none";
 }
 
-async function placeMapSearchResult(item, mode) {
+async function placeMapSearchResult(item, mode, openCard = true) {
   closeMapPanels();
   const revision = ++mapPickRevision;
   if (mode === "inspect") {
@@ -1215,13 +1215,16 @@ async function placeMapSearchResult(item, mode) {
     showToast(`已設定目標：${item.title}`);
   } else {
     setLocation(item.lat, item.lon, elev, item.az, item.title, true);
-    showToast(`已設定機位：${item.title}`);
+    if (map && mode === "camera" && openCard) {
+      showWeatherPointPopup(item.lat, item.lon, mapPickRevision, false, true);
+    } else {
+      showToast(`已設定機位：${item.title}`);
+    }
     if (!Number.isFinite(elev)) {
-      // setLocation advances mapPickRevision, even when selecting the same coordinates.
-      const spotRevision = mapPickRevision;
+      // Only a new spot (even at the same coordinates) supersedes elevation, not a tool switch.
+      const selected = planner.spot;
       fetchPointElevation(item.lat, item.lon, null).then(height => {
-        if (!Number.isFinite(height) || spotRevision !== mapPickRevision ||
-            planner.spot.lat !== item.lat || planner.spot.lon !== item.lon) return;
+        if (!Number.isFinite(height) || planner.spot !== selected) return;
         planner.selectSpot(item.lat, item.lon, height, planner.spot.label);
         rd("coordDisplay").textContent = `${item.lat.toFixed(4)}°N, ${item.lon.toFixed(4)}°E ｜ ${formatSpotElevation(height)}`;
         computeTerrainHorizon(item.lat, item.lon, height, parseInt(rd("camAzSlider").value, 10));

@@ -74,3 +74,85 @@ test("camera search accepts current elevation only, even after a same-point rese
   assert.equal(planner.spot.elev, 0);
   assert.deepEqual(horizons, [null, null, 199, null, null, 0]);
 });
+
+function mapFixture(){
+  const noop=()=>{}, nodes={}, heights=[], forecasts=[], cards=[], notices=[];
+  const rd=id=>nodes[id]??={value:"90",dataset:{},classList:{add:noop,remove:noop,toggle:noop},getContext:noop};
+  const stamp="2026-12-31T20:00";
+  const mapStub={on(event,fn){this[event]=fn},setView:noop,getZoom:()=>13,getSize:()=>({x:375,y:520}),
+    closePopup(){this.card?.remove();this.card=null},hasLayer(p){return p===this.card}};
+  const ctx=vm.createContext({
+    document:{getElementById:rd,addEventListener:noop,createElement:()=>({style:{},addEventListener:noop,appendChild:noop})},
+    L:{popup:()=>({setLatLng(pt){this.pt=pt;return this},setContent(el){this.html=el.innerHTML;return this},
+      openOn(m){m.closePopup();m.card=this;cards.push(this);return this},once(event,fn){this.remove=fn}})},
+    rd,mapStub,AbortController,TAIWAN_SPOTS:[{lat:24,lon:120,name:"原機位"}],compareTask:null,weatherRevision:0,
+    currentWxData:null,remoteWxData:null,lastWxErrorMsg:"",dailyAstroCache:{},fmtMinToHHMM:()=>"20:24",
+    windFieldHour:()=>stamp,showToast:s=>notices.push(s),updateAll:noop,updateDataModeBanner:noop,
+    renderHourlyWeather:noop,renderCompactWeather:noop,refreshCwaObservations:noop,cancelJmaComparison:noop,
+    computeTerrainHorizon:noop,weatherPointKey:(a,b)=>a+","+b,getRemoteProbePoint:()=>null,
+    fetchPointElevation:()=>new Promise(resolve=>heights.push(resolve)),
+    fetchHourlyWithFallback:(lat,lon)=>new Promise((resolve,reject)=>forecasts.push({
+      finish:cloud=>resolve({_requestLat:lat,_requestLon:lon,_source:"Open-Meteo",_model:"ECMWF IFS",
+        _received:Date.now(),time:[stamp],cloud_cover:[cloud],wind_speed_10m:[4.8],wind_direction_10m:[285]}),reject})),
+    wxCache:new Map(),freshForecast:w=>!!w?._received
+  });
+  for(const p of ["js/ui/common.js","js/state.js","js/map/core.js","js/map/clouds.js","js/ui/weather.js"])
+    vm.runInContext(fs.readFileSync(p,"utf8"),ctx);
+  const format=source.slice(source.indexOf("function formatSpotElevation("),source.indexOf("function updateAll("));
+  const search=source.slice(source.indexOf("async function placeMapSearchResult("),source.indexOf("async function selectMapSearchCandidate("));
+  vm.runInContext(format+"\n"+search+'\nmap=mapStub;mapContentMode="spot";',ctx);
+  const core=fs.readFileSync("js/map/core.js","utf8");
+  vm.runInContext(core.slice(core.indexOf('map.on("click", async (e)'),core.indexOf("\n}",core.indexOf('map.on("click", async (e)'))),ctx);
+  ctx.showToast=s=>notices.push(s);
+  const tap=(lat,lng)=>mapStub.click({latlng:{lat,lng}});
+  return {tap,heights,forecasts,cards,notices,api:vm.runInContext("({planner,selectMapCameraPoint,setMapClickMode,placeMapSearchResult})",ctx)};
+}
+
+const flush=()=>new Promise(resolve=>setImmediate(resolve));
+
+test("one camera tap opens a card immediately and shares the local forecast before elevation",async()=>{
+  const {tap,heights,forecasts,cards,api}=mapFixture();
+  const clicked=tap(25.1685,121.4413);
+  assert.equal(cards.length,1);
+  assert.match(cards[0].html,/25\.1685°, 121\.4413°/);
+  assert.match(cards[0].html,/正在查詢天氣/);
+  await clicked;
+  assert.equal(forecasts.length,1);
+  forecasts[0].finish(61);
+  await flush();
+  assert.match(cards[0].html,/61%/);
+  assert.match(cards[0].html,/西北西風 285°/);
+  assert.equal(api.planner.spot.elev,null);
+  api.setMapClickMode("inspect");
+  heights[0](199);
+  await flush();
+  assert.equal(api.planner.spot.elev,199);
+});
+
+test("a late forecast and height cannot replace the newest camera card",async()=>{
+  const {tap,heights,forecasts,cards,api}=mapFixture();
+  await tap(25.16,121.44);
+  await tap(25.17,121.45);
+  forecasts[1].finish(75);
+  heights[1](0);
+  await flush();
+  forecasts[0].finish(33);
+  heights[0](800);
+  await flush();
+  assert.equal(cards.length,2);
+  assert.match(cards[1].html,/25\.1700°, 121\.4500°/);
+  assert.match(cards[1].html,/75%/);
+  assert.doesNotMatch(cards[0].html,/33%/);
+  assert.equal(api.planner.spot.elev,0);
+});
+
+test("failure leaves the selected coordinates with an explicit unavailable message",async()=>{
+  const {tap,heights,forecasts,cards}=mapFixture();
+  await tap(25.16,121.44);
+  heights[0](null);
+  forecasts[0].reject(Error("offline"));
+  await flush();
+  assert.match(cards[0].html,/25\.1600°, 121\.4400°/);
+  assert.match(cards[0].html,/暫時無法取得/);
+  assert.doesNotMatch(cards[0].html,/正在查詢天氣/);
+});

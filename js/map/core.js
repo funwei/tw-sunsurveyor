@@ -405,7 +405,10 @@ function switchVisualMode(mode) {
 
 function setMapClickMode(mode) {
   closeMapPanels();
-  if (mode !== mapClickMode) ++mapPickRevision;
+  if (mode !== mapClickMode) {
+    ++mapPickRevision;
+    invalidateWeatherPopup(true);
+  }
   mapClickMode = mode;
   document.getElementById("btnClickCam").classList.toggle("active", mode === "camera");
   document.getElementById("btnClickTarget").classList.toggle("target-active", mode === "target");
@@ -414,20 +417,12 @@ function setMapClickMode(mode) {
 }
 
  // Apply coordinates immediately. A slow elevation request must never block picking.
- function selectMapCameraPoint(lat, lon) {
+ function selectMapCameraPoint(lat, lon, openCard = true) {
    if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
    map?.closePopup();
    if (forecastCloudOverlayActive) toggleForecastCloudOverlay();
    if (mapContentMode !== "spot") setMapContentMode("spot");
-   setMapClickMode("camera");
-   setLocation(lat, lon, null, null, `自選機位 (${lat.toFixed(4)}, ${lon.toFixed(4)})`, true);
-   const revision = mapPickRevision;
-   showToast("已設定自選機位，海拔查詢中");
-   fetchPointElevation(lat, lon, null).then(elev => {
-     if (revision !== mapPickRevision || planner.spot.lat !== lat || planner.spot.lon !== lon || !Number.isFinite(elev)) return;
-     planner.selectSpot(lat, lon, elev, planner.spot.label);
-     rd("coordDisplay").textContent = `${lat.toFixed(4)}°N, ${lon.toFixed(4)}°E ｜ ${formatSpotElevation(elev)}`;
-     computeTerrainHorizon(lat, lon, elev, parseInt(rd("camAzSlider").value, 10));
-     updateAll(true);
-   }).catch(() => {});
+   if (mapClickMode !== "camera") setMapClickMode("camera");
+   const title = `自選機位 (${lat.toFixed(4)}, ${lon.toFixed(4)})`;
+   return placeMapSearchResult({lat, lon, title}, "camera", openCard);
  }
