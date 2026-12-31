@@ -223,7 +223,11 @@ async function showWeatherPointPopup(lat, lon, revision, retryAfterCooldown = tr
         more.type = "button";
         more.style.cssText = "width:100%;min-height:44px;margin-top:8px";
         more.textContent = "查逐時雲層與能見度";
-        more.addEventListener("click", () => {
+        more.addEventListener("click", event => {
+          // Replacing the card detaches this button before Leaflet handles the click.
+          // Keep it from reaching the map as another point selection.
+          event.preventDefault();
+          event.stopPropagation();
           if (!isCurrent()) return;
           showModel('<div class="weather-point-time">正在查詢逐時預報…</div>');
           loadModel();

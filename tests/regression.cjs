@@ -1089,6 +1089,25 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
         };
         map.fire("click", {latlng: pt});
         checkPoint();
+        // Exercise the real Leaflet popup. The button replaces its own DOM on click.
+        const originalTown = mapTownForecast;
+        try {
+          mapTownForecast = async () => '<div class="weather-point-card">鄉鎮預報</div>';
+          map.fire("click", {latlng: pt});
+          const initialPopup = activeWeatherPopup.popup;
+          await new Promise(r => requestAnimationFrame(r));
+          const more = [...initialPopup.getElement().querySelectorAll("button")]
+            .find(b => b.textContent === "查逐時雲層與能見度");
+          assertMap(more, "town popup hourly action");
+          more.click();
+          await Promise.all([...weatherPointRequests.values()]);
+          await new Promise(r => requestAnimationFrame(r));
+          assertMap(activeWeatherPopup?.popup === initialPopup, "hourly click created another popup");
+          assertMap(initialPopup.getElement().innerText.includes("總雲量"), "hourly results missing");
+          checkPoint();
+        } finally {
+          mapTownForecast = originalTown;
+        }
         lastMapCandidates = [{sourceTag:"收藏", lat:pt.lat, lon:pt.lng, title:"測試點"}];
         await selectMapSearchCandidate(0);
         checkPoint();
