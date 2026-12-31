@@ -358,3 +358,74 @@ test("map taps respect independent primary and MET Norway Retry-After across tab
   assert.equal((await other.fetchMetNorwayHourly(25, 121)).temperature_2m[0], 12);
   assert.deepEqual(hits, {primary: 2, backup: 2});
 });
+
+function townMapFixture() {
+  const app = mapFixture(), {ctx,api} = app;
+  api.setMapClickMode("inspect");
+  const buttons = [], requests = [];
+  Object.assign(ctx, {setTimeout, clearTimeout, URLSearchParams, cwaAvailable:()=>true,
+    escapeHtmlStr: value=>String(value).replaceAll("<","&lt;"),
+    safeOpenMeteoFetch: url=>new Promise((resolve,reject)=>requests.push({url,resolve,reject}))});
+  ctx.document.createElement=tag=>{
+    const el=new Element(tag);
+    el.appendChild=child=>buttons.push(child);
+    return el;
+  };
+  vm.runInContext(fs.readFileSync("js/api/cwa.js","utf8"),ctx);
+  const element=(ElementName,ElementValue,start="2026-12-31T18:00:00")=>({
+    ElementName,Time:[{StartTime:start,EndTime:"2027-01-01T06:00:00",ElementValue:[ElementValue]}]
+  });
+  const list=[{county:"南投縣",locationName:"魚池鄉",WeatherElement:[
+    element("天氣現象",{Weather:"多雲"}),
+    element("平均溫度",{Temperature:"11"}),
+    element("平均相對濕度",{RelativeHumidity:"-99"}),
+    element("12小時降雨機率",{ProbabilityOfPrecipitation:"0"},"2027-01-01T00:00:00")
+  ]}];
+  ctx.resolveTown=spot=> {
+    const d={county:"南投縣",town:"魚池鄉",id:"F-D0047-023"};
+    vm.runInContext("districts",ctx).set(ctx.compareSpotKey(spot),d);
+    return d;
+  };
+  ctx.fetchCwaDataset=async()=>list;
+  return {...app,buttons,requests,list};
+}
+
+test("CWA town first: cross-year PoP keeps its own period and point forecast is on demand",async()=>{
+  const {ctx,tap,cards,buttons,requests}=townMapFixture();
+  ctx.windFieldHour=()=>"2027-01-01T05:00";
+  await tap(23.8642,120.9155);
+  await flush();
+  const card=cards[0];
+  assert.match(card.html,/中央氣象署｜南投縣魚池鄉/);
+  assert.match(card.html,/12-31 18:00 至 01-01 06:00/);
+  assert.match(card.html,/01-01 00:00 至 01-01 06:00 雨率 0%/);
+  assert.doesNotMatch(card.html,/濕度|逐時雨率|Open.Meteo/);
+  assert.equal(requests.length,0);
+  buttons.find(b=>b.textContent==="查逐時雲層與能見度").events.click();
+  assert.equal(requests.length,1);
+  requests[0].reject(Error("離線"));
+  await flush();
+  assert.match(card.html,/中央氣象署｜南投縣魚池鄉/);
+  assert.match(card.html,/離線/);
+});
+
+test("CWA out of period falls back and late replies cannot overwrite another map point",async()=>{
+  const {ctx,tap,cards,requests,list}=townMapFixture();
+  let finish;
+  ctx.fetchCwaDataset=()=>new Promise(resolve=>{finish=resolve});
+  await tap(23.8642,120.9155);
+  await flush();
+  ctx.fetchCwaDataset=async()=>list;
+  await tap(23.87,120.91);
+  await flush();
+  finish(list);
+  await flush();
+  assert.doesNotMatch(cards[0].html,/魚池鄉/);
+  assert.match(cards[1].html,/魚池鄉/);
+  assert.equal(requests.length,0);
+  ctx.windFieldHour=()=>"2027-01-01T06:00";
+  await tap(23.87,120.91);
+  await flush();
+  assert.equal(requests.length,1);
+  assert.doesNotMatch(cards[2].html,/魚池鄉/);
+});
