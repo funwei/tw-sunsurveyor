@@ -41,7 +41,9 @@ const WEATHER_POINT_FIELDS = [
 function weatherIndexForStamp(hourly, stamp) {
   const times = hourly?.time;
   if (!Array.isArray(times) || !times.length) return -1;
-  return times.indexOf(stamp);
+  // Do not choose between conflicting rows for the same forecast hour.
+  const index = times.indexOf(stamp);
+  return index >= 0 && times.lastIndexOf(stamp) === index ? index : -1;
 }
 
 async function loadWeatherPointData(lat, lon, stamp) {
@@ -82,10 +84,9 @@ async function loadWeatherPointData(lat, lon, stamp) {
       return [key, Number.isFinite(raw) ? raw : null];
     }),
   );
-  const time = index >= 0 ? hourly.time[index] : stamp;
   return {
     values,
-    stamp: time,
+    stamp,
     source: "Open‑Meteo ECMWF IFS 單點 API",
     model: "ECMWF IFS HRES 約 9 km",
     retrievedAt: weatherPointCache.get(cacheKey)?.received || Date.now(),
@@ -101,7 +102,7 @@ async function cameraWeatherPoint(lat, lon, stamp) {
   if (!w || !freshForecast(w) || w._requestLat !== lat || w._requestLon !== lon)
     throw Error("機位預報未取得，請稍後再試");
   const i = weatherIndexForStamp(w, stamp);
-  if (i < 0 || w.time.lastIndexOf(stamp) !== i) throw Error("所選時段暫無資料");
+  if (i < 0) throw Error("所選時段暫無資料");
   const values = Object.fromEntries(WEATHER_POINT_FIELDS.map(key => {
     const value = w[key]?.[i];
     return [key, Number.isFinite(value) ? value : null];
@@ -327,7 +328,7 @@ function renderWeatherGrid(field, stamp) {
     for (let col = 0; col < WIND_GRID_SIZE; col++) {
       const index = row * WIND_GRID_SIZE + col;
       const hourly = field.hourly[index];
-      const timeIndex = hourly?.time?.indexOf(stamp) ?? -1;
+      const timeIndex = weatherIndexForStamp(hourly, stamp);
       const rain = hourly?.precipitation_probability?.[timeIndex];
       const amount = hourly?.precipitation?.[timeIndex];
       const clouds = hourly?.cloud_cover?.[timeIndex];
@@ -415,7 +416,7 @@ function renderCloudCoverageGrid(field, stamp, size, key) {
   let drawn = 0;
   for (let i = 0; i < field.hourly.length; i++) {
     const hourly = field.hourly[i];
-    const index = hourly?.time?.indexOf(stamp) ?? -1;
+    const index = weatherIndexForStamp(hourly, stamp);
     const cloud = hourly?.[selectedCloudField]?.[index];
     const point = points[i];
     if (
@@ -453,7 +454,7 @@ function syncWeatherGrid() {
 }
 
 function fireCloudSample(hourly, stamp) {
-  const index = hourly?.time?.indexOf(stamp) ?? -1;
+  const index = weatherIndexForStamp(hourly, stamp);
   return ["low", "mid", "high"].map((level) => {
     const percent = hourly?.[`cloud_cover_${level}`]?.[index];
     return Number.isFinite(percent) && percent >= 0 && percent <= 100 ? percent : null;

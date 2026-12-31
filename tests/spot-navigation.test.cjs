@@ -156,3 +156,30 @@ test("failure leaves the selected coordinates with an explicit unavailable messa
   assert.match(cards[0].html,/暫時無法取得/);
   assert.doesNotMatch(cards[0].html,/正在查詢天氣/);
 });
+
+test("map weather and fire path require one exact forecast hour across midnight", async () => {
+  const before = "2026-12-31T23:00", midnight = "2027-01-01T00:00", after = "2027-01-01T01:00";
+  const hourly = {
+    time: [before, midnight, midnight, after],
+    cloud_cover_low: [0, 0, 100, 85],
+    cloud_cover_mid: [5, 0, 100, 5],
+    cloud_cover_high: [55, 55, 0, 55],
+  };
+  const ctx = vm.createContext({
+    document: {getElementById: () => ({getContext: () => ({})})},
+    URLSearchParams, WIND_FIELD_TTL: 60000, safeOpenMeteoFetch: async () => ({hourly}),
+  });
+  vm.runInContext(fs.readFileSync("js/map/clouds.js", "utf8"), ctx);
+  const point = stamp => ctx.loadWeatherPointData(25, 121, stamp);
+  await assert.rejects(point(midnight), /所選時段暫無資料/);
+  await assert.rejects(point("2027-01-01T02:00"), /所選時段暫無資料/);
+  assert.equal((await point(before)).values.cloud_cover_low, 0);
+  assert.equal((await point(after)).values.cloud_cover_low, 85);
+
+  const sample = stamp => Array.from(ctx.fireCloudSample(hourly, stamp));
+  const missing = sample(midnight), clear = sample(before), blocked = sample(after);
+  assert.deepEqual(missing, [null, null, null]);
+  assert.match(ctx.fireCloudVerdict([clear, clear, clear, clear]), /條件較有利/);
+  assert.match(ctx.fireCloudVerdict([clear, missing, clear, clear]), /樣本不足/);
+  assert.match(ctx.fireCloudVerdict([blocked, missing, clear, clear]), /低雲偏多/);
+});
