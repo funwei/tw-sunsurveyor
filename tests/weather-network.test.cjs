@@ -1,7 +1,7 @@
 const test=require("node:test"),assert=require("node:assert/strict"),vm=require("node:vm"),fs=require("node:fs");
 function metTime(offset=0){return new Date(Math.floor(Date.now()/3600000)*3600000+offset*3600000).toISOString().replace(".000Z","Z");}
-function harness(){
-  const c=vm.createContext({console,AbortController,URL,URLSearchParams,Response,setTimeout,clearTimeout,localStorage:{getItem:()=>null,setItem(){}},STORAGE_KEY_WX_CACHE:"test",isBrowserOnline:true});
+function harness(storage){
+  const c=vm.createContext({console,AbortController,URL,URLSearchParams,Response,setTimeout,clearTimeout,localStorage:storage??{getItem:()=>null,setItem(){}},STORAGE_KEY_WX_CACHE:"test",isBrowserOnline:true});
   vm.runInContext(fs.readFileSync("js/api/forecast-schema.js","utf8")+"\n"+fs.readFileSync("js/api/cache.js","utf8")+"\n"+fs.readFileSync("js/api/openmeteo.js","utf8"),c);
   return {c,run:s=>vm.runInContext(s,c)};
 }
@@ -201,4 +201,82 @@ test("a hanging optional aerosol request does not delay the forecast",{timeout:5
   const h=await run("fetchHourlyWithFallback(25,121,{force:true})");
   assert.equal(h._source,"Open-Meteo");
   assert.equal(h.temperature_2m[0],18);
+});
+
+test("identical Open-Meteo requests share one flight and the longest 429 survives tabs and reloads",async()=>{
+  const items=new Map(),storage={getItem:k=>items.get(k),setItem:(k,v)=>items.set(k,v)};
+  const a=harness(storage),b=harness(storage);
+  let calls=0,now=Date.now();
+  const clock=class extends Date { static now(){return now} };
+  const fetch=async url=>{
+    calls++;
+    if(url==="ok")return Response.json({ok:true});
+    return new Response(null,{status:429,headers:{"Retry-After":url==="long"?"300":"60"}});
+  };
+  for(const tab of [a,b])Object.assign(tab.c,{fetch,Date:clock});
+  const requests=["long","long","short"].map(url=>a.c.safeOpenMeteoFetch(url));
+  for(const outcome of await Promise.allSettled(requests))assert.equal(outcome.reason.status,429);
+  assert.equal(calls,2);
+  assert.equal(a.run("openMeteoPending.size"),0);
+  now+=61000;
+  const reloaded=harness(storage);
+  Object.assign(reloaded.c,{fetch,Date:clock});
+  for(const tab of [a,b,reloaded])await assert.rejects(tab.c.safeOpenMeteoFetch("ok"),{status:429});
+  assert.equal(calls,2);
+  now+=239000;
+  assert.ok((await reloaded.c.safeOpenMeteoFetch("ok")).ok);
+  assert.equal(calls,3);
+});
+
+test("private storage failure keeps cooldown in memory, independent aborts stay isolated",async()=>{
+  const blocked=()=>{throw Error("disabled")};
+  const {c,run}=harness({getItem:blocked,setItem:blocked});
+  let calls=0;
+  c.fetch=async (url,{signal})=>{
+    calls++;
+    if(calls===1)return new Promise((_,reject)=>signal.addEventListener("abort",()=>reject(Error("cancelled"))));
+    if(calls===2)return Response.json({ok:true});
+    return new Response(null,{status:429});
+  };
+  const controller=new AbortController();
+  const one=c.safeOpenMeteoFetch("same",7000,controller.signal),two=c.safeOpenMeteoFetch("same");
+  controller.abort();
+  await assert.rejects(one,/cancelled/);
+  assert.ok((await two).ok);
+  await assert.rejects(c.safeOpenMeteoFetch("same"),/429/);
+  await assert.rejects(c.safeOpenMeteoFetch("other"),/冷卻/);
+  assert.equal(calls,3);
+  assert.equal(run("openMeteoPending.size"),0);
+});
+
+test("rate-limited map uses only exact cached forecasts or labelled MET, never invented layers",async()=>{
+  const {c,run}=harness();
+  c.document={getElementById:()=>({getContext:()=>({})})};
+  c.WIND_FIELD_TTL=600000;
+  vm.runInContext(fs.readFileSync("js/map/clouds.js","utf8"),c);
+  const utc=metTime(),stamp=new Date(Date.parse(utc)+28800000).toISOString().slice(0,16);
+  c.v=f(25,121,stamp.slice(0,10));
+  run("wxCache.set(weatherPointKey(25,121),normalizeOpenMeteo(v,25,121))");
+  let primary=0,backup=0;
+  c.fetch=async url=>{
+    if(String(url).includes("open-meteo")){
+      primary++;
+      return new Response(null,{status:429,headers:{"Retry-After":"90"}});
+    }
+    backup++;
+    return Response.json({properties:{timeseries:[{time:utc,data:{instant:{details:{air_temperature:14,wind_speed:2,cloud_area_fraction:80}}}}]}});
+  };
+  const cached=await c.loadWeatherPointData(25,121,stamp.slice(0,10)+"T05:00");
+  assert.equal(cached.values.cloud_cover_low,0);
+  assert.match(cached.model,/快取/);
+  assert.equal(backup,0);
+  const read=()=>c.loadWeatherPointData(25.01,121,stamp);
+  const [point]=await Promise.all([read(),read()]);
+  assert.equal(point.source,"MET Norway");
+  assert.match(point.model,/備援/);
+  assert.equal(point.values.wind_speed_10m,7.2);
+  assert.equal(point.values.cloud_cover_low,null);
+  assert.equal(point.values.visibility,null);
+  await assert.rejects(c.loadWeatherPointData(25.01,121,"2030-01-01T00:00"),{status:429});
+  assert.deepEqual([primary,backup],[1,1]);
 });
