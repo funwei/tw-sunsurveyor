@@ -285,3 +285,37 @@ test("late previous-day fire response cannot replace missing data for the new da
   assert.equal(rd("mapFireRows").rows[0].cells[1].textContent,"—");
   assert.equal(pending.length,2);
 });
+
+test("map point at Taiwan midnight isolates old cache and pending requests, coalesces new taps", async () => {
+  let now = Date.parse("2026-12-31T23:59:59+08:00");
+  const pending = [];
+  const ctx = vm.createContext({
+    Date: class extends Date { static now() { return now; } },
+    document: {getElementById: () => ({getContext() {}})},
+    URLSearchParams, AbortController, setTimeout, clearTimeout,
+    WIND_FIELD_TTL: 300000, isBrowserOnline: true, openMeteoCooldownUntil: 0,
+    fetch: () => new Promise(resolve => pending.push(resolve)),
+  });
+  for (const path of ["js/api/openmeteo.js", "js/map/clouds.js"])
+    vm.runInContext(fs.readFileSync(path, "utf8"), ctx);
+  const old = "2027-01-06T07:00", next = "2027-01-07T07:00";
+  const tap = (lat, stamp) => ctx.loadWeatherPointData(lat, 121, stamp);
+  const finish = (i, stamp, cloud) => pending[i](Response.json({
+    hourly: {time: [stamp], cloud_cover: [cloud]},
+  }));
+  const cached = tap(25, old);
+  finish(0, old, 73);
+  await cached;
+  const late = tap(24, old);
+  now += 2000;
+  const fresh = [tap(25, next), tap(25, next), tap(24, next), tap(24, next)];
+  assert.equal(pending.length, 4);
+  finish(2, next, 0);
+  finish(3, next, 42);
+  assert.deepEqual((await Promise.all(fresh)).map(p => p.values.cloud_cover), [0, 0, 42, 42]);
+  finish(1, old, 99);
+  await late;
+  assert.equal((await tap(24, next)).values.cloud_cover, 42);
+  await assert.rejects(tap(24, "2027-01-07T08:00"), /所選時段暫無資料/);
+  assert.equal(pending.length, 4);
+});

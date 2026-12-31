@@ -77,7 +77,10 @@ async function safeOpenMeteoFetch(url, timeoutMs = 7000, signal) {
     throw Object.assign(Error("Open-Meteo 限流冷卻中"), {status: 429});
   // A caller with its own cancellation signal must not cancel someone else's request.
   if (signal) return requestOpenMeteo(url, timeoutMs, signal);
-  const key = timeoutMs + ":" + url;
+  // A rolling forecast started yesterday cannot supply today's new last day.
+  const day = String(url).includes("forecast_days=")
+    ? new Date(Date.now() + 28800000).toISOString().slice(0, 10) : "";
+  const key = day + ":" + timeoutMs + ":" + url;
   if (openMeteoPending.has(key)) return openMeteoPending.get(key);
   const pending = requestOpenMeteo(url, timeoutMs);
   openMeteoPending.set(key, pending);

@@ -51,7 +51,9 @@ async function loadWeatherPointData(lat, lon, stamp, isCurrent = () => true) {
   // coordinates; never interpolate a few regional samples and present them as this point.
   const gridLat = Number(lat);
   const gridLon = Number(lon);
-  const cacheKey = `${gridLat.toFixed(5)},${gridLon.toFixed(5)}`;
+  // The seven-day window changes at Taiwan midnight, even inside the cache TTL.
+  const today = new Date(Date.now() + 28800000).toISOString().slice(0, 10);
+  const cacheKey = `${today}:${gridLat.toFixed(5)},${gridLon.toFixed(5)}`;
   const cached = weatherPointCache.get(cacheKey);
   let data = cached && Date.now() - cached.received < WIND_FIELD_TTL ? cached.data : null;
   if (!data) {
