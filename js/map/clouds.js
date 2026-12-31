@@ -559,7 +559,8 @@ function renderFireCloudPanel() {
   const points = FIRE_DISTANCES.map((distance) =>
     projectDestination(planner.spot.lat, planner.spot.lon, event.az, distance),
   );
-  const key = points.map((point) => point.map((value) => value.toFixed(3)).join(",")).join(";");
+  // forecast_days=7 rolls forward at Taiwan midnight even for identical sample points.
+  const key = today + ":" + points.map((point) => point.map((value) => value.toFixed(3)).join(",")).join(";");
   if (fireRoute?.key !== key || (fireRoute.received && Date.now() - fireRoute.received >= 30 * 60000)) {
     const route = { key, samples: null, failed: false, received: 0 };
     fireRoute = route;

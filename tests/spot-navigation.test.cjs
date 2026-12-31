@@ -221,3 +221,67 @@ test("late 429 after rapid taps starts backup only for the visible weather card"
   await flush();
   assert.equal(forecasts.length,2);
 });
+
+function fireMidnightFixture(){
+  let now=Date.parse("2026-12-31T23:59:50+08:00");
+  const pending=[],nodes={};
+  const rd=id=>nodes[id]??={dataset:{},replaceChildren(...rows){this.rows=rows},getContext(){}};
+  rd("mapFirePanel").open=true;
+  rd("mapFirePhase").value="rise";
+  rd("fireTravel").value="";
+  const planner={spot:{label:"機位",lat:25,lon:121},date:"2027-01-06"};
+  const ctx=vm.createContext({
+    document:{body:{dataset:{view:"photo"}},getElementById:rd,
+      createElement:()=>({cells:[],insertCell(){const cell={};this.cells.push(cell);return cell}})},
+    Option:class {constructor(text,value){this.value=value}},
+    Date:class extends Date{static now(){return now}},URLSearchParams,rd,planner,
+    lastSunRS:{rise:{min:380,time:"06:20",az:115}},
+    projectDestination:(lat,lon,az,km)=>[lat,lon+km/100],fmtMinToHHMM:String,
+    safeOpenMeteoFetch:()=>new Promise(resolve=>pending.push(resolve))
+  });
+  vm.runInContext(fs.readFileSync("js/map/clouds.js","utf8"),ctx);
+  const render=()=>ctx.renderFireCloudPanel();
+  const finish=(i,date)=>pending[i](Array.from({length:4},()=>({hourly:{
+    time:[date+"T06:00"],cloud_cover_low:[0],cloud_cover_mid:[10],cloud_cover_high:[50]
+  }})));
+  const rollover=()=>{now+=15000;planner.date="2027-01-07"};
+  return {pending,rd,render,finish,rollover};
+}
+
+test("fire path refreshes the new seventh day once at Taiwan midnight",async()=>{
+  const {render,rd,pending,finish,rollover}=fireMidnightFixture();
+  render();
+  finish(0,"2027-01-06");
+  await flush();
+  assert.equal(rd("fireDay").rows.at(-1).value,"2027-01-06");
+  assert.match(rd("mapFireStatus").textContent,/條件較有利/);
+  rollover();
+  render();
+  render();
+  assert.equal(rd("fireDay").rows.at(-1).value,"2027-01-07");
+  assert.equal(pending.length,2);
+  assert.match(rd("mapFireStatus").textContent,/載入/);
+  assert.equal(rd("mapFireRows").rows[0].cells[1].textContent,"—");
+  finish(1,"2027-01-07");
+  await flush();
+  render();
+  assert.equal(pending.length,2);
+  assert.equal(rd("mapFireRows").rows[0].cells[1].textContent,"0%");
+  assert.match(rd("mapFireStatus").textContent,/條件較有利/);
+});
+
+test("late previous-day fire response cannot replace missing data for the new day",async()=>{
+  const {render,rd,pending,finish,rollover}=fireMidnightFixture();
+  render();
+  rollover();
+  render();
+  assert.equal(pending.length,2);
+  finish(1,"2027-01-06");
+  await flush();
+  finish(0,"2027-01-07");
+  await flush();
+  render();
+  assert.match(rd("mapFireStatus").textContent,/超出可用預報範圍/);
+  assert.equal(rd("mapFireRows").rows[0].cells[1].textContent,"—");
+  assert.equal(pending.length,2);
+});
