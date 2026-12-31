@@ -6,8 +6,11 @@
 
   // 以完全相同的時間字串取值（兩個請求須用同一 timezone），不退回鄰近小時
   function atTime(hourly, time) {
-    const i = hourly?.time?.indexOf(time) ?? -1;
-    if (i < 0) return null;
+    const times = hourly?.time;
+    if (!Array.isArray(times) || typeof time !== 'string' || !time) return null;
+    const i = times.indexOf(time);
+    // 同一時刻若有多筆資料，無法確定應採哪一筆。
+    if (i < 0 || times.indexOf(time, i + 1) !== -1) return null;
     const get = k => hourly[k]?.[i] ?? null;
     return {
       cloud_cover: get('cloud_cover'),
