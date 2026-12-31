@@ -1,6 +1,7 @@
-function weatherPointContent(html, lat, lon) {
+function weatherPointContent(html, lat, lon, isCamera = false) {
   const container = document.createElement("div");
   container.innerHTML = html;
+  if (isCamera) return container;
   const button = document.createElement("button");
   button.type = "button";
   button.textContent = "設為自選機位";
@@ -8,7 +9,7 @@ function weatherPointContent(html, lat, lon) {
   button.addEventListener("click", event => {
     event.preventDefault();
     event.stopPropagation();
-    selectMapCameraPoint(lat, lon);
+    selectMapCameraPoint(lat, lon, false);
   });
   container.appendChild(button);
   return container;
@@ -94,8 +95,27 @@ async function loadWeatherPointData(lat, lon, stamp) {
   };
 }
 
-async function showWeatherPointPopup(lat, lon, revision, retryAfterCooldown = true) {
-  const pointContent = html => weatherPointContent(html, lat, lon);
+async function cameraWeatherPoint(lat, lon, stamp) {
+  await activeWeatherRequest?.localReady;
+  const w = currentWxData;
+  if (!w || !freshForecast(w) || w._requestLat !== lat || w._requestLon !== lon)
+    throw Error("機位預報未取得，請稍後再試");
+  const i = weatherIndexForStamp(w, stamp);
+  if (i < 0 || w.time.lastIndexOf(stamp) !== i) throw Error("所選時段暫無資料");
+  const values = Object.fromEntries(WEATHER_POINT_FIELDS.map(key => {
+    const value = w[key]?.[i];
+    return [key, Number.isFinite(value) ? value : null];
+  }));
+  const met = w._source === "MET Norway";
+  return {
+    values, stamp, source: met ? "MET Norway" : "Open‑Meteo",
+    model: met ? "機位預報" : "ECMWF IFS", retrievedAt: w._received,
+    gridLatitude: w._gridLatitude, gridLongitude: w._gridLongitude,
+  };
+}
+
+async function showWeatherPointPopup(lat, lon, revision, retryAfterCooldown = true, isCamera = false) {
+  const pointContent = html => weatherPointContent(html, lat, lon, isCamera);
   const stage = document.getElementById("visualStage");
   const size = map.getSize();
   const popup = L.popup({
@@ -106,7 +126,7 @@ async function showWeatherPointPopup(lat, lon, revision, retryAfterCooldown = tr
     className: "forecast-popup",
   })
     .setLatLng([lat, lon])
-    .setContent(pointContent(`<div class="weather-point-card"><strong>📍 ${lat.toFixed(4)}°, ${lon.toFixed(4)}°</strong><div>正在查詢 Open‑Meteo ECMWF…</div></div>`))
+    .setContent(pointContent(`<div class="weather-point-card"><strong>📍 ${lat.toFixed(4)}°, ${lon.toFixed(4)}°</strong><div>正在查詢天氣…</div></div>`))
     .openOn(map);
   stage.classList.add("inspect-point");
   popup.once("remove", () => {
@@ -116,7 +136,9 @@ async function showWeatherPointPopup(lat, lon, revision, retryAfterCooldown = tr
   const requestedStamp = windFieldHour();
   activeWeatherPopup = { popup, stamp: requestedStamp };
   try {
-    const point = await loadWeatherPointData(lat, lon, requestedStamp);
+    const point = isCamera
+      ? await cameraWeatherPoint(lat, lon, requestedStamp)
+      : await loadWeatherPointData(lat, lon, requestedStamp);
     if (revision !== mapPickRevision || requestedStamp !== windFieldHour() || !map.hasLayer(popup))
       return;
     const value = (key) => point.values[key];

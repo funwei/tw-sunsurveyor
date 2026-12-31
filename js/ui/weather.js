@@ -7,15 +7,19 @@ function fetchWeatherForecast(lat,lon,forceRemote=false,forceRefresh=false){
   if(activeWeatherRequest?.key===key&&activeWeatherRequest.revision===weatherRevision)return activeWeatherRequest.promise;
   activeWeatherRequest?.controller.abort();
   const revision=++weatherRevision,controller=new AbortController(),flight={key,revision,controller,promise:null};
+  // The map card needs only the local forecast. Settle on failure or cancellation too.
+  let localReady;
+  flight.localReady=new Promise(resolve=>{localReady=resolve;});
   activeWeatherRequest=flight;
-  flight.promise=runWeatherForecast(lat,lon,probe,localKey,revision,controller.signal,forceRemote,forceRefresh).finally(()=>{
+  flight.promise=runWeatherForecast(lat,lon,probe,localKey,revision,controller.signal,forceRemote,forceRefresh,localReady).finally(()=>{
+    localReady();
     if(activeWeatherRequest===flight){
       activeWeatherRequest=null;updateDataModeBanner();renderHourlyWeather();
     }
   });
   return flight.promise;
 }
-async function runWeatherForecast(lat,lon,probe,localKey,revision,signal,forceRemote,forceRefresh){
+async function runWeatherForecast(lat,lon,probe,localKey,revision,signal,forceRemote,forceRefresh,localReady=()=>{}){
   const current=()=>revision===weatherRevision&&!signal.aborted&&lat===planner.spot.lat&&lon===planner.spot.lon;
   if(!current())return;
   lastWxErrorMsg="";
@@ -51,6 +55,7 @@ async function runWeatherForecast(lat,lon,probe,localKey,revision,signal,forceRe
     const localData=local??await fetchHourlyWithFallback(lat,lon,{force:forceRefresh,targetHour});
     if(!current())return;
     currentWxData=localData;lastWxErrorMsg="";
+    localReady();
     updateDataModeBanner();renderHourlyWeather();
     if(!probe)return;
     const remoteData=remote??await fetchHourlyWithFallback(remLat,remLon,{force:forceRefresh,targetHour});
