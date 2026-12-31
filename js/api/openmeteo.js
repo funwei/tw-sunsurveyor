@@ -57,17 +57,24 @@ async function loadCompareOpenMeteo(spot, force = false, signal) {
 
 // Store only the deadline. Reloading or opening a second tab must not reset Retry-After.
 const OPEN_METEO_RETRY_KEY = "tw-sunsurveyor:open-meteo:retry-until";
+const MET_NORWAY_RETRY_KEY = "tw-sunsurveyor:met-norway:retry-until";
+let metNorwayCooldownUntil = 0;
 const openMeteoPending = new Map();
-function syncOpenMeteoCooldown(deadline = 0) {
+function syncForecastCooldown(key, current, deadline = 0) {
   let saved = 0;
   try {
-    const value = Number(localStorage.getItem(OPEN_METEO_RETRY_KEY));
+    const value = Number(localStorage.getItem(key));
     if (Number.isSafeInteger(value)) saved = value;
   } catch {}
-  openMeteoCooldownUntil = Math.max(openMeteoCooldownUntil, saved, deadline);
-  if (deadline && openMeteoCooldownUntil > saved) {
-    try { localStorage.setItem(OPEN_METEO_RETRY_KEY, String(openMeteoCooldownUntil)); } catch {}
+  const until = Math.max(current, saved, deadline);
+  if (deadline && until > saved) {
+    try { localStorage.setItem(key, String(until)); } catch {}
   }
+  return until;
+}
+
+function syncOpenMeteoCooldown(deadline = 0) {
+  openMeteoCooldownUntil = syncForecastCooldown(OPEN_METEO_RETRY_KEY, openMeteoCooldownUntil, deadline);
   return openMeteoCooldownUntil;
 }
 
@@ -112,11 +119,19 @@ async function requestOpenMeteo(url, timeoutMs, signal) {
 async function fetchMetNorwayHourly(lat, lon) {
   const url = `https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${lat.toFixed(3)}&lon=${lon.toFixed(3)}`;
   if (!isBrowserOnline) throw Error("離線，未發送請求");
+  // A throttled fallback must not block the primary service from recovering.
+  metNorwayCooldownUntil = syncForecastCooldown(MET_NORWAY_RETRY_KEY, metNorwayCooldownUntil);
+  if (Date.now() < metNorwayCooldownUntil)
+    throw Object.assign(Error("MET Norway 限流冷卻中"), {status: 429});
   // Fallback must also have a deadline; an unavailable model cannot hang the UI.
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),7500);
   let json;
   try {
     const res=await fetch(url,{signal:controller.signal});
+    if (res.status === 429) {
+      metNorwayCooldownUntil = syncForecastCooldown(MET_NORWAY_RETRY_KEY, metNorwayCooldownUntil, retryDeadline(res));
+      throw Object.assign(Error("MET Norway HTTP 429"), {status: 429});
+    }
     if(!res.ok)throw Error(`MET Norway HTTP ${res.status}`);
     json=await res.json();
   } catch(error) {
