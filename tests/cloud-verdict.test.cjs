@@ -115,3 +115,21 @@ test('非晨昏首頁只顯示一次總雲量，缺值不當零', () => {
   assert.match(compactLabel(v,null,30,null).label,/資料不足/);
   assert.equal(compactLabel(v,null,-3,null).label,v.label);
 });
+
+test('跨年光路只接受唯一對應的整點，時間欄異常不誤報', () => {
+  const { window: assess } = require('../js/photo/cloud-verdict.js');
+  const time = ['2026-12-31T23:00', '2027-01-01T00:00'];
+  const w = { time, cloud_cover:[60,60], cloud_cover_low:[10,10], cloud_cover_mid:[20,20], cloud_cover_high:[50,50] };
+  const dup = { ...w, time:[...time,time[1]], cloud_cover_low:[10,10,90], cloud_cover_mid:[20,20,20],
+    cloud_cover:[60,60,95], cloud_cover_high:[50,50,50] };
+  for (const bad of [dup, {...w,time:time[0]}, {...w,time:{}}]) {
+    for (const [local,remote] of [[w,bad],[bad,w]]) {
+      const v = assess(local,remote,'2026-12-31','23:59',-3);
+      assert.equal(v.code,'nodata');
+      assert.deepEqual(v.times,time);
+    }
+  }
+  assert.equal(atTime({...w,time:time[0]},time[0]),null);
+  assert.equal(assess(w,dup,'2026-12-31','23:00',-3).code,'promising');
+  assert.equal(assess(w,w,'2026-12-31','23:59',-3).code,'promising');
+});
