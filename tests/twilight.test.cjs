@@ -70,3 +70,19 @@ test("meteor peak windows cross the year boundary in Taiwan civil dates",()=>{
  assert.equal(active("2026-12-14",showers)?.name,"Geminids");
  assert.equal(active("2027-02-30",showers),null);
 });
+test("duplicate dawn hours cannot qualify, retain warnings regardless of order",()=>{
+ const hours=fixture().time;
+ const w=fixture([...hours,hours[1]]);
+ assert.equal(check(w).count,2);
+ assert.equal(check(w).rank,null);
+ assert.match(ctx.lightBrief(w,date,{rise:{min:375}},now),/資料不足，暫不推薦/);
+ for(const i of [3,1]){
+   w.precipitation_probability.fill(0);
+   w.precipitation_probability[i]=100;
+   const r=check(w);
+   assert.equal(r.complete,false);assert.equal(r.risk,true);assert.equal(r.rain,100);
+   assert.match(ctx.lightBrief(w,date,{rise:{min:375}},now),/風險偏高，暫不推薦/);
+ }
+ assert.equal(check(fixture([...hours,date+"T10:00",date+"T10:00"])).complete,true);
+ assert.equal(check({...w,time:{}}).complete,false);
+});

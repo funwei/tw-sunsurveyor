@@ -115,17 +115,22 @@ function twilightWindowAssessment(w,date,event,name,now=Date.now()){
  const fresh=freshForecast(w,now);
  for(let t=Math.floor(Math.max(start,now)/3600000)*3600000;t<=Math.ceil(end/3600000)*3600000;t+=3600000){
    result.required++;
-   const i=fresh?w.time?.indexOf(stamp(t))??-1:-1;
-   if(i<0)continue;
-   const rain=value(i,"precipitation_probability"),low=value(i,"cloud_cover_low"),rh=value(i,"relative_humidity_2m"),temp=value(i,"temperature_2m"),dew=value(i,"dew_point_2m");
-   if(rain!==null)maxRain=maxRain===null?rain:Math.max(maxRain,rain);
-   if(low!==null)maxLow=maxLow===null?low:Math.max(maxLow,low);
-   const fog=(rh!==null&&rh>=96)||(temp!==null&&dew!==null&&temp-dew<=1.5);
-   result.fog ||= fog;
-   result.risk ||= fog||(rain!==null&&rain>=50)||(low!==null&&low>=80);
-   if([rain,low,rh,temp,dew].every(v=>v!==null)){
-     result.count++;
-     rank=rank===null?rain+low:Math.max(rank,rain+low);
+   if(!fresh||!Array.isArray(w.time))continue;
+   const key=stamp(t),first=w.time.indexOf(key);
+   if(first<0)continue;
+   // 重複整點保留各筆已知風險，但不列入完整時段或排名。
+   const unique=first===w.time.lastIndexOf(key);
+   for(let i=first;i>=0;i=w.time.indexOf(key,i+1)){
+     const rain=value(i,"precipitation_probability"),low=value(i,"cloud_cover_low"),rh=value(i,"relative_humidity_2m"),temp=value(i,"temperature_2m"),dew=value(i,"dew_point_2m");
+     if(rain!==null)maxRain=maxRain===null?rain:Math.max(maxRain,rain);
+     if(low!==null)maxLow=maxLow===null?low:Math.max(maxLow,low);
+     const fog=(rh!==null&&rh>=96)||(temp!==null&&dew!==null&&temp-dew<=1.5);
+     result.fog ||= fog;
+     result.risk ||= fog||(rain!==null&&rain>=50)||(low!==null&&low>=80);
+     if(unique&&[rain,low,rh,temp,dew].every(v=>v!==null)){
+       result.count++;
+       rank=rank===null?rain+low:Math.max(rank,rain+low);
+     }
    }
  }
  result.complete=result.required>0&&result.count===result.required;
