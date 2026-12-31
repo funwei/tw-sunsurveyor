@@ -429,3 +429,24 @@ test("CWA out of period falls back and late replies cannot overwrite another map
   assert.equal(requests.length,1);
   assert.doesNotMatch(cards[2].html,/魚池鄉/);
 });
+
+test("cloud-layer taps immediately query the hourly point even when CWA is available", async () => {
+  for (const mode of ["spot", "weather"]) {
+    const {ctx, tap, cards, requests, api} = townMapFixture();
+    ctx.WIND_FIELD_TTL = 60000;
+    let townCalls = 0;
+    ctx.resolveTown = () => { townCalls++; throw Error("unexpected town request"); };
+    vm.runInContext(`mapContentMode="${mode}"; forecastCloudOverlayActive=mapContentMode==="spot"; selectedWeatherLayer="clouds";`, ctx);
+    const original = api.planner.spot;
+    const clicked = tap(23.8642, 120.9155);
+    assert.equal(requests.length, 1);
+    requests[0].resolve({hourly: {
+      time: [ctx.windFieldHour()], cloud_cover: [82], cloud_cover_low: [0], visibility: [15000]
+    }});
+    await clicked;
+    await flush();
+    assert.equal(townCalls, 0);
+    assert.equal(api.planner.spot, original);
+    assert.match(cards[0].html, /總雲量.*82%.*0% \/ 無資料 \/ 無資料.*15 km/);
+  }
+});

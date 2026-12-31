@@ -200,7 +200,10 @@ async function showWeatherPointPopup(lat, lon, revision, retryAfterCooldown = tr
     modelHtml = html;
     render();
   };
-  if (typeof cwaAvailable === "function" && cwaAvailable()) {
+  // A cloud-layer tap requests the exact model hour. A town summary cannot
+  // supply cloud layers or visibility and must not delay or replace this card.
+  const cloudTap = forecastCloudOverlayActive || (selectedWeatherLayer === "clouds" && mapContentMode === "weather");
+  if (!cloudTap && typeof cwaAvailable === "function" && cwaAvailable()) {
     const townRequest = mapTownForecast({lat, lon}, requestedStamp, controller.signal)
       .then(html => {
         if (!html || !isCurrent()) return;
