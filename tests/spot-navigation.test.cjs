@@ -319,3 +319,42 @@ test("map point at Taiwan midnight isolates old cache and pending requests, coal
   await assert.rejects(tap(24, "2027-01-07T08:00"), /所選時段暫無資料/);
   assert.equal(pending.length, 4);
 });
+
+test("map taps respect independent primary and MET Norway Retry-After across tabs", async () => {
+  const saved = new Map(), hits = {primary: 0, backup: 0};
+  let now = Date.parse("2027-01-01T04:00:00+08:00");
+  const stamp = "2027-01-01T04:00";
+  function tab(storage = {getItem: k => saved.get(k), setItem: (k,v) => saved.set(k,v)}) {
+    const ctx = vm.createContext({
+      Date: class extends Date { static now() { return now; } },
+      document: {getElementById: () => ({getContext() {}})},
+      URLSearchParams, AbortController, setTimeout, clearTimeout, localStorage: storage,
+      WIND_FIELD_TTL: 300000, isBrowserOnline: true,
+      fetch: async url => {
+        const backup = new URL(url).hostname === "api.met.no";
+        if (++hits[backup ? "backup" : "primary"] === 1)
+          return new Response(null, {status: 429, headers: {"Retry-After": backup ? "120" : "60"}});
+        if (!backup) return Response.json({hourly: {time: [stamp], cloud_cover: [0]}});
+        return Response.json({properties: {timeseries: [
+          {time: "2026-12-31T20:00:00Z", data: {instant: {details: {air_temperature: 12}}}},
+        ]}});
+      },
+    });
+    for (const file of ["api/forecast-schema", "api/cache", "api/openmeteo", "map/clouds"])
+      vm.runInContext(fs.readFileSync("js/" + file + ".js", "utf8"), ctx);
+    return ctx;
+  }
+  const first = tab();
+  await assert.rejects(first.loadWeatherPointData(25, 121, stamp), {status: 429});
+  const other = tab();
+  for (const lat of [25.01, 25.02, 25.03, 25.04])
+    await assert.rejects(other.loadWeatherPointData(lat, 121, stamp), {status: 429});
+  assert.deepEqual(hits, {primary: 1, backup: 1});
+  now += 60000;
+  assert.equal((await other.loadWeatherPointData(25, 121, stamp)).values.cloud_cover, 0);
+  await assert.rejects(first.fetchMetNorwayHourly(25, 121), {status: 429});
+  assert.deepEqual(hits, {primary: 2, backup: 1});
+  now += 60000;
+  assert.equal((await other.fetchMetNorwayHourly(25, 121)).temperature_2m[0], 12);
+  assert.deepEqual(hits, {primary: 2, backup: 2});
+});
