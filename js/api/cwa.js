@@ -109,14 +109,17 @@ function cwaWeekExpiry(requestedAt, received) {
     return Math.min(next, received + 15 * 60000);
   return Math.min(next, received + 30 * 60000);
 }
-async function loadCwaWeekForecast(spot, signal, force = false) {
+async function loadCwaWeekForecast(spot, signal, force = false, { keepOtherCounties = false } = {}) {
   if(signal.aborted)return;
   const epoch = stationEpoch;
   const district = await resolveTown(spot);
   if (signal.aborted || epoch !== stationEpoch) return;
   const { id, county, town } = district;
-  for (const [other, job] of cwaPending)
-    if (other.startsWith("F-D0047-") && other !== id && other !== MARINE_DATASET) job.controller.abort();
+  // Inspecting a map point must not abort the selected camera's forecast.
+  if (!keepOtherCounties) {
+    for (const [other, job] of cwaPending)
+      if (other.startsWith("F-D0047-") && other !== id && other !== MARINE_DATASET) job.controller.abort();
+  }
   let entry = weeks.get(id);
   if (force || cwaPending.has(id) || !entry || Date.now() >= entry.expires) {
     const requestedAt = Date.now();

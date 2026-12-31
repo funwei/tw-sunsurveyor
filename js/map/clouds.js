@@ -136,6 +136,37 @@ function forecastWeatherPoint(w, lat, lon, stamp) {
   };
 }
 
+async function mapTownForecast(spot, stamp, signal) {
+  const entry = await loadCwaWeekForecast(spot, signal, false, {keepOtherCounties: true});
+  if (!entry || signal.aborted || Date.now() >= entry.expires) return "";
+  const d = districts.get(compareSpotKey(spot));
+  const loc = entry.list.find(l => l.county === d?.county && l.locationName === d?.town);
+  if (!loc) return "";
+  const date = stamp.slice(0, 10), minute = Number(stamp.slice(11, 13)) * 60;
+  const slot = getCwaPeriod(loc, spot, date, minute);
+  if (!slot) return "";
+  const time = raw => new Date(parseCwaTaiwanTime(raw) + 28800000).toISOString().slice(5, 16).replace("T", " ");
+  const range = t => time(t.StartTime || t.startTime) + " 至 " + time(t.EndTime || t.endTime);
+  const entries = [
+    ["天氣", cwaValue(loc, ["天氣現象"], slot, "Weather")],
+    ["平均溫度", cwaValue(loc, ["平均溫度", "溫度"], slot, "Temperature", "°C")],
+    ["平均濕度", cwaValue(loc, ["平均相對濕度", "相對濕度"], slot, "RelativeHumidity", "%", 0, 100)],
+    ["風向", cwaValue(loc, ["風向"], slot, "WindDirection")],
+    ["最大風速", cwaValue(loc, ["最大風速"], slot, "WindSpeed", " m/s", 0, 150)],
+  ];
+  const popSlot = getCwaPeriod(loc, spot, date, minute, CWA_POP12_KEYS, CWA_POP12_DURATIONS);
+  if (popSlot) {
+    const period = range(popSlot);
+    entries.push([period === range(slot) ? "時段雨率" : period + " 雨率",
+      cwaValue(loc, CWA_POP12_KEYS, popSlot, "ProbabilityOfPrecipitation", "%", 0, 100)]);
+  }
+  const valid = entries.filter(([, value]) => value !== "暫無資料");
+  if (!valid.length) return "";
+  return `<div class="weather-point-card"><strong>中央氣象署｜${escapeHtmlStr(d.county + d.town)}</strong>
+    <div class="weather-point-time">鄉鎮預報 · ${range(slot)}</div>
+    <div>${valid.map(([name, value]) => name + " " + value).join(" · ")}</div></div>`;
+}
+
 async function showWeatherPointPopup(lat, lon, revision, retryAfterCooldown = true, isCamera = false) {
   const pointContent = html => weatherPointContent(html, lat, lon, isCamera);
   const stage = document.getElementById("visualStage");
@@ -151,7 +182,9 @@ async function showWeatherPointPopup(lat, lon, revision, retryAfterCooldown = tr
     .setContent(pointContent(`<div class="weather-point-card"><strong>📍 ${lat.toFixed(4)}°, ${lon.toFixed(4)}°</strong><div>正在查詢天氣…</div></div>`))
     .openOn(map);
   stage.classList.add("inspect-point");
+  const controller = new AbortController();
   popup.once("remove", () => {
+    controller.abort();
     if (activeWeatherPopup?.popup === popup) activeWeatherPopup = null;
     stage.classList.remove("inspect-point");
   });
@@ -159,61 +192,109 @@ async function showWeatherPointPopup(lat, lon, revision, retryAfterCooldown = tr
   activeWeatherPopup = { popup, stamp: requestedStamp };
   const isCurrent = () =>
     revision === mapPickRevision && requestedStamp === windFieldHour() && map.hasLayer(popup);
-  try {
-    const point = isCamera
-      ? await cameraWeatherPoint(lat, lon, requestedStamp)
-      : await loadWeatherPointData(lat, lon, requestedStamp, isCurrent);
-    if (!isCurrent()) return;
-    const value = (key) => point.values[key];
-    const fmt = (number, unit, digits = 0) =>
-      Number.isFinite(number) ? `${number.toFixed(digits)}${unit}` : "無資料";
-    const stamp = point.stamp.replace("T", " ");
-    const rows = [
-      ["總雲量", fmt(value("cloud_cover"), "%")],
-      [
-        "低雲 / 中雲 / 高雲",
-        `${fmt(value("cloud_cover_low"), "%")} / ${fmt(value("cloud_cover_mid"), "%")} / ${fmt(value("cloud_cover_high"), "%")}`,
-      ],
-      [
-        "溫度 / 濕度",
-        `${fmt(value("temperature_2m"), "°C", 1)} / ${fmt(value("relative_humidity_2m"), "%")}`,
-      ],
-      [
-        "能見度",
-        visibilityKmText(value("visibility")),
-      ],
-      [
-        "降雨量 / 機率",
-        `${fmt(value("precipitation"), " mm", 1)} / ${fmt(value("precipitation_probability"), "%")}`,
-      ],
-      [
-        "風速 / 風向（來向）",
-        `${validWindSpeed(value("wind_speed_10m")) ? fmt(value("wind_speed_10m"), " km/h", 1) : "無資料"} / ${windDirectionText(value("wind_direction_10m"), value("wind_speed_10m"))}`,
-      ],
-    ];
-    const sampledAt = Number.isFinite(point.retrievedAt)
-      ? new Date(point.retrievedAt).toLocaleString("zh-TW", { timeZone: "Asia/Taipei", hour12: false })
-      : "取得時間缺值";
-    const gridLabel =
-      Number.isFinite(point.gridLatitude) && Number.isFinite(point.gridLongitude)
-        ? `｜模式格點 ${point.gridLatitude.toFixed(3)}, ${point.gridLongitude.toFixed(3)}`
-        : "";
-    const content = `<div class="weather-point-card"><strong>📍 點選位置 ${lat.toFixed(4)}°, ${lon.toFixed(4)}°</strong><div class="weather-point-time">${stamp}（預報有效時間）｜${point.source}｜${point.model || "ECMWF IFS"}${gridLabel}<br>取得於 ${sampledAt}</div><div class="weather-point-rows">${rows.map(([label, result]) => `<div><span>${label}</span><b>${result}</b></div>`).join("")}</div></div>`;
-    popup.setContent(pointContent(content));
-  } catch (error) {
-    if (!isCurrent()) return;
-    const detail = String(error?.message || "");
-    if (retryAfterCooldown && (detail.includes("限流冷卻") || detail.includes("HTTP 429"))) {
-      const waitMs = Math.max(1000, openMeteoCooldownUntil - Date.now() + 300);
-      popup.setContent(pointContent(`<div class="weather-point-card"><strong>📍 ${lat.toFixed(4)}°, ${lon.toFixed(4)}°</strong><div>Open‑Meteo 正在限流，已排定冷卻結束後重試。</div><small>約 ${Math.ceil(waitMs / 1000)} 秒後自動更新；保持此視窗開啟即可。</small></div>`));
-      setTimeout(() => {
-        if (isCurrent())
-          showWeatherPointPopup(lat, lon, revision, false);
-      }, waitMs);
-      return;
+  let town = "", modelHtml = "";
+  const render = () => {
+    if (isCurrent()) popup.setContent(pointContent(town + modelHtml));
+  };
+  const showModel = html => {
+    modelHtml = html;
+    render();
+  };
+  // A cloud-layer tap requests the exact model hour. A town summary cannot
+  // supply cloud layers or visibility and must not delay or replace this card.
+  const cloudTap = forecastCloudOverlayActive || (selectedWeatherLayer === "clouds" && mapContentMode === "weather");
+  if (!cloudTap && typeof cwaAvailable === "function" && cwaAvailable()) {
+    const townRequest = mapTownForecast({lat, lon}, requestedStamp, controller.signal)
+      .then(html => {
+        if (!html || !isCurrent()) return;
+        town = html;
+        if (modelHtml) render();
+      }).catch(() => {}); // The point model remains available outside CWA coverage.
+    // Camera forecasts already run for the shooting scores. For inspection,
+    // skip an automatic second provider when the town product is ready.
+    if (!isCamera) {
+      let timer;
+      await Promise.race([townRequest, new Promise(resolve => { timer = setTimeout(resolve, 1500); })]);
+      clearTimeout(timer);
+      if (!isCurrent()) return;
+      if (town) {
+        const card = pointContent(town + `<div class="weather-point-time">${lat.toFixed(4)}°, ${lon.toFixed(4)}°</div>`);
+        const more = document.createElement("button");
+        more.type = "button";
+        more.style.cssText = "width:100%;min-height:44px;margin-top:8px";
+        more.textContent = "查逐時雲層與能見度";
+        more.addEventListener("click", () => {
+          if (!isCurrent()) return;
+          showModel('<div class="weather-point-time">正在查詢逐時預報…</div>');
+          loadModel();
+        }, {once: true});
+        card.appendChild(more);
+        popup.setContent(card);
+        return;
+      }
     }
-    const message = String(error?.message || "連線失敗").replace(/[<>&"']/g, "");
-    popup.setContent(pointContent(`<div class="weather-point-card"><strong>📍 ${lat.toFixed(4)}°, ${lon.toFixed(4)}°</strong><div>該點預報暫時無法取得：${message}</div><small>目前不以鄰近點或估算值冒充該點資料。</small></div>`));
+    modelHtml = '<div class="weather-point-time">正在查詢逐時預報…</div>';
+    if (town) render();
+  }
+  return loadModel();
+
+  async function loadModel() {
+    try {
+      const point = isCamera
+        ? await cameraWeatherPoint(lat, lon, requestedStamp)
+        : await loadWeatherPointData(lat, lon, requestedStamp, isCurrent);
+      if (!isCurrent()) return;
+      const value = (key) => point.values[key];
+      const fmt = (number, unit, digits = 0) =>
+        Number.isFinite(number) ? `${number.toFixed(digits)}${unit}` : "無資料";
+      const stamp = point.stamp.replace("T", " ");
+      const rows = [
+        ["總雲量", fmt(value("cloud_cover"), "%")],
+        [
+          "低雲 / 中雲 / 高雲",
+          `${fmt(value("cloud_cover_low"), "%")} / ${fmt(value("cloud_cover_mid"), "%")} / ${fmt(value("cloud_cover_high"), "%")}`,
+        ],
+        [
+          "溫度 / 濕度",
+          `${fmt(value("temperature_2m"), "°C", 1)} / ${fmt(value("relative_humidity_2m"), "%")}`,
+        ],
+        [
+          "能見度",
+          visibilityKmText(value("visibility")),
+        ],
+        [
+          "降雨量 / 機率",
+          `${fmt(value("precipitation"), " mm", 1)} / ${fmt(value("precipitation_probability"), "%")}`,
+        ],
+        [
+          "風速 / 風向（來向）",
+          `${validWindSpeed(value("wind_speed_10m")) ? fmt(value("wind_speed_10m"), " km/h", 1) : "無資料"} / ${windDirectionText(value("wind_direction_10m"), value("wind_speed_10m"))}`,
+        ],
+      ];
+      const sampledAt = Number.isFinite(point.retrievedAt)
+        ? new Date(point.retrievedAt).toLocaleString("zh-TW", { timeZone: "Asia/Taipei", hour12: false })
+        : "取得時間缺值";
+      const gridLabel =
+        Number.isFinite(point.gridLatitude) && Number.isFinite(point.gridLongitude)
+          ? `｜模式格點 ${point.gridLatitude.toFixed(3)}, ${point.gridLongitude.toFixed(3)}`
+          : "";
+      const content = `<div class="weather-point-card"><strong>📍 點選位置 ${lat.toFixed(4)}°, ${lon.toFixed(4)}°</strong><div class="weather-point-time">${stamp}（預報有效時間）｜${point.source}｜${point.model || "ECMWF IFS"}${gridLabel}<br>取得於 ${sampledAt}</div><div class="weather-point-rows">${rows.map(([label, result]) => `<div><span>${label}</span><b>${result}</b></div>`).join("")}</div></div>`;
+      showModel(content);
+    } catch (error) {
+      if (!isCurrent()) return;
+      const detail = String(error?.message || "");
+      if (!town && retryAfterCooldown && (detail.includes("限流冷卻") || detail.includes("HTTP 429"))) {
+        const waitMs = Math.max(1000, openMeteoCooldownUntil - Date.now() + 300);
+        showModel(`<div class="weather-point-card"><strong>📍 ${lat.toFixed(4)}°, ${lon.toFixed(4)}°</strong><div>Open‑Meteo 正在限流，已排定冷卻結束後重試。</div><small>約 ${Math.ceil(waitMs / 1000)} 秒後自動更新；保持此視窗開啟即可。</small></div>`);
+        setTimeout(() => {
+          if (isCurrent() && !town)
+            showWeatherPointPopup(lat, lon, revision, false, isCamera);
+        }, waitMs);
+        return;
+      }
+      const message = String(error?.message || "連線失敗").replace(/[<>&"']/g, "");
+      showModel(`<div class="weather-point-card"><strong>📍 ${lat.toFixed(4)}°, ${lon.toFixed(4)}°</strong><div>該點預報暫時無法取得：${message}</div><small>目前不以鄰近點或估算值冒充該點資料。</small></div>`);
+    }
   }
 }
 
