@@ -46,7 +46,7 @@ function weatherIndexForStamp(hourly, stamp) {
   return index >= 0 && times.lastIndexOf(stamp) === index ? index : -1;
 }
 
-async function loadWeatherPointData(lat, lon, stamp) {
+async function loadWeatherPointData(lat, lon, stamp, isCurrent = () => true) {
   // Query the exact clicked coordinates. The response also returns the model grid-cell
   // coordinates; never interpolate a few regional samples and present them as this point.
   const gridLat = Number(lat);
@@ -76,7 +76,8 @@ async function loadWeatherPointData(lat, lon, stamp) {
     try {
       data = await pending;
     } catch (error) {
-      if (error?.status !== 429) throw error;
+      // A shared request may outlive this tap. Only a live card needs a backup.
+      if (error?.status !== 429 || !isCurrent()) throw error;
       // Reuse the spot cache or its in-flight fallback, without changing the camera.
       try {
         const w = await fetchHourlyWithFallback(lat, lon, {targetHour: stamp});
@@ -154,12 +155,13 @@ async function showWeatherPointPopup(lat, lon, revision, retryAfterCooldown = tr
   });
   const requestedStamp = windFieldHour();
   activeWeatherPopup = { popup, stamp: requestedStamp };
+  const isCurrent = () =>
+    revision === mapPickRevision && requestedStamp === windFieldHour() && map.hasLayer(popup);
   try {
     const point = isCamera
       ? await cameraWeatherPoint(lat, lon, requestedStamp)
-      : await loadWeatherPointData(lat, lon, requestedStamp);
-    if (revision !== mapPickRevision || requestedStamp !== windFieldHour() || !map.hasLayer(popup))
-      return;
+      : await loadWeatherPointData(lat, lon, requestedStamp, isCurrent);
+    if (!isCurrent()) return;
     const value = (key) => point.values[key];
     const fmt = (number, unit, digits = 0) =>
       Number.isFinite(number) ? `${number.toFixed(digits)}${unit}` : "無資料";
@@ -197,14 +199,13 @@ async function showWeatherPointPopup(lat, lon, revision, retryAfterCooldown = tr
     const content = `<div class="weather-point-card"><strong>📍 點選位置 ${lat.toFixed(4)}°, ${lon.toFixed(4)}°</strong><div class="weather-point-time">${stamp}（預報有效時間）｜${point.source}｜${point.model || "ECMWF IFS"}${gridLabel}<br>取得於 ${sampledAt}</div><div class="weather-point-rows">${rows.map(([label, result]) => `<div><span>${label}</span><b>${result}</b></div>`).join("")}</div></div>`;
     popup.setContent(pointContent(content));
   } catch (error) {
-    if (revision !== mapPickRevision || requestedStamp !== windFieldHour() || !map.hasLayer(popup))
-      return;
+    if (!isCurrent()) return;
     const detail = String(error?.message || "");
     if (retryAfterCooldown && (detail.includes("限流冷卻") || detail.includes("HTTP 429"))) {
       const waitMs = Math.max(1000, openMeteoCooldownUntil - Date.now() + 300);
       popup.setContent(pointContent(`<div class="weather-point-card"><strong>📍 ${lat.toFixed(4)}°, ${lon.toFixed(4)}°</strong><div>Open‑Meteo 正在限流，已排定冷卻結束後重試。</div><small>約 ${Math.ceil(waitMs / 1000)} 秒後自動更新；保持此視窗開啟即可。</small></div>`));
       setTimeout(() => {
-        if (revision === mapPickRevision && map.hasLayer(popup))
+        if (isCurrent())
           showWeatherPointPopup(lat, lon, revision, false);
       }, waitMs);
       return;

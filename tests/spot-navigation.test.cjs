@@ -105,7 +105,7 @@ function mapFixture(){
   vm.runInContext(core.slice(core.indexOf('map.on("click", async (e)'),core.indexOf("\n}",core.indexOf('map.on("click", async (e)'))),ctx);
   ctx.showToast=s=>notices.push(s);
   const tap=(lat,lng)=>mapStub.click({latlng:{lat,lng}});
-  return {tap,heights,forecasts,cards,notices,api:vm.runInContext("({planner,selectMapCameraPoint,setMapClickMode,placeMapSearchResult})",ctx)};
+  return {ctx,tap,heights,forecasts,cards,notices,api:vm.runInContext("({planner,selectMapCameraPoint,setMapClickMode,placeMapSearchResult})",ctx)};
 }
 
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
@@ -182,4 +182,42 @@ test("map weather and fire path require one exact forecast hour across midnight"
   assert.match(ctx.fireCloudVerdict([clear, clear, clear, clear]), /條件較有利/);
   assert.match(ctx.fireCloudVerdict([clear, missing, clear, clear]), /樣本不足/);
   assert.match(ctx.fireCloudVerdict([blocked, missing, clear, clear]), /低雲偏多/);
+});
+
+test("late 429 after rapid taps starts backup only for the visible weather card",async()=>{
+  const {ctx,tap,api,forecasts,cards}=mapFixture();
+  const pending=[];
+  ctx.URLSearchParams=URLSearchParams;
+  ctx.safeOpenMeteoFetch=()=>new Promise((_,reject)=>pending.push(reject));
+  api.setMapClickMode("inspect");
+  await tap(25,121);
+  await tap(25.1,121);
+  assert.match(cards[1].html,/正在查詢天氣/);
+  const limit=reject=>reject(Object.assign(Error("HTTP 429"),{status:429}));
+  limit(pending[1]);
+  await flush();
+  assert.equal(forecasts.length,1);
+  forecasts[0].finish(61);
+  await flush();
+  limit(pending[0]);
+  await flush();
+  assert.equal(forecasts.length,1);
+  assert.match(cards[1].html,/25[.]1000°.*61%/);
+
+  // Reopening the same point shares the pending request, not the old card's lifetime.
+  await tap(25.2,121);
+  await tap(25.2,121);
+  assert.equal(pending.length,3);
+  limit(pending[2]);
+  await flush();
+  assert.equal(forecasts.length,2);
+  forecasts[1].finish(42);
+  await flush();
+  assert.match(cards[3].html,/42%/);
+
+  await tap(25.3,121);
+  ctx.mapStub.closePopup();
+  limit(pending[3]);
+  await flush();
+  assert.equal(forecasts.length,2);
 });
