@@ -401,7 +401,10 @@ test("CWA town first: cross-year PoP keeps its own period and point forecast is 
   assert.match(card.html,/01-01 00:00 至 01-01 06:00 雨率 0%/);
   assert.doesNotMatch(card.html,/濕度|逐時雨率|Open.Meteo/);
   assert.equal(requests.length,0);
-  buttons.find(b=>b.textContent==="查逐時雲層與能見度").events.click();
+  const click = new Event("click", {bubbles:true, cancelable:true});
+  buttons.find(b=>b.textContent==="查逐時雲層與能見度").events.click(click);
+  assert.ok(click.cancelBubble, "hourly action must not select a new map point");
+  assert.ok(click.defaultPrevented);
   assert.equal(requests.length,1);
   requests[0].reject(Error("離線"));
   await flush();
