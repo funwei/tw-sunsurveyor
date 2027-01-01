@@ -107,6 +107,36 @@ function cwaNetworkHarness(){
   vm.runInContext('const compareSpotKey=s=>s.lat+"_"+s.lon;',c);
   return {c,run:s=>vm.runInContext(s,c)};
 }
+test("CWA missing county or town rows do not block a valid town or trigger a false network cooldown",async()=>{
+  const {c,run}=cwaNetworkHarness();
+  let requests=0;
+  c.fetch=async()=>{
+    requests++;
+    return {ok:true,json:async()=>({success:true,records:{Locations:[
+      null,{LocationsName:"台北市",Location:[null,{LocationName:"信義區"}]}
+    ]}})};
+  };
+  run(`const spot={lat:25,lon:121},signal=new AbortController().signal,id="F-D0047-063";
+    districts.set(compareSpotKey(spot),{id,county:"台北市",town:"信義區"});`);
+  const entry=await run("loadCwaWeekForecast(spot,signal)");
+  assert.equal(entry.list.length,1);
+  assert.equal(entry.list[0].locationName,"信義區");
+  assert.equal(run("cwaFailures.has(id)"),false);
+  assert.equal(await run("loadCwaWeekForecast(spot,signal)"),entry);
+  assert.equal(requests,1);
+});
+
+test("CWA all-null town rows report missing data and never populate the forecast cache",async()=>{
+  const {c,run}=cwaNetworkHarness();
+  c.fetch=async()=>({ok:true,json:async()=>({success:true,records:{Locations:[
+    {LocationsName:"台北市",Location:[null]}
+  ]}})});
+  run(`const spot={lat:25,lon:121},signal=new AbortController().signal,id="F-D0047-063";
+    districts.set(compareSpotKey(spot),{id,county:"台北市",town:"信義區"});`);
+  await assert.rejects(run("loadCwaWeekForecast(spot,signal)"),/暫無資料/);
+  assert.equal(run("weeks.has(id)"),false);
+});
+
 test("CWA rapid A-B-A switch does not join a cancelled county request",async()=>{
   const {c,run}=cwaNetworkHarness(),requests=[];
   c.fetch=(url,{signal})=>new Promise(resolve=>requests.push({url,signal,resolve}));
