@@ -145,15 +145,7 @@ async function mapTownForecast(spot, stamp, signal) {
   const date = stamp.slice(0, 10), minute = Number(stamp.slice(11, 13)) * 60;
   const slot = getCwaPeriod(loc, spot, date, minute);
   const time = raw => new Date(parseCwaTaiwanTime(raw) + 28800000).toISOString().slice(5, 16).replace("T", " ");
-  if (!slot) {
-    const selected = parseCwaTaiwanTime(stamp);
-    const start = t => parseCwaTaiwanTime(t.StartTime || t.startTime);
-    const next = cwaPeriodTimes(loc, ["天氣現象"])
-      .filter(t => start(t) > selected)
-      .sort((a, b) => start(a) - start(b))
-      .find(t => cwaValue(loc, ["天氣現象"], t, "Weather") !== "暫無資料");
-    return {gap: "氣象署鄉鎮預報此時段無資料" + (next ? " · 下段 " + time(next.StartTime || next.startTime) + " 起" : "")};
-  }
+  if (!slot) return {gap: "氣象署鄉鎮預報此時段無資料" + cwaNextWeatherHint(loc, date, minute)};
   const range = t => time(t.StartTime || t.startTime) + " 至 " + time(t.EndTime || t.endTime);
   const wind = cwaValue(loc, ["風速"], slot, "WindSpeed", " m/s", 0, 150);
   const entries = [

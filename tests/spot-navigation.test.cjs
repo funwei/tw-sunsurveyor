@@ -471,6 +471,12 @@ test("CWA gap shows the next valid start without borrowing its weather or blocki
     assert.ok(cards[0].html.includes("氣象署鄉鎮預報此時段無資料 · 下段 "+label+" 起"));
     assert.match(cards[0].html,/總雲量.*42%/);
     assert.doesNotMatch(cards[0].html,/短暫雨/);
+    vm.runInContext(fs.readFileSync("js/ui/cwa.js","utf8"),ctx);
+    const summary=iso=>ctx.renderCwaPeriodSummary({lat:23.8642,lon:120.9155},iso.slice(0,10),Number(iso.slice(11,13))*60);
+    const gap=summary(stamp);
+    assert.ok(gap.includes("所選時間暫無資料 · 下段 "+label+" 起"));
+    assert.doesNotMatch(gap,/短暫雨/);
+    assert.doesNotMatch(summary(end),/下段|短暫雨/);
     ctx.windFieldHour=()=>start;
     await tap(23.8642,120.9155);
     await flush();

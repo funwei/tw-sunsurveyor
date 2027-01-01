@@ -33,7 +33,7 @@ function renderCwaPeriodSummary(spot, date, period) {
   if (Date.now() >= entry.expires)
     return prefix + " · 快取過期，請重新查詢 " + escapeHtmlStr(error || "");
   const slot = getCwaPeriod(loc, spot, date, period);
-  if (!slot) return prefix + " · 所選時間暫無資料";
+  if (!slot) return prefix + " · 所選時間暫無資料" + cwaNextWeatherHint(loc, date, period);
   const val = (...args) => cwaValue(loc, args[0], slot, ...args.slice(1));
   const format = (x) => twStamp(parseCwaTaiwanTime(x));
   const hours =
