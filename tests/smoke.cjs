@@ -127,6 +127,23 @@ assert.equal(run('assessStarNight(gapRows,gapSky,gapNow)'),null);
 assert.equal(run('assessStarNight(gapHours,gapSky,gapNow+3600001)'),null);
 assert.equal(run('findStarRecommendations([{lat:25,lon:121},{lat:24,lon:121}],gapData,gapNight,gapNow,gapSky).map(r=>r.spot.lat+":"+r.win.end).join()'),"24:2027-01-01T01:00");
 run('const example=newOutlook(now); const fmtMinToHHMM=n=>String(n)');
+// A contradictory midnight must not complete a three-hour window in either input path.
+run(`
+  const duplicateNight=[...gapHours.slice(0,3),{...gapHours[2],cloud:100,rain:100},gapHours[3]];
+  const duplicateData=newOutlook(gapNow);
+  const duplicateHourly={
+    time:[gapNight+"T00:00",...duplicateNight.map(s=>s.stamp)],
+    cloud_cover:[0,...duplicateNight.map(s=>s.cloud)],
+    precipitation_probability:[0,...duplicateNight.map(s=>s.rain)]
+  };
+  addOutlookBatch(duplicateData,[{lat:25,lon:121,elev:50}],
+    {latitude:25,longitude:121,utc_offset_seconds:28800,hourly:duplicateHourly});
+  const exportedNight=duplicateData.points["25_121"].nights[gapNight];
+`);
+assert.equal(run('assessStarNight(duplicateNight,gapSky,gapNow)'),null);
+assert.equal(run('exportedNight.map(s=>s.stamp).join()'),"2026-12-31T22:00,2026-12-31T23:00,2027-01-01T01:00");
+assert.equal(run('assessStarNight(exportedNight,gapSky,gapNow)'),null);
+assert.equal(run('assessStarNight(gapHours,gapSky,gapNow).hours'),4);
 assert.throws(()=>run('addOutlookBatch(example,[TAIWAN_SPOTS[0]],[])'));
 run('const hours={};for(const k of Object.keys(w))hours[k]=Array.from({length:24},(_,i)=>k==="time"?"2026-06-01T"+String(i).padStart(2,"0")+":00":w[k][0]);');
 run('const point=TAIWAN_SPOTS[0];const response={latitude:point.lat,longitude:point.lon,utc_offset_seconds:28800,hourly:hours};addOutlookBatch(example,[point],[response]);');
