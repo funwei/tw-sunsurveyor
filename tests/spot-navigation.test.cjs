@@ -434,6 +434,35 @@ test("CWA town first: cross-year PoP keeps its own period and point forecast is 
   assert.match(card.html,/離線/);
 });
 
+test("CWA gap shows the next valid start without borrowing its weather or blocking hourly fallback",async()=>{
+  for (const [stamp,start,end,label] of [
+    ["2027-01-01T11:00","2027-01-01T12:00","2027-01-01T18:00","01-01 12:00"],
+    ["2026-12-31T23:00","2027-01-01T00:00","2027-01-01T06:00","01-01 00:00"],
+  ]) {
+    const {ctx,tap,cards,requests,list}=townMapFixture();
+    ctx.WIND_FIELD_TTL=60000;
+    ctx.windFieldHour=()=>stamp;
+    list[0].WeatherElement=[{ElementName:"天氣現象",Time:[
+      {StartTime:stamp.slice(0,14)+"30",EndTime:start,ElementValue:[{Weather:"-99"}]},
+      {StartTime:start,EndTime:end,ElementValue:[{Weather:"短暫雨"}]},
+    ]}];
+    await tap(23.8642,120.9155);
+    await flush();
+    assert.equal(requests.length,1);
+    requests[0].resolve({hourly:{time:[stamp],cloud_cover:[42]}});
+    await flush();
+    assert.ok(cards[0].html.includes("氣象署鄉鎮預報此時段無資料 · 下段 "+label+" 起"));
+    assert.match(cards[0].html,/總雲量.*42%/);
+    assert.doesNotMatch(cards[0].html,/短暫雨/);
+    ctx.windFieldHour=()=>start;
+    await tap(23.8642,120.9155);
+    await flush();
+    assert.match(cards[1].html,/短暫雨/);
+    assert.doesNotMatch(cards[1].html,/此時段無資料/);
+    assert.equal(requests.length,1);
+  }
+});
+
 test("CWA out of period falls back and late replies cannot overwrite another map point",async()=>{
   const {ctx,tap,cards,requests,list}=townMapFixture();
   let finish;
@@ -452,7 +481,8 @@ test("CWA out of period falls back and late replies cannot overwrite another map
   await tap(23.87,120.91);
   await flush();
   assert.equal(requests.length,1);
-  assert.doesNotMatch(cards[2].html,/魚池鄉/);
+  assert.match(cards[2].html,/氣象署鄉鎮預報此時段無資料/);
+  assert.doesNotMatch(cards[2].html,/魚池鄉|下段/);
 });
 
 test("cloud-layer taps immediately query the hourly point even when CWA is available", async () => {

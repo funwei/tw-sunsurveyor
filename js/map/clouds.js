@@ -144,8 +144,16 @@ async function mapTownForecast(spot, stamp, signal) {
   if (!loc) return "";
   const date = stamp.slice(0, 10), minute = Number(stamp.slice(11, 13)) * 60;
   const slot = getCwaPeriod(loc, spot, date, minute);
-  if (!slot) return "";
   const time = raw => new Date(parseCwaTaiwanTime(raw) + 28800000).toISOString().slice(5, 16).replace("T", " ");
+  if (!slot) {
+    const selected = parseCwaTaiwanTime(stamp);
+    const start = t => parseCwaTaiwanTime(t.StartTime || t.startTime);
+    const next = cwaPeriodTimes(loc, ["天氣現象"])
+      .filter(t => start(t) > selected)
+      .sort((a, b) => start(a) - start(b))
+      .find(t => cwaValue(loc, ["天氣現象"], t, "Weather") !== "暫無資料");
+    return {gap: "氣象署鄉鎮預報此時段無資料" + (next ? " · 下段 " + time(next.StartTime || next.startTime) + " 起" : "")};
+  }
   const range = t => time(t.StartTime || t.startTime) + " 至 " + time(t.EndTime || t.endTime);
   const wind = cwaValue(loc, ["風速"], slot, "WindSpeed", " m/s", 0, 150);
   const entries = [
@@ -194,9 +202,9 @@ async function showWeatherPointPopup(lat, lon, revision, retryAfterCooldown = tr
   activeWeatherPopup = { popup, stamp: requestedStamp };
   const isCurrent = () =>
     revision === mapPickRevision && requestedStamp === windFieldHour() && map.hasLayer(popup);
-  let town = "", modelHtml = "";
+  let town = "", gap = "", modelHtml = "";
   const render = () => {
-    if (isCurrent()) popup.setContent(pointContent(town + modelHtml));
+    if (isCurrent()) popup.setContent(pointContent(gap + town + modelHtml));
   };
   const showModel = html => {
     modelHtml = html;
@@ -207,9 +215,11 @@ async function showWeatherPointPopup(lat, lon, revision, retryAfterCooldown = tr
   const cloudTap = forecastCloudOverlayActive || (selectedWeatherLayer === "clouds" && mapContentMode === "weather");
   if (!cloudTap && typeof cwaAvailable === "function" && cwaAvailable()) {
     const townRequest = mapTownForecast({lat, lon}, requestedStamp, controller.signal)
-      .then(html => {
-        if (!html || !isCurrent()) return;
-        town = html;
+      .then(result => {
+        if (!result || !isCurrent()) return;
+        // A coverage notice must not suppress hourly fallback or its retry.
+        if (result.gap) gap = '<div class="weather-point-time">' + escapeHtmlStr(result.gap) + '</div>';
+        else town = result;
         if (modelHtml) render();
       }).catch(() => {}); // The point model remains available outside CWA coverage.
     // Camera forecasts already run for the shooting scores. For inspection,
@@ -240,7 +250,7 @@ async function showWeatherPointPopup(lat, lon, revision, retryAfterCooldown = tr
       }
     }
     modelHtml = '<div class="weather-point-time">正在查詢逐時預報…</div>';
-    if (town) render();
+    if (town || gap) render();
   }
   return loadModel();
 
