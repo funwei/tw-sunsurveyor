@@ -12,6 +12,16 @@ function newOutlook(received=Date.now()) {
   return {received,days,points:{}};
 }
 
+// A repeated hour is ambiguous even when the first row looks usable.
+function outlookHourIndex(rows, stampOf) {
+  const index = new Map();
+  rows.forEach((row, i) => {
+    const stamp = stampOf(row);
+    index.set(stamp, index.has(stamp) ? -1 : i);
+  });
+  return index;
+}
+
 function addOutlookBatch(result,batch,data) {
   if(batch.length===1 && data && !Array.isArray(data))data=[data];
   if(!Array.isArray(data)||data.length!==batch.length)throw Error("Unexpected forecast count");
@@ -25,12 +35,13 @@ function addOutlookBatch(result,batch,data) {
       return {min:e.eventMin,fire:e.fireScore,sea:e.seaScore,warning:e.warning||""};
     }));
     const nights={};
+    const hourIndex=outlookHourIndex(hourly.time, stamp=>stamp);
     for(const date of result.days){
       const start=Date.parse(date+"T18:00:00+08:00");
       const samples=[];
       for(let h=0;h<12;h++){
         const stamp=new Date(start+h*3600000+28800000).toISOString().slice(0,16);
-        const i=hourly.time.indexOf(stamp);
+        const i=hourIndex.get(stamp);
         const pct=k=>{const v=hourly[k]?.[i];return Number.isFinite(v)&&v>=0&&v<=100?v:null};
         if(i>=0)samples.push({stamp,cloud:pct("cloud_cover"),rain:pct("precipitation_probability")});
       }
@@ -90,7 +101,10 @@ function assessStarNight(samples,positions,now=-Infinity){
     }
     run=[];
   };
-  for(let s of Array.isArray(samples)?samples:[]){
+  const rows=Array.isArray(samples)?samples:[];
+  const hourIndex=outlookHourIndex(rows, s=>s?.stamp);
+  for(let s of rows){
+    if(hourIndex.get(s?.stamp)===-1){finish();continue}
     // An absent hourly record breaks continuity, including at midnight.
     const ms=typeof s?.stamp==="string"?Date.parse(s.stamp+"+08:00"):NaN;
     if(!Number.isFinite(ms)||ms<now||!Number.isFinite(s.cloud)||s.cloud<0||s.cloud>20||
