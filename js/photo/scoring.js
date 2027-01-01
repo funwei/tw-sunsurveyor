@@ -162,21 +162,20 @@ function evaluateSpotCompare(spot, hourly, date, period) {
   if (!event) return { ...empty, summary: "當日無法計算日出／日落時刻。" };
   const samples = [];
   const expectedHours = Array.from({length:24},(_,h)=>h).filter(h=>Math.abs(h*60-event.min)<=60);
-  const seen = new Set();
-  hourly.time.forEach((stamp, i) => {
-    if (typeof stamp !== "string" || !stamp.startsWith(date + "T") || !stamp.endsWith(":00")) return;
-    const hh = Number(stamp.slice(11, 13));
-    const minute = hh * 60;
-    if (!expectedHours.includes(hh) || seen.has(hh)) return;
-    seen.add(hh);
-    const dt = new Date(date + "T" + String(hh).padStart(2, "0") + ":00:00+08:00");
+  // Use the same exact hourly row for scoring, warnings and the summary.
+  expectedHours.forEach(hh => {
+    const hour = String(hh).padStart(2, "0");
+    const stamp = date + "T" + hour + ":00";
+    const i = hourly.time.indexOf(stamp);
+    if (i === -1) return;
+    const dt = new Date(stamp + ":00+08:00");
     const sun = getSunPosition(spot.lat, spot.lon, dt);
     const m = getMoonPosition(spot.lat, spot.lon, dt);
     const gc = getGalacticCenterPosition(spot.lat, spot.lon, dt);
     const one = {};
     Object.keys(hourly).forEach(k => { if (Array.isArray(hourly[k])) one[k] = hourly[k]; });
     one.time = hourly.time;
-    const score = computePhotographyScore(one, date, String(hh).padStart(2, "0"), spot.elev, null, sun.alt, m.illum, m.alt, gc.alt);
+    const score = computePhotographyScore(one, date, hour, spot.elev, null, sun.alt, m.illum, m.alt, gc.alt);
     if (score.dataValid) samples.push({ score, i, hh });
   });
   if (!samples.length) return { ...empty, summary: "晨昏時段逐時資料不足或超出預報範圍，不評分。" };
