@@ -412,6 +412,28 @@ test("CWA map wind uses the selected period and distinguishes speed from maximum
   }
 });
 
+test("CWA summary distinguishes maximum wind and never borrows another interval",async()=>{
+  const {ctx,list,element}=townMapFixture();
+  vm.runInContext(fs.readFileSync("js/ui/cwa.js","utf8"),ctx);
+  const spot={lat:23.8642,lon:120.9155};
+  await ctx.loadCwaWeekForecast(spot,new AbortController().signal);
+  const summary=()=>ctx.renderCwaPeriodSummary(spot,"2027-01-01",0);
+  const fields=list[0].WeatherElement;
+  const maximum=element("最大風速",{WindSpeed:"8"});
+  fields.push(maximum);
+  assert.match(summary(),/ · 最大風速 8 m\/s/);
+  const speed={WindSpeed:"-99"};
+  fields.push(element("風速",speed));
+  assert.match(summary(),/ · 最大風速 8 m\/s/);
+  speed.WindSpeed="0";
+  assert.match(summary(),/ · 風速 0 m\/s/);
+  assert.doesNotMatch(summary(),/最大風速/);
+  speed.WindSpeed="-99";
+  maximum.Time[0].StartTime="2027-01-01T00:00:00";
+  assert.match(summary(),/ · 風速 暫無資料/);
+  assert.doesNotMatch(summary(),/8 m\/s/);
+});
+
 test("CWA summary labels only full PoP periods as 12 hours across midnight",async()=>{
   const {ctx,list}=townMapFixture();
   vm.runInContext(fs.readFileSync("js/ui/cwa.js","utf8"),ctx);
