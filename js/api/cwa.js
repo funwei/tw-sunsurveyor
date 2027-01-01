@@ -266,8 +266,8 @@ async function requestCwa(id, controller) {
     const list = id === TIDE_DATASET ? normalizeTideDataset(rec) : id===MARINE_DATASET ? normalizeMarineDataset(rec) : id.startsWith("O-")
       ? rec?.Station || rec?.station
       : Array.isArray(groups)
-        ? groups.flatMap((g) =>
-            (g.Location || g.location || []).map((l) => ({
+        ? cwaForecastRows(groups).flatMap((g) =>
+            cwaForecastRows(g.Location || g.location).map((l) => ({
               ...l,
               county: twName(g.LocationsName || g.locationsName),
               locationName: twName(l.LocationName || l.locationName),
