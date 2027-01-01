@@ -35,6 +35,8 @@ function renderCwaPeriodSummary(spot, date, period) {
   const slot = getCwaPeriod(loc, spot, date, period);
   if (!slot) return prefix + " · 所選時間暫無資料" + cwaNextWeatherHint(loc, date, period);
   const val = (...args) => cwaValue(loc, args[0], slot, ...args.slice(1));
+  const wind = val(["風速"], "WindSpeed", " m/s", 0, 150);
+  const maximum = wind === "暫無資料" ? val(["最大風速"], "WindSpeed", " m/s", 0, 150) : null;
   const format = (x) => twStamp(parseCwaTaiwanTime(x));
   const hours =
     (parseCwaTaiwanTime(slot.EndTime || slot.endTime) -
@@ -69,8 +71,7 @@ function renderCwaPeriodSummary(spot, date, period) {
     "<br>" + (popHours === 12 ? "12 小時降雨機率 " : "時段降雨機率 ") + pop + popPeriod +
     " · 風向 " +
     val(["風向"], "WindDirection") +
-    " · 風速 " +
-    val(["風速", "最大風速"], "WindSpeed", " m/s", 0, 150) +
+    (maximum && maximum !== "暫無資料" ? " · 最大風速 " + maximum : " · 風速 " + wind) +
     "<br>鄉鎮代表預報，山區與行政界線附近可能有落差。"
   );
 }
