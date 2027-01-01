@@ -387,8 +387,30 @@ function townMapFixture() {
     return d;
   };
   ctx.fetchCwaDataset=async()=>list;
-  return {...app,buttons,requests,list};
+  return {...app,buttons,requests,list,element};
 }
+
+test("CWA map wind uses the selected period and distinguishes speed from maximum",async()=>{
+  for (const [speed, maximum, expected] of [
+    ["5", undefined, "風速 5 m/s"],
+    ["0", "9", "風速 0 m/s"],
+    [undefined, "8", "最大風速 8 m/s"],
+    ["-99", "7", "最大風速 7 m/s"],
+    ["-99", "999", null],
+  ]) {
+    const {tap,cards,requests,list,element}=townMapFixture();
+    const fields=list[0].WeatherElement;
+    fields.push(element("風向",{WindDirection:"偏北風"}));
+    if (maximum !== undefined) fields.push(element("最大風速",{WindSpeed:maximum}));
+    if (speed !== undefined) fields.push(element("風速",{WindSpeed:speed}));
+    fields.push(element("風速",{WindSpeed:"12"},"2027-01-01T00:00:00"));
+    await tap(23.8642,120.9155);
+    await flush();
+    assert.match(cards[0].html,/風向 偏北風/);
+    assert.deepEqual(cards[0].html.match(/(?:最大)?風速 [^ ]+ m\/s/g), expected ? [expected] : null);
+    assert.equal(requests.length,0);
+  }
+});
 
 test("CWA town first: cross-year PoP keeps its own period and point forecast is on demand",async()=>{
   const {ctx,tap,cards,buttons,requests}=townMapFixture();

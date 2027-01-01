@@ -147,12 +147,14 @@ async function mapTownForecast(spot, stamp, signal) {
   if (!slot) return "";
   const time = raw => new Date(parseCwaTaiwanTime(raw) + 28800000).toISOString().slice(5, 16).replace("T", " ");
   const range = t => time(t.StartTime || t.startTime) + " 至 " + time(t.EndTime || t.endTime);
+  const wind = cwaValue(loc, ["風速"], slot, "WindSpeed", " m/s", 0, 150);
   const entries = [
     ["天氣", cwaValue(loc, ["天氣現象"], slot, "Weather")],
     ["平均溫度", cwaValue(loc, ["平均溫度", "溫度"], slot, "Temperature", "°C")],
     ["平均濕度", cwaValue(loc, ["平均相對濕度", "相對濕度"], slot, "RelativeHumidity", "%", 0, 100)],
     ["風向", cwaValue(loc, ["風向"], slot, "WindDirection")],
-    ["最大風速", cwaValue(loc, ["最大風速"], slot, "WindSpeed", " m/s", 0, 150)],
+    wind !== "暫無資料" ? ["風速", wind]
+      : ["最大風速", cwaValue(loc, ["最大風速"], slot, "WindSpeed", " m/s", 0, 150)],
   ];
   const popSlot = getCwaPeriod(loc, spot, date, minute, CWA_POP12_KEYS, CWA_POP12_DURATIONS);
   if (popSlot) {
