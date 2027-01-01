@@ -24,6 +24,9 @@ function computePhotographyScore(hourlyData, dateStr, hh, elev, remLow = null, s
   if (idx === -1) {
     return noData("📅 超出預報範圍", "所選日期或時刻不在目前預報資料範圍內；不計分。");
   }
+  if (hourlyData.time.indexOf(hourlyData.time[idx], idx + 1) !== -1) {
+    return noData("逐時預報重複", "所選整點有多筆預報，無法確認數值，不計分。");
+  }
   // Layered cloud data is essential for these photography scores. Never fabricate
   // low/mid/high cloud cover from total cloud cover or silently substitute defaults.
   const required = photoWeatherKeys();
