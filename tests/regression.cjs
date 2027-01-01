@@ -260,9 +260,9 @@ const longWarning="山區濃霧與稜線水霧，請先確認現場能見度。"
           WeatherElement:[{ElementName:"12小時降雨機率",Time:[time(a,b,"81"),time(b,end,"31")]}]}]});
         renderCwaTownCache(date,"15:00");
         const text=()=>rd("townWeekNow").innerText;
-        if(!text().includes("12 小時降雨機率 81%")||!text().includes("CWA 資料有效時段 6 小時")||!/2026\/12\/26\s+12:00:00/.test(text()))throw Error("CWA first shortened PoP slot missing from rendered card");
+        if(!text().includes("時段降雨機率 81%")||text().includes("12 小時降雨機率 81%")||!text().includes("CWA 資料有效時段 6 小時")||!/2026\/12\/26\s+12:00:00/.test(text()))throw Error("CWA first shortened PoP slot missing from rendered card");
         renderCwaTownCache(date,"18:00");
-        if(!text().includes("12 小時降雨機率 31%")||text().includes("12 小時降雨機率 81%"))throw Error("CWA half-open PoP boundary");
+        if(!text().includes("12 小時降雨機率 31%")||text().includes("降雨機率 81%"))throw Error("CWA half-open PoP boundary");
       }finally{
         if(oldDistrict)districts.set(key,oldDistrict);else districts.delete(key);
         if(oldWeek)weeks.set(id,oldWeek);else weeks.delete(id);
