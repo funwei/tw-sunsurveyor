@@ -157,6 +157,18 @@ function cwaPeriodTimes(location, keys, allowedDurations = null) {
       return allowedDurations === null ? span > 0 && span <= 43200000 : allowedDurations.includes(span);
     });
 }
+function cwaNextWeatherHint(loc, date, minute) {
+  if (!Number.isFinite(minute)) return "";
+  const selected = parseCwaTaiwanTime(date + "T00:00:00") + minute * 60000;
+  const start = t => parseCwaTaiwanTime(t.StartTime || t.startTime);
+  const next = cwaPeriodTimes(loc, ["天氣現象"])
+    .filter(t => start(t) > selected)
+    .sort((a, b) => start(a) - start(b))
+    .find(t => cwaValue(loc, ["天氣現象"], t, "Weather") !== "暫無資料");
+  if (!next) return "";
+  const label = new Date(start(next) + 28800000).toISOString().slice(5, 16).replace("T", " ");
+  return " · 下段 " + label + " 起";
+}
 function getCwaPeriod(location, spot, date, period, keys = null, allowedDurations = null) {
   const times = cwaPeriodTimes(location, keys, allowedDurations);
   const crossings = typeof period === "number" ? null : findDailyCrossing(spot.lat, spot.lon, date, getSunPosition, -0.833);
