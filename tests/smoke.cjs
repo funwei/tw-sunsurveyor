@@ -146,6 +146,19 @@ assert.equal(run('assessStarNight(exportedNight,gapSky,gapNow)'),null);
 assert.equal(run('assessStarNight(gapHours,gapSky,gapNow).hours'),4);
 assert.throws(()=>run('addOutlookBatch(example,[TAIWAN_SPOTS[0]],[])'));
 run('const hours={};for(const k of Object.keys(w))hours[k]=Array.from({length:24},(_,i)=>k==="time"?"2026-06-01T"+String(i).padStart(2,"0")+":00":w[k][0]);');
+// Duplicate twilight forecasts must not be ranked by whichever row came first.
+run(`
+  const twilightSpot={lat:25,lon:121,elev:900};
+  const twilightCompare=(data,part)=>evaluateSpotCompare(twilightSpot,data,"2026-06-01",part);
+  const repeatDawn=Object.fromEntries(Object.entries(hours).map(([key,values])=>[key,[...values,values[5]]]));
+  repeatDawn.precipitation_probability[24]=100;
+`);
+assert.ok(run('Number.isFinite(twilightCompare(hours,"dawn").fireScore) && Number.isFinite(twilightCompare(hours,"dawn").seaScore)'));
+assert.equal(run('twilightCompare(repeatDawn,"dawn").fireScore'),null);
+assert.equal(run('twilightCompare(repeatDawn,"dawn").seaScore'),null);
+assert.match(run('twilightCompare(repeatDawn,"dawn").summary'),/資料不足/);
+assert.equal(run('computePhotographyScore(repeatDawn,"2026-06-01","05",900).dataValid'),false);
+assert.deepEqual(run('twilightCompare(repeatDawn,"dusk")'),run('twilightCompare(hours,"dusk")'));
 run('const point=TAIWAN_SPOTS[0];const response={latitude:point.lat,longitude:point.lon,utc_offset_seconds:28800,hourly:hours};addOutlookBatch(example,[point],[response]);');
 assert.equal(run('hasOutlookData(example)'),true);
 assert.equal(run('Object.values(example.points)[0].periods[2].fire'),null);
