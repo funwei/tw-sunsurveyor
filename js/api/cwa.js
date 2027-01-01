@@ -84,8 +84,13 @@ async function resolveTown(spot) {
   return result;
 }
 
+// Ignore missing records without losing valid neighbouring forecast periods.
+function cwaForecastRows(rows) {
+  return Array.isArray(rows) ? rows.filter(row => row && typeof row === "object") : [];
+}
+
 function getCwaElement(location, keys) {
-  const elements = location.WeatherElement || location.weatherElement || [];
+  const elements = cwaForecastRows(location?.WeatherElement || location?.weatherElement);
   // Prefer the specific named field over backward-compatible aliases.
   for (const key of keys) {
     const match = elements.find((e) => (e.ElementName || e.elementName) === key);
@@ -148,9 +153,9 @@ const CWA_POP12_KEYS = ["12小時降雨機率", "降雨機率"];
 const CWA_POP12_DURATIONS = [6 * 3600000, 12 * 3600000];
 function cwaPeriodTimes(location, keys, allowedDurations = null) {
   const elements = keys ? [getCwaElement(location || {}, keys)].filter(Boolean)
-    : location?.weatherElement || location?.WeatherElement || [];
+    : cwaForecastRows(location?.WeatherElement || location?.weatherElement);
   return elements
-    .flatMap((e) => e.Time || e.time || [])
+    .flatMap((e) => cwaForecastRows(e.Time || e.time))
     .filter((t) => {
       const span =
         parseCwaTaiwanTime(t.EndTime || t.endTime) - parseCwaTaiwanTime(t.StartTime || t.startTime);
@@ -187,7 +192,7 @@ function getCwaPeriod(location, spot, date, period, keys = null, allowedDuration
 
 function cwaValue(location, keys, slot, field, unit = "", min = -50, max = 60) {
   const el = getCwaElement(location, keys);
-  const t = (el?.Time || el?.time || []).find((x) =>
+  const t = cwaForecastRows(el?.Time || el?.time).find((x) =>
     ["StartTime", "EndTime"].every((k) => {
       const alt = k[0].toLowerCase() + k.slice(1);
       return parseCwaTaiwanTime(x[k] || x[alt]) === parseCwaTaiwanTime(slot[k] || slot[alt]);

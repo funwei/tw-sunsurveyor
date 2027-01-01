@@ -237,6 +237,25 @@ test("weekly CWA PoP accepts a shortened first validity interval and preserves e
   assert.match(run("loc.WeatherElement[1].Time[0].StartTime=t(day,'11');draw(day,15*60)"),/時段降雨機率 暫無資料/);
 });
 
+test("CWA town card skips null rows across midnight without filling missing periods",()=>{
+  const c=vm.createContext({});
+  for(const p of ["js/api/cwa.js","js/ui/cwa.js"])vm.runInContext(fs.readFileSync(p,"utf8"),c);
+  const run=s=>vm.runInContext(s,c);
+  run(`const compareSpotKey=()=> "point", cwaAvailable=()=>true,escapeHtmlStr=String;
+    const night={StartTime:"2027-01-01T18:00:00+08:00",EndTime:"2027-01-02T06:00:00+08:00"};
+    const loc={county:"測試縣市",locationName:"測試區",WeatherElement:[
+      null,{ElementName:"天氣現象",Time:[null]},
+      {ElementName:"平均溫度",Time:[{...night,ElementValue:[{Temperature:"12"}]}]},
+      {ElementName:"12小時降雨機率",Time:[null,{...night,ElementValue:[{ProbabilityOfPrecipitation:"0"}]}]}]};
+    districts.set("point",{id:"F-D0047-071",county:loc.county,town:loc.locationName});
+    weeks.set("F-D0047-071",{list:[loc],received:Date.now(),expires:Date.now()+60000});
+    const draw=min=>renderCwaPeriodSummary({lat:25,lon:121},"2027-01-02",min);`);
+  assert.match(run("draw(0)"),/平均溫度 12°C.*12 小時降雨機率 0%/);
+  assert.match(run("draw(360)"),/所選時間暫無資料/);
+  assert.match(run("loc.WeatherElement[3].Time=[null];draw(0)"),/平均溫度 12°C.*降雨機率 暫無資料/);
+  assert.match(run("loc.WeatherElement=[null];draw(0)"),/所選時間暫無資料/);
+});
+
 test("private browser distinguishes upstream CWA authorization from login failure, config and generic failure",async()=>{
   const {c,run}=cwaNetworkHarness();
   for(const [status,code,expected] of [
