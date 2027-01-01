@@ -185,7 +185,9 @@ async function showWeatherPointPopup(lat, lon, revision, retryAfterCooldown = tr
     .openOn(map);
   stage.classList.add("inspect-point");
   const controller = new AbortController();
+  let retryTimer = null;
   popup.once("remove", () => {
+    if (retryTimer !== null) clearTimeout(retryTimer);
     controller.abort();
     if (activeWeatherPopup?.popup === popup) activeWeatherPopup = null;
     stage.classList.remove("inspect-point");
@@ -211,7 +213,14 @@ async function showWeatherPointPopup(lat, lon, revision, retryAfterCooldown = tr
         if (!result || !isCurrent()) return;
         // A coverage notice must not suppress hourly fallback or its retry.
         if (result.gap) gap = '<div class="weather-point-time">' + escapeHtmlStr(result.gap) + '</div>';
-        else town = result;
+        else {
+          town = result;
+          if (retryTimer !== null) {
+            clearTimeout(retryTimer);
+            retryTimer = null;
+            modelHtml = `<div class="weather-point-time">${lat.toFixed(4)}°, ${lon.toFixed(4)}° · Open‑Meteo 逐時預報限流中</div>`;
+          }
+        }
         if (modelHtml) render();
       }).catch(() => {}); // The point model remains available outside CWA coverage.
     // Camera forecasts already run for the shooting scores. For inspection,
@@ -294,7 +303,7 @@ async function showWeatherPointPopup(lat, lon, revision, retryAfterCooldown = tr
       if (!town && retryAfterCooldown && (detail.includes("限流冷卻") || detail.includes("HTTP 429"))) {
         const waitMs = Math.max(1000, openMeteoCooldownUntil - Date.now() + 300);
         showModel(`<div class="weather-point-card"><strong>📍 ${lat.toFixed(4)}°, ${lon.toFixed(4)}°</strong><div>Open‑Meteo 正在限流，已排定冷卻結束後重試。</div><small>約 ${Math.ceil(waitMs / 1000)} 秒後自動更新；保持此視窗開啟即可。</small></div>`);
-        setTimeout(() => {
+        retryTimer = setTimeout(() => {
           if (isCurrent() && !town)
             showWeatherPointPopup(lat, lon, revision, false, isCamera);
         }, waitMs);

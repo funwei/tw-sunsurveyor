@@ -280,3 +280,47 @@ test("rate-limited map uses only exact cached forecasts or labelled MET, never i
   await assert.rejects(c.loadWeatherPointData(25.01,121,"2030-01-01T00:00"),{status:429});
   assert.deepEqual([primary,backup],[1,1]);
 });
+
+test("late CWA data cancels the map retry and notice, but a coverage gap preserves both",async()=>{
+  for(const gap of [false,true]){
+    const {c,run}=harness();
+    const timers=new Map();
+    let finishTown,calls=0,remove;
+    const popup={
+      setLatLng(){return this},openOn(){return this},
+      setContent(node){this.html=node.innerHTML;return this},
+      once(event,fn){if(event==="remove")remove=fn}
+    };
+    Object.assign(c,{
+      document:{
+        getElementById:()=>({getContext:()=>({}),classList:{add(){},remove(){}}}),
+        createElement:()=>({style:{},addEventListener(){},appendChild(){}})
+      },
+      L:{popup:()=>popup},map:{getSize:()=>({x:375,y:520}),hasLayer:()=>true},
+      mapPickRevision:1,windFieldHour:()=>"2027-01-02T07:00",cwaAvailable:()=>true,
+      setTimeout:(fn,ms)=>{timers.set(ms,fn);return ms},clearTimeout:id=>timers.delete(id),
+      escapeHtmlStr:String,WIND_FIELD_TTL:600000
+    });
+    run(fs.readFileSync("js/map/clouds.js","utf8"));
+    c.mapTownForecast=()=>new Promise(resolve=>{finishTown=resolve});
+    c.loadWeatherPointData=async()=>{calls++;throw Error("HTTP 429")};
+    const work=c.showWeatherPointPopup(25,121,1);
+    timers.get(1500)();
+    await work;
+    assert.match(popup.html,/自動更新/);
+    assert.equal(timers.size,1);
+    finishTown(gap?{gap:"此時段無資料"}:"中央氣象署｜瑞芳區");
+    await new Promise(resolve=>setImmediate(resolve));
+    if(gap){
+      assert.match(popup.html,/此時段無資料.*自動更新/);
+      assert.equal(timers.size,1);
+    }else{
+      assert.match(popup.html,/瑞芳區/);
+      assert.doesNotMatch(popup.html,/已排定|自動更新/);
+      assert.equal(timers.size,0);
+    }
+    remove();
+    assert.equal(timers.size,0);
+    assert.equal(calls,1);
+  }
+});
