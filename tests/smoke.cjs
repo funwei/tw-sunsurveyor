@@ -159,6 +159,16 @@ assert.equal(run('twilightCompare(repeatDawn,"dawn").seaScore'),null);
 assert.match(run('twilightCompare(repeatDawn,"dawn").summary'),/資料不足/);
 assert.equal(run('computePhotographyScore(repeatDawn,"2026-06-01","05",900).dataValid'),false);
 assert.deepEqual(run('twilightCompare(repeatDawn,"dusk")'),run('twilightCompare(hours,"dusk")'));
+// A half-hour row with seconds must never mask the actual 05:00 rain risk.
+run(`
+  const wetDawn={...hours,precipitation_probability:hours.precipitation_probability.slice()};
+  wetDawn.precipitation_probability[5]=100;
+  const mixedDawn=Object.fromEntries(Object.entries(wetDawn).map(([k,v])=>[k,[k==="time"?"2026-06-01T05:30:00":hours[k][5],...v]]));
+`);
+assert.match(run('twilightCompare(mixedDawn,"dawn").warning'),/降雨風險/);
+assert.equal(run('twilightCompare(mixedDawn,"dawn").fireScore'),null);
+assert.equal(run('twilightCompare(mixedDawn,"dawn").seaScore'),null);
+assert.deepEqual(run('twilightCompare(mixedDawn,"dawn")'),run('twilightCompare(wetDawn,"dawn")'));
 run('const point=TAIWAN_SPOTS[0];const response={latitude:point.lat,longitude:point.lon,utc_offset_seconds:28800,hourly:hours};addOutlookBatch(example,[point],[response]);');
 assert.equal(run('hasOutlookData(example)'),true);
 assert.equal(run('Object.values(example.points)[0].periods[2].fire'),null);
