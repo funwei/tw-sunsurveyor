@@ -66,7 +66,7 @@ function renderCwaPeriodSummary(spot, date, period) {
     val(["平均溫度", "溫度"], "Temperature", "°C") +
     " · 平均濕度 " +
     val(["平均相對濕度", "相對濕度"], "RelativeHumidity", "%", 0, 100) +
-    "<br>12 小時降雨機率 " + pop + popPeriod +
+    "<br>" + (popHours === 12 ? "12 小時降雨機率 " : "時段降雨機率 ") + pop + popPeriod +
     " · 風向 " +
     val(["風向"], "WindDirection") +
     " · 風速 " +

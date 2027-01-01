@@ -412,6 +412,23 @@ test("CWA map wind uses the selected period and distinguishes speed from maximum
   }
 });
 
+test("CWA summary labels only full PoP periods as 12 hours across midnight",async()=>{
+  const {ctx,list}=townMapFixture();
+  vm.runInContext(fs.readFileSync("js/ui/cwa.js","utf8"),ctx);
+  const spot={lat:23.8642,lon:120.9155};
+  await ctx.loadCwaWeekForecast(spot,new AbortController().signal);
+  const summary=(date,minute)=>ctx.renderCwaPeriodSummary(spot,date,minute);
+  const missing=summary("2026-12-31",1439);
+  assert.match(missing,/時段降雨機率 暫無資料/);
+  assert.doesNotMatch(missing,/12 小時降雨機率|降雨機率 0%/);
+  const first=summary("2027-01-01",0);
+  assert.match(first,/時段降雨機率 0%（CWA 資料有效時段 6 小時/);
+  assert.doesNotMatch(first,/12 小時降雨機率/);
+  const pop=list[0].WeatherElement.find(e=>e.ElementName==="12小時降雨機率");
+  pop.Time[0].StartTime="2026-12-31T18:00:00";
+  assert.match(summary("2027-01-01",0),/12 小時降雨機率 0%/);
+});
+
 test("CWA town first: cross-year PoP keeps its own period and point forecast is on demand",async()=>{
   const {ctx,tap,cards,buttons,requests}=townMapFixture();
   ctx.windFieldHour=()=>"2027-01-01T05:00";
