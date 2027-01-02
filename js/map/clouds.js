@@ -575,7 +575,10 @@ function syncWeatherGrid() {
 function fireCloudSample(hourly, stamp) {
   const index = weatherIndexForStamp(hourly, stamp);
   return ["low", "mid", "high"].map((level) => {
-    const percent = hourly?.[`cloud_cover_${level}`]?.[index];
+    const series = hourly?.[`cloud_cover_${level}`];
+    // A missing row can shift later readings across midnight. Keep aligned layers only.
+    if (index < 0 || !Array.isArray(series) || series.length !== hourly.time.length) return null;
+    const percent = series[index];
     return Number.isFinite(percent) && percent >= 0 && percent <= 100 ? percent : null;
   });
 }
@@ -687,7 +690,7 @@ function renderFireCloudPanel() {
       });
   }
   const samples = FIRE_DISTANCES.map((_, index) => fireCloudSample(fireRoute.samples?.[index], stamp));
-  const observed = fireRoute.samples?.some((sample) => sample?.time?.includes(stamp));
+  const observed = fireRoute.samples?.some((sample) => Array.isArray(sample?.time) && sample.time.includes(stamp));
   const verdict = fireRoute.failed
     ? "Open-Meteo 雲量連線失敗，可重新讀取"
     : !fireRoute.samples

@@ -248,6 +248,27 @@ function fireMidnightFixture(){
   return {pending,rd,render,finish,rollover};
 }
 
+test("fire path rejects misaligned cloud layers across midnight without discarding valid zeros", () => {
+  const ctx = vm.createContext({document: {getElementById: () => ({getContext() {}})}});
+  vm.runInContext(fs.readFileSync("js/map/clouds.js", "utf8"), ctx);
+  const time = ["2027-01-01T23:00", "2027-01-02T00:00", "2027-01-02T01:00"];
+  const hourly = {time, cloud_cover_low: [80, 0, 5], cloud_cover_mid: [5, 10, 15], cloud_cover_high: [0, 50, 60]};
+  const sample = overrides => Array.from(ctx.fireCloudSample({...hourly, ...overrides}, time[1]));
+  const clear = sample({});
+  assert.deepEqual(clear, [0, 10, 50]);
+  assert.match(ctx.fireCloudVerdict([clear, clear, clear, clear]), /條件較有利/);
+  for (const [key, series, index] of [
+    ["cloud_cover_low", [80, 0], 0],
+    ["cloud_cover_mid", [5, 10, 15, 20], 1],
+    ["cloud_cover_high", {1: 50, length: 3}, 2],
+  ]) {
+    const point = sample({[key]: series});
+    assert.deepEqual(point, clear.map((v, i) => i === index ? null : v));
+    assert.match(ctx.fireCloudVerdict([clear, point, clear, clear]), /樣本不足/);
+    assert.match(ctx.fireCloudVerdict([[90, 10, 50], point, clear, clear]), /低雲偏多/);
+  }
+});
+
 test("fire path refreshes the new seventh day once at Taiwan midnight",async()=>{
   const {render,rd,pending,finish,rollover}=fireMidnightFixture();
   render();
