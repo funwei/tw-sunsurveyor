@@ -99,9 +99,11 @@ const TAIWAN_SPOTS = [
   { name: "馬祖・南竿北海坑道/藍眼淚（藍眼淚/海景）", lat: 26.1539, lon: 119.9364, elev: null, az: null },
   { name: "馬祖・北竿芹壁聚落（石頭屋/海景）", lat: 26.2356, lon: 119.9853, elev: null, az: null },
   // Nantou official public hotspot coordinates; Yushan NP visitor center elevation.
-  { name: "南投・塔塔加遊客中心（高山/雲海/銀河）", lat: 23.487451, lon: 120.891665, elev: 2610, az: null }
+  { name: "南投・塔塔加遊客中心（高山/雲海/銀河）", lat: 23.487451, lon: 120.891665, elev: 2610, az: null },
   // Tourism Administration location; elevation is approximate (about 700 m).
   { name: "苗栗・雲洞山莊（雲海/日出/夕陽）", lat: 24.3886306, lon: 120.8220722, elev: 700, az: null },
+  // Forestry survey point for 大崙山觀景台; elevation not verified.
+  { name: "南投・大崙山觀景台（雲海/夕陽/銀河）", lat: 23.67933, lon: 120.7635, elev: null, az: null },
 ];
 
 const TAIWAN_CCTVS = []; // 攝影機全部由 TDX API 提供，避免失效硬編碼網址
