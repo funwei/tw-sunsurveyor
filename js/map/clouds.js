@@ -172,10 +172,12 @@ async function mapTownForecast(spot, stamp, signal) {
 }
 
 function openMeteoLimitLabel(deadline, now = Date.now()) {
+  const localDay = value => new Date(value + 28800000).toISOString().slice(0,10);
   const time = Number.isFinite(deadline) && deadline > now
     ? new Date(deadline).toLocaleTimeString("zh-TW", {timeZone:"Asia/Taipei",hour:"2-digit",minute:"2-digit",hour12:false})
     : "";
-  return "Open-Meteo 已限流（HTTP 429）" + (time ? "，預計 " + time + " 後可重試" : "");
+  const day = time && localDay(deadline) !== localDay(now) ? localDay(deadline) + " " : "";
+  return "Open-Meteo 已限流（HTTP 429）" + (time ? "，預計 " + day + time + " 後可重試" : "");
 }
 
 async function showWeatherPointPopup(lat, lon, revision, retryAfterCooldown = true, isCamera = false) {

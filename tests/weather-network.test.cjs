@@ -327,3 +327,12 @@ test("late CWA data cancels the map retry and notice, but a coverage gap preserv
     assert.equal(calls,1);
   }
 });
+
+
+test("rate limit retry label includes Taiwan date after midnight",()=>{
+  const {run}=harness();
+  run("globalThis.document={getElementById:()=>({getContext(){}})}");
+  run(fs.readFileSync("js/map/clouds.js","utf8"));
+  assert.match(run('openMeteoLimitLabel(Date.parse("2027-01-03T00:05:00+08:00"),Date.parse("2027-01-02T23:55:00+08:00"))'),/2027-01-03 00:05/);
+  assert.doesNotMatch(run('openMeteoLimitLabel(Date.parse("2027-01-02T08:05:00+08:00"),Date.parse("2027-01-02T08:00:00+08:00"))'),/2027-01-02/);
+});
