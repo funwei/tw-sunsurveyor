@@ -274,6 +274,9 @@ test("rate-limited map uses only exact cached forecasts or labelled MET, never i
   const [point]=await Promise.all([read(),read()]);
   assert.equal(point.source,"MET Norway");
   assert.match(point.model,/備援/);
+  assert.equal(point.primaryLimited,true);
+  assert.ok(point.retryAt > Date.now());
+  assert.match(run('openMeteoLimitLabel(Date.parse("2027-01-02T08:05:00+08:00"),Date.parse("2027-01-02T08:00:00+08:00"))'),/HTTP 429.*08:05/);
   assert.equal(point.values.wind_speed_10m,7.2);
   assert.equal(point.values.cloud_cover_low,null);
   assert.equal(point.values.visibility,null);

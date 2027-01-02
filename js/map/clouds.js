@@ -86,6 +86,8 @@ async function loadWeatherPointData(lat, lon, stamp, isCurrent = () => true) {
         const point = forecastWeatherPoint(w, lat, lon, stamp);
         if (!Object.values(point.values).some(Number.isFinite)) throw error;
         point.model = w._source === "MET Norway" ? "備援（Open‑Meteo 限流）" : "ECMWF IFS 快取";
+        point.primaryLimited = true;
+        point.retryAt = typeof openMeteoCooldownUntil === "number" ? openMeteoCooldownUntil : null;
         return point;
       } catch {
         // Keep the existing single retry for an unavailable or missing forecast hour.
@@ -167,6 +169,13 @@ async function mapTownForecast(spot, stamp, signal) {
   return `<div class="weather-point-card"><strong>中央氣象署｜${escapeHtmlStr(d.county + d.town)}</strong>
     <div class="weather-point-time">鄉鎮預報 · ${range(slot)}</div>
     <div>${valid.map(([name, value]) => name + " " + value).join(" · ")}</div></div>`;
+}
+
+function openMeteoLimitLabel(deadline, now = Date.now()) {
+  const time = Number.isFinite(deadline) && deadline > now
+    ? new Date(deadline).toLocaleTimeString("zh-TW", {timeZone:"Asia/Taipei",hour:"2-digit",minute:"2-digit",hour12:false})
+    : "";
+  return "Open-Meteo 已限流（HTTP 429）" + (time ? "，預計 " + time + " 後可重試" : "");
 }
 
 async function showWeatherPointPopup(lat, lon, revision, retryAfterCooldown = true, isCamera = false) {
@@ -296,7 +305,10 @@ async function showWeatherPointPopup(lat, lon, revision, retryAfterCooldown = tr
           ? `｜模式格點 ${point.gridLatitude.toFixed(3)}, ${point.gridLongitude.toFixed(3)}`
           : "";
       const content = `<div class="weather-point-card"><strong>📍 點選位置 ${lat.toFixed(4)}°, ${lon.toFixed(4)}°</strong><div class="weather-point-time">${stamp}（預報有效時間）｜${point.source}｜${point.model || "ECMWF IFS"}${gridLabel}<br>取得於 ${sampledAt}</div><div class="weather-point-rows">${rows.map(([label, result]) => `<div><span>${label}</span><b>${result}</b></div>`).join("")}</div></div>`;
-      showModel(content);
+      const limitNotice = point.primaryLimited
+        ? `<div class="weather-point-time">${openMeteoLimitLabel(point.retryAt)} · 目前顯示${point.source}</div>`
+        : "";
+      showModel(limitNotice + content);
     } catch (error) {
       if (!isCurrent()) return;
       const detail = String(error?.message || "");
