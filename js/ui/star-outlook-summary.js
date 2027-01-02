@@ -3,19 +3,23 @@
   const root=document.getElementById("starOutlookSummary");
   if(!root)return;
   let snapshot=null,rankSnapshot=null,rankKey="",rankRows=[];
-  function photoPicks(now){
-    if(!freshStarOutlook(snapshot,now))return [];
+  // Show the selected day's best available conditions, including low scores,
+  // so users can compare the forecast with observations on that day.
+  function photoPicks(now,selected){
+    if(!Array.isArray(snapshot?.days)||!freshStarOutlook(snapshot,now)||!snapshot.days.includes(selected))return [];
     const best=[null,null];
+    const start=Date.parse(selected+"T00:00:00+08:00");
+    if(!Number.isFinite(start))return [];
     for(const spot of TAIWAN_SPOTS){
       const point=snapshot.points?.[spot.lat+"_"+spot.lon];
       for(const [i,sample] of (point?.periods??[]).entries()){
-        const date=snapshot.days?.[Math.floor(i/2)];
-        if(!date)continue;
-        const a=assessOutlookPeriod(sample,date,now);
-        if(a.reason||a.min===null||Date.parse(date+"T00:00:00+08:00")+a.min*60000<now)continue;
+        if(snapshot.days[Math.floor(i/2)]!==selected)continue;
+        // A day's earlier periods remain visible for same-day comparison.
+        const a=assessOutlookPeriod(sample,selected,Math.min(now,start));
+        if(a.reason||a.min===null)continue;
         for(const [j,score] of [a.fire,a.sea].entries()){
-          if(!Number.isFinite(score)||score<70)continue;
-          if(!best[j]||score>best[j].score)best[j]={spot,date,min:a.min,score};
+          if(!Number.isFinite(score))continue;
+          if(!best[j]||score>best[j].score)best[j]={spot,date:selected,min:a.min,score};
         }
       }
     }
@@ -47,7 +51,7 @@
       }):[];
       rankSnapshot=snapshot;rankKey=key;
     }
-    const rows=rankRows,picks=photoPicks(now);
+    const rows=rankRows,picks=photoPicks(now,date);
     root.replaceChildren();
     if(!picks.some(Boolean)&&!rows.length){root.hidden=true;return}
     root.hidden=false;
