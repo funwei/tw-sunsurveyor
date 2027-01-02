@@ -263,11 +263,11 @@
   function nearList() {
     if (!origin) return [];
     const includeRoads = byId("sceneIncludeRoads").checked;
-    const known = CAMS.filter(c => (c.spot || c.area) && (includeRoads || !c.image)).map(c => ({cam:c, pos:c.spot || c.area, approximate:!c.spot}));
+    const known = CAMS.filter(c => (c.spot || c.area) && (includeRoads || !c.image || c.nearbyDefault === true)).map(c => ({cam:c, pos:c.spot || c.area, approximate:!c.spot}));
     for (const cam of includeRoads ? roadData || [] : []) {
       if (cam.area) known.push({cam, pos:cam.area, approximate:false});
     }
-    return known.map(x => ({...x, km:distance(origin,x.pos)})).filter(x => x.km <= 15).sort((a,b) => a.km-b.km).slice(0,100);
+    return known.filter((x,i) => !x.cam.page || known.findIndex(y => y.cam.page === x.cam.page) === i).map(x => ({...x, km:distance(origin,x.pos)})).filter(x => x.km <= 15).sort((a,b) => a.km-b.km).slice(0,100);
   }
   function countyRegion(county) {
     if (["臺北市","新北市","基隆市","桃園市","新竹市","新竹縣","宜蘭縣"].includes(county)) return "north";
