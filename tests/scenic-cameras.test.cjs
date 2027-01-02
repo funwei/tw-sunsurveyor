@@ -23,3 +23,9 @@ for(const [k,v] of Object.entries(status.items)){
 const walk=d=>fs.readdirSync(d,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(d+"/"+e.name):[d+"/"+e.name]);
 for(const f of ["index.html",...walk("js"),...walk("css"),...walk("worker")])assert.ok(!/fire-shadow|FireShadow|docs\/research/.test(fs.readFileSync(f,"utf8")),"site loads research code: "+f);
 console.log("scenic cameras ok");
+
+const yundong=spots.find(s=>s.name.includes("雲洞山莊"));
+assert.ok(yundong&&yundong.elev>=600,"cloud-sea outlook requires a mountain elevation");
+const road=cams.find(c=>c.nearbyDefault&&c.name.includes("台3線"));
+assert.ok(road&&road.image&&!road.spot&&road.area,"road camera must retain its own location");
+assert.ok(Math.abs(road.area[0]-yundong.lat)<0.05&&Math.abs(road.area[1]-yundong.lon)<0.05);
