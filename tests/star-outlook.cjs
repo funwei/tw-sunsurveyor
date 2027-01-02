@@ -64,7 +64,7 @@ assert.equal(ctx.assessStarNight(samples,()=>({sun:-20,moon:30,illum:5})).moon,"
   const fire=root.children.find(x=>x.textContent.startsWith("火燒雲"));
   assert.ok(fire);fire.onclick();
   assert.deepEqual(actions[0],["tab","map"]);
-  assert.deepEqual(actions[1],["time",tomorrow,390]);
+  assert.deepEqual(actions[1],["time",today,390]);
   assert.deepEqual(actions[3],["spot",25,121,400,null,"測試機位",true]);
 })().catch(e=>{console.error(e);process.exitCode=1});
 
