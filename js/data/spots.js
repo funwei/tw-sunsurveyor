@@ -1,4 +1,6 @@
 const TAIWAN_SPOTS = [
+  // Tourism Administration location; elevation is approximate (about 700 m).
+  { name: "苗栗・雲洞山莊（雲海/日出/夕陽）", lat: 24.3886306, lon: 120.8220722, elev: 700, az: null },
   { name: "[新北瑞芳] 五分山氣象雷達站 (雲海/銀河/琉璃光)", lat: 25.0805, lon: 121.7812, elev: 757, az: 285, focal: "24" },
   { name: "[台北北投] 大屯山助航站觀景台 (雲海/夕陽/琉璃光)", lat: 25.1764, lon: 121.5222, elev: 1076, az: 245, focal: "24" },
   { name: "[台北信義] 象山六巨石 (台北101夕陽/煙火)", lat: 25.0273, lon: 121.5762, elev: 183, az: 310, focal: "24" },
