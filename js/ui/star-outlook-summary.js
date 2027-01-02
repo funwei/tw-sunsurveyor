@@ -6,7 +6,7 @@
   // Show the selected day's best available conditions, including low scores,
   // so users can compare the forecast with observations on that day.
   function photoPicks(now,selected){
-    if(!freshStarOutlook(snapshot,now)||!snapshot.days.includes(selected))return [];
+    if(!Array.isArray(snapshot?.days)||!freshStarOutlook(snapshot,now)||!snapshot.days.includes(selected))return [];
     const best=[null,null];
     const start=Date.parse(selected+"T00:00:00+08:00");
     if(!Number.isFinite(start))return [];
